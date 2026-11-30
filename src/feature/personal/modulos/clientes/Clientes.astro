@@ -281,8 +281,12 @@ const hoyIso = new Date().toISOString().slice(0, 10);
                 <label class="sn-label" for="ctInvCelular">Celular WhatsApp (Opcional)</label>
                 <input type="tel" id="ctInvCelular" class="sn-input" placeholder="999888777" />
               </div>
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctInvLink">Enlace de Confirmación (Opcional / Auto ?nuevo=)</label>
+                <input type="url" id="ctInvLink" class="sn-input" placeholder="Se genera automático /login?nuevo=..." />
+              </div>
               <p style="margin:0; font-size:0.75rem; color:var(--tx2);">
-                <i class="fa-solid fa-circle-info"></i> Se guarda en <code>cliente/invitados</code> sin crear cuenta de portal.
+                <i class="fa-solid fa-circle-info"></i> Se guarda en <code>cliente/invitados</code> con código numérico 200101+.
               </p>
             </div>
           </div>

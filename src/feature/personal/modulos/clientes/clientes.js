@@ -23,7 +23,9 @@ import {
   guardarAjustesClientes,
   obtenerPlantillasClientesLocal,
   guardarPlantillasClientes,
-  generarUsername
+  generarUsername,
+  generarSiguienteCodigoCita,
+  generarTokenNuevo
 } from './dataClientes.js';
 
 export function inicializarModuloClientes() {
@@ -449,17 +451,27 @@ export function inicializarModuloClientes() {
     const enlaceMeet = document.getElementById('ctProMeet')?.value?.trim() || '';
     const notas = document.getElementById('ctProNota')?.value?.trim() || '';
 
+    const codigoProximo = generarSiguienteCodigoCita();
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
+
     if (modoDestinatarioCita === 'invitado') {
       const nombre = document.getElementById('ctInvNombre')?.value?.trim() || '';
       const email = document.getElementById('ctInvEmail')?.value?.trim() || '';
       const celular = document.getElementById('ctInvCelular')?.value?.trim() || '';
+      const customLink = document.getElementById('ctInvLink')?.value?.trim() || '';
+      const tokenNuevo = generarTokenNuevo({
+        n: nombre, e: email, c: celular, cod: codigoProximo,
+        f: fecha, h: hora, s: servicio, mod: modalidad, meet: enlaceMeet
+      });
+      const linkFinal = customLink || `${origin}/login?nuevo=${tokenNuevo}`;
       return {
         esInvitado: true,
+        codigo: codigoProximo,
         targetDoc: 'invitados',
         nombre,
         email,
         celular,
-        linkPortal: '',
+        linkPortal: linkFinal,
         claveTemporal: '',
         servicio,
         honorarioPEN,
@@ -473,14 +485,19 @@ export function inicializarModuloClientes() {
     }
 
     const p = pacienteParaCita;
+    const tokenPac = p ? generarTokenNuevo({
+      u: p.uid, n: `${p.nombre} ${p.apellidos || ''}`.trim(), e: p.email, c: p.celular,
+      cod: codigoProximo, f: fecha, h: hora, s: servicio, mod: modalidad, meet: enlaceMeet
+    }) : '';
     return {
       esInvitado: false,
+      codigo: codigoProximo,
       targetDoc: p?.uid || '',
       nombre: p ? `${p.nombre} ${p.apellidos || ''}`.trim() : '',
       email: p?.email || '',
       celular: p?.celular || '',
-      linkPortal: p ? generarLinkPortal(p.uid, p.email) : '',
-      claveTemporal: p?.celular || '',
+      linkPortal: p ? (p.estado === 'sin-password' ? `${origin}/login?nuevo=${tokenPac}` : generarLinkPortal(p.uid, p.email)) : '',
+      claveTemporal: p?.estado === 'sin-password' ? (p?.celular || '') : '',
       servicio,
       honorarioPEN,
       fecha,
@@ -498,7 +515,7 @@ export function inicializarModuloClientes() {
     const d = obtenerDatosFormularioCita();
     const res = generarPlantillaCita({
       cliente: d.nombre || 'Paciente de Prueba',
-      citaId: d.esInvitado ? 'INV-PREVIEW' : 'CITA-PREVIEW',
+      citaId: d.codigo || '200101',
       servicio: d.servicio,
       fechaHora: `${d.fecha} · ${d.hora}`,
       modalidad: d.modalidad,
@@ -601,6 +618,8 @@ export function inicializarModuloClientes() {
         document.getElementById('ctInvNombre').value = '';
         document.getElementById('ctInvEmail').value = '';
         document.getElementById('ctInvCelular').value = '';
+        const invLinkEl = document.getElementById('ctInvLink');
+        if (invLinkEl) invLinkEl.value = '';
       }
       renderizarTablaCitas();
       if (correoError) {

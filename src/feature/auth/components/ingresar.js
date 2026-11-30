@@ -114,6 +114,169 @@ export const checkLoginBtn = () => {
   loginBtn.disabled = !ok;
 };
 
+export function decodificarTokenNuevo(token = '') {
+  try {
+    const b64 = String(token).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(token.length / 4) * 4, '=');
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
+export const tplActivarCuenta = () => {
+  const txt = t();
+  const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const data = decodificarTokenNuevo(params?.get('nuevo') || '') || {};
+  const sugerencia = (data.n || data.e?.split('@')[0] || 'paciente')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9._-]/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 22);
+
+  return `
+  <div class="wilg_head">
+    <img src="${getLogoFull()}" alt="Logo" class="wilg_brand_logo" onerror="this.src='/favicon.ico'">
+    <h2>Confirmar Cita ${data.cod ? '#' + data.cod : ''}</h2>
+    <p>Completa tu usuario y contraseña para activar tu Portal de Paciente.</p>
+  </div>
+  ${data.e || data.n ? `
+  <div class="wilg_user_preview">
+    <strong>${data.n || 'Paciente'}</strong>
+    <small>${data.e || ''}${data.f ? ` · Cita: ${data.f} ${data.h || ''}` : ''}</small>
+  </div>` : ''}
+  ${campo('at', 'text', 'actUsuario', 'Crea tu usuario (ej. mariana.flores)', false, 'full')}
+  ${campo('lock', 'password', 'actPassword', 'Nueva contraseña (mínimo 6 caracteres)', true, 'full')}
+  ${campo('lock', 'password', 'actPasswordConfirm', 'Confirmar contraseña', true, 'full')}
+  <label class="wilg_terminos_check">
+    <input type="checkbox" id="checkTerminosActivar">
+    <span>${txt.acepto_terminos_1} <a href="${getRutaTerminos()}" target="_blank" rel="noopener noreferrer">${txt.acepto_terminos_link}</a> ${txt.acepto_terminos_2}</span>
+  </label>
+  <button type="button" id="btnActivarCuenta" class="wilg_btn inactivo" disabled data-sugerencia="${sugerencia}">
+    <i class="fa-solid fa-check-circle"></i> Confirmar e Ingresar
+  </button>`;
+};
+
+export const checkActivarBtn = () => {
+  const btn = document.getElementById('btnActivarCuenta');
+  if (!btn) return;
+  const userOk = (document.getElementById('actUsuario')?.value.trim().length || 0) >= 3;
+  const p1 = document.getElementById('actPassword')?.value || '';
+  const p2 = document.getElementById('actPasswordConfirm')?.value || '';
+  const termOk = document.getElementById('checkTerminosActivar')?.checked || false;
+  const ok = userOk && p1.length >= 6 && p1 === p2 && termOk;
+  btn.classList.toggle('inactivo', !ok);
+  btn.disabled = !ok;
+};
+
+export const activarCuentaDesdeToken = async (btn) => {
+  const params = new URLSearchParams(window.location.search);
+  const data = decodificarTokenNuevo(params.get('nuevo') || '') || {};
+  const usuarioRaw = document.getElementById('actUsuario')?.value.trim() || '';
+  const pass = document.getElementById('actPassword')?.value || '';
+  const pass2 = document.getElementById('actPasswordConfirm')?.value || '';
+  const terminos = document.getElementById('checkTerminosActivar')?.checked || false;
+
+  if (usuarioRaw.length < 3 || pass.length < 6 || pass !== pass2 || !terminos) {
+    Mensaje('Verifica usuario, contraseñas iguales (mín. 6) y aceptación de términos.', 'warning');
+    return;
+  }
+
+  if (!data.e) {
+    Mensaje('El enlace de confirmación no incluye correo válido.', 'error');
+    return;
+  }
+
+  wiSpin(btn, true, 'Activando cuenta...');
+  try {
+    const { auth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, updateProfile } = await loadFirebaseAuth();
+    const { db, doc, setDoc, serverTimestamp } = await loadFirebaseDb();
+    const { avatar: calcIniciales } = await import('../../../core/widev/nombre.js');
+    const { generarSiguienteSmileId } = await import('../lib/smileId.js');
+
+    let user = null;
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, data.e, pass);
+      user = cred.user;
+    } catch (err) {
+      if (err?.code === 'auth/email-already-in-use' && data.c) {
+        const cred = await signInWithEmailAndPassword(auth, data.e, String(data.c));
+        user = cred.user;
+        await updatePassword(user, pass);
+      } else {
+        throw err;
+      }
+    }
+
+    const partes = (data.n || 'Paciente').trim().split(/\s+/);
+    const nombre = partes[0] || 'Paciente';
+    const apellidos = partes.slice(1).join(' ');
+    const usuario = usuarioRaw.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    const iniciales = calcIniciales(data.n || usuario);
+    const smileId = await generarSiguienteSmileId(db, 'cliente', getColeccionUsuarios());
+
+    const profile = {
+      uid: user.uid,
+      smileId,
+      usuario,
+      nombre,
+      apellidos,
+      email: data.e,
+      celular: data.c || '',
+      rol: 'cliente',
+      estado: 'activo',
+      avatar: getAvatarDefault(),
+      iniciales,
+      terminos: true
+    };
+
+    const citaId = `cita_${Date.now()}`;
+    const citaPayload = data.cod ? {
+      [citaId]: {
+        id: citaId,
+        codigo: String(data.cod),
+        userId: user.uid,
+        tipoRegistro: 'registrado',
+        servicio: data.s || 'Psicoterapia Individual (TCC)',
+        fecha: data.f || new Date().toISOString().slice(0, 10),
+        hora: data.h || '19:30',
+        modalidad: data.mod || 'Virtual Vía Google Meet',
+        enlaceMeet: data.meet || '',
+        estado: 'confirmada',
+        pacienteNombre: data.n || nombre,
+        pacienteEmail: data.e,
+        pacienteCelular: data.c || '',
+        creado: new Date().toISOString()
+      }
+    } : {};
+
+    await Promise.all([
+      updateProfile(user, { displayName: data.n || nombre }),
+      setDoc(doc(db, getColeccionUsuarios(), user.uid), {
+        ...profile,
+        creado: serverTimestamp(),
+        actualizado: serverTimestamp()
+      }, { merge: true }),
+      setDoc(doc(db, 'cliente', user.uid), {
+        userId: user.uid,
+        smileId,
+        ...(Object.keys(citaPayload).length ? { citas: citaPayload } : {}),
+        actualizado: serverTimestamp()
+      }, { merge: true })
+    ]);
+
+    entrar(profile, true);
+  } catch (e) {
+    console.error('Error activando cuenta:', e);
+    Mensaje(mapearErrorAuth(e), 'error');
+  } finally {
+    wiSpin(btn, false);
+  }
+};
+
 // Validar botón de completar registro con Google
 export const checkGoogleBtn = () => {
   const btn = document.getElementById('CompletarGoogle');

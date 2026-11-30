@@ -1,6 +1,5 @@
 // src/feature/personal/modulos/correo/plantillas/citas.js
-// Plantilla Oficial: Confirmación de Cita Psicológica (100% Profesional, Cero Emojis)
-// Soporta personalización desde 'cliente/plantillas' y omite credenciales cuando es Sin Registro
+// Plantilla Oficial: Confirmación de Cita Psicológica (Paleta witema.css · Cero Emojis · Botón Confirmar mi Cita)
 
 import { envoltorioBase } from './base.js';
 import { mdToEmailHtml } from './parser.js';
@@ -8,7 +7,7 @@ import { datosNegocio } from '@/negocio.js';
 
 export function generarPlantillaCita({
   cliente = 'Estimado/a consultante',
-  citaId = 'CITA-101',
+  citaId = '200101',
   servicio = 'Psicoterapia Individual (TCC)',
   fechaHora = 'Mañana, 7:30 pm',
   modalidad = 'Virtual Vía Google Meet',
@@ -16,118 +15,97 @@ export function generarPlantillaCita({
   linkPortal = '',
   emailPaciente = '',
   claveTemporal = '',
-  precio = '',
+  precio = '85.00',
   mensajeMarkdown = '',
   plantillaPersonalizada = {},
   negocio = {}
 } = {}) {
   const neg = { ...datosNegocio, ...negocio };
-  const nombreEmpresa = neg?.nombreCorto || neg?.nombre || 'Consultorio Psicológico América';
-  const especialista = neg?.especialista || 'Lic. Sofia Reynaga (C.Ps.P. 49425)';
-  const colorMarca = neg?.colorPrimario || '#267a57';
+  const nombreEmpresa = neg?.nombreComercial || neg?.nombre || 'Consultorio Psicológico América';
+  const especialista = neg?.especialista || 'Lic. Sofia Reynaga Pachas (C.Ps.P. 49425)';
+  const colorMarca = '#104356';
+  const colorSecundario = '#1e5e75';
+  const bgSuave = '#f4f8fb';
+  const bgInfo = '#e5f4fa';
+  const bordeSuave = '#dceaf2';
   const contenidoExtraHtml = mensajeMarkdown ? mdToEmailHtml(mensajeMarkdown) : '';
-  const dirSede = neg?.direccionSede || 'Villa El Salvador / Miraflores, Lima';
-  const wsNum = neg?.whatsappLimpio || '51960332958';
   const esVirtual = modalidad.toLowerCase().includes('virtual') || modalidad.toLowerCase().includes('meet') || modalidad.toLowerCase().includes('online');
-  const montoNum = parseFloat(String(precio ?? '').replace(/[^0-9.]/g, ''));
-  const tienePrecio = !isNaN(montoNum) && montoNum > 0;
 
-  const saludoIntro = plantillaPersonalizada.correoSaludo || `Confirmamos con éxito tu sesión terapéutica en ${nombreEmpresa} con la especialista ${especialista}.`;
-  const textoRecordatorio = plantillaPersonalizada.correoRecordatorio || 'Tu espacio terapéutico está protegido bajo estricto secreto profesional. Recuerda escribirnos por WhatsApp ante cualquier consulta o reprogramación.';
+  const saludoIntro = plantillaPersonalizada.correoSaludo || `Confirmamos con éxito tu sesión terapéutica en ${nombreEmpresa} con ${especialista}.`;
+  const textoRecordatorio = plantillaPersonalizada.correoRecordatorio || 'Tu espacio terapéutico está protegido bajo estricto secreto profesional. Te recomendamos conectarte o presentarte 5 minutos antes.';
   const asuntoFinal = plantillaPersonalizada.correoAsunto
-    ? `${plantillaPersonalizada.correoAsunto} (${fechaHora})`
-    : `Confirmación de Cita (${fechaHora}) · ${nombreEmpresa}`;
+    ? `${plantillaPersonalizada.correoAsunto} (#${citaId})`
+    : `Confirmación de Cita #${citaId} (${fechaHora}) · ${nombreEmpresa}`;
 
-  const bloquePortal = linkPortal ? `
-    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin: 18px 0;">
-      <p style="margin: 0 0 8px 0; font-size: 14px; font-weight: 800; color: #1e40af;">
-        Acceso a tu Espacio Terapéutico en Línea
-      </p>
-      <p style="margin: 0 0 10px 0; font-size: 13px; color: #334155;">
-        Para ver los detalles de tu cita, acceder al enlace de videollamada y actualizar tu perfil, ingresa a nuestro portal web:
-      </p>
-      ${emailPaciente ? `<p style="margin: 4px 0; font-size: 13px; color: #0f172a;"><strong>Correo:</strong> ${emailPaciente}</p>` : ''}
-      ${claveTemporal ? `<p style="margin: 4px 0 12px 0; font-size: 13px; color: #0f172a;"><strong>Contraseña inicial:</strong> ${claveTemporal} <span style="color:#64748b;">(por seguridad, podrás cambiarla al ingresar)</span></p>` : ''}
-      <a href="${linkPortal}" style="display:inline-block; background:#2563eb; color:#ffffff; padding:10px 18px; border-radius:6px; text-decoration:none; font-weight:700; font-size:13px;">
-        Ingresar al Portal del Paciente
-      </a>
+  const urlConfirmar = linkPortal || 'https://consultorioamerica.com/login';
+
+  const bloqueCredenciales = (emailPaciente && claveTemporal) ? `
+    <div style="background: ${bgInfo}; border: 1px solid ${bordeSuave}; border-radius: 8px; padding: 14px 16px; margin: 16px 0; font-size: 13px; color: #0f2735;">
+      <p style="margin: 0 0 6px 0; font-weight: 700; color: ${colorMarca};">Acceso a tu Portal del Paciente</p>
+      <p style="margin: 2px 0;"><strong>Correo:</strong> ${emailPaciente}</p>
+      <p style="margin: 2px 0;"><strong>Contraseña inicial:</strong> ${claveTemporal} <span style="color:#486576;">(podrás actualizarla al ingresar)</span></p>
     </div>
   ` : '';
 
   const contenidoHtml = `
     <h2 style="color: ${colorMarca}; margin-top: 0; font-size: 20px; font-weight: 800;">Confirmación de Cita Psicológica</h2>
-    <p style="font-size: 15px;">Hola <strong>${cliente}</strong>,</p>
-    <p style="color: #475569; font-size: 14px; margin-bottom: 18px;">
+    <p style="font-size: 15px; color: #0f2735;">Hola <strong>${cliente}</strong>,</p>
+    <p style="color: #486576; font-size: 14px; margin-bottom: 18px;">
       ${saludoIntro}
     </p>
 
-    <div style="background: #f4fbf7; border: 1px solid #ccebdc; border-radius: 8px; padding: 18px; margin: 18px 0;">
+    <div style="background: ${bgSuave}; border: 1px solid ${bordeSuave}; border-radius: 8px; padding: 18px; margin: 18px 0;">
       <table style="width: 100%; font-size: 14px;">
         <tr>
-          <td style="padding: 6px 0; color: #64748b; width: 40%;"><strong>Código de Cita:</strong></td>
-          <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">#${citaId}</td>
+          <td style="padding: 6px 0; color: #486576; width: 40%;"><strong>Código de Cita:</strong></td>
+          <td style="padding: 6px 0; font-weight: 800; color: #0f2735;">#${citaId}</td>
         </tr>
         <tr>
-          <td style="padding: 6px 0; color: #64748b;"><strong>Especialidad:</strong></td>
+          <td style="padding: 6px 0; color: #486576;"><strong>Especialidad:</strong></td>
           <td style="padding: 6px 0; font-weight: 700; color: ${colorMarca};">${servicio}</td>
         </tr>
         <tr>
-          <td style="padding: 6px 0; color: #64748b;"><strong>Fecha y Hora:</strong></td>
-          <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${fechaHora}</td>
+          <td style="padding: 6px 0; color: #486576;"><strong>Fecha y Hora:</strong></td>
+          <td style="padding: 6px 0; font-weight: 700; color: #0f2735;">${fechaHora}</td>
         </tr>
         <tr>
-          <td style="padding: 6px 0; color: #64748b;"><strong>Modalidad:</strong></td>
-          <td style="padding: 6px 0; font-weight: 600; color: #334155;">${modalidad}</td>
+          <td style="padding: 6px 0; color: #486576;"><strong>Modalidad:</strong></td>
+          <td style="padding: 6px 0; font-weight: 600; color: #0f2735;">${modalidad}</td>
         </tr>
-        ${esVirtual ? `
+        ${esVirtual && enlaceMeet ? `
         <tr>
-          <td style="padding: 6px 0; color: #64748b;"><strong>Enlace de Videollamada:</strong></td>
+          <td style="padding: 6px 0; color: #486576;"><strong>Sala Virtual:</strong></td>
           <td style="padding: 6px 0;">
-            ${enlaceMeet
-              ? `<a href="${enlaceMeet}" style="color:#2563eb; font-weight:700;">Ingresar a Google Meet</a>`
-              : `<span style="color:#2563eb;">Escríbenos a WhatsApp para enviarte el enlace de sala</span>`
-            }
+            <a href="${enlaceMeet}" style="color:${colorSecundario}; font-weight:700;">Ingresar a Google Meet</a>
           </td>
         </tr>
-        ` : `
-        <tr>
-          <td style="padding: 6px 0; color: #64748b;"><strong>Ubicación de Sede:</strong></td>
-          <td style="padding: 6px 0; color: #334155;">${dirSede}</td>
-        </tr>
-        `}
-        ${tienePrecio ? `
-        <tr>
-          <td style="padding: 6px 0; color: #64748b;"><strong>Inversión por Sesión:</strong></td>
-          <td style="padding: 6px 0; font-size: 16px; font-weight: 800; color: ${colorMarca};">S/ ${montoNum.toFixed(2)}</td>
-        </tr>
         ` : ''}
+        <tr>
+          <td style="padding: 6px 0; color: #486576;"><strong>Inversión por Sesión:</strong></td>
+          <td style="padding: 6px 0; font-size: 16px; font-weight: 800; color: ${colorMarca};">S/ ${precio}</td>
+        </tr>
       </table>
     </div>
 
-    ${bloquePortal}
+    ${bloqueCredenciales}
 
-    <div style="background: #ffffff; border-left: 4px solid ${colorMarca}; padding: 12px 16px; margin: 16px 0; font-size: 13px; color: #475569;">
-      <strong>Ética y Confidencialidad:</strong> ${textoRecordatorio}
+    <div style="background: #ffffff; border-left: 4px solid ${colorMarca}; padding: 12px 16px; margin: 16px 0; font-size: 13px; color: #486576;">
+      <strong style="color:#0f2735;">Ética y Confidencialidad:</strong> ${textoRecordatorio}
     </div>
 
     ${contenidoExtraHtml}
 
     <p style="margin-top: 24px; text-align: center;">
-      <a href="https://wa.me/${wsNum}?text=${encodeURIComponent('Hola Lic. Sofía, confirmo mi asistencia a la cita #' + citaId)}" style="display:inline-block; background:#25d366; color:#fff; padding:10px 20px; border-radius:6px; text-decoration:none; font-weight:700;">
-        Coordinar por WhatsApp
+      <a href="${urlConfirmar}" style="display:inline-block; background:${colorMarca}; color:#ffffff; padding:12px 28px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px;">
+        Confirmar mi Cita
       </a>
     </p>
   `;
 
-  const vistaPreviaTexto = `Confirmamos tu sesión psicológica para el ${fechaHora}.`;
-  return {
+  return envoltorioBase({
+    contenidoHtml,
     asunto: asuntoFinal,
-    html: envoltorioBase({
-      contenidoHtml,
-      asunto: asuntoFinal,
-      vistaPreviaTexto,
-      negocio: neg
-    }),
-    resumen: vistaPreviaTexto
-  };
+    vistaPreviaTexto: `Confirmación de cita #${citaId} para el ${fechaHora}.`,
+    negocio: neg
+  });
 }

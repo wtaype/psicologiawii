@@ -13,7 +13,27 @@ export const STORAGE_KEY_PLANTILLAS_CL = 'wi_cliente_plantillas';
 
 export const COLECCION_SMILES = 'smiles';
 export const COLECCION_CLIENTE = 'cliente';
+export const BASE_CODIGO_CITA = 200101;
 const CACHE_TTL_MS = 10 * 60 * 1000;
+
+export function generarSiguienteCodigoCita() {
+  const existentes = obtenerCitasConsolidadasLocal()
+    .map(c => parseInt(String(c.codigo || '').replace(/\D/g, ''), 10))
+    .filter(n => !isNaN(n) && n >= BASE_CODIGO_CITA);
+  return String(existentes.length ? Math.max(...existentes) + 1 : BASE_CODIGO_CITA);
+}
+
+export function generarTokenNuevo(payload = {}) {
+  try {
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } catch {
+    return '';
+  }
+}
 
 let _memoriaClientes = null;
 let _memoriaCitas = null;
@@ -205,7 +225,7 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
   const docId = uidTarget || 'invitados';
   const esInvitado = docId === 'invitados' || citaData.tipoRegistro === 'invitado';
   const citaId = citaData.id || `cita_${esInvitado ? 'inv_' : ''}${Date.now()}`;
-  const codigo = citaData.codigo || `${esInvitado ? 'INV' : 'CITA'}-${String(Date.now()).slice(-4)}`;
+  const codigo = citaData.codigo || generarSiguienteCodigoCita();
 
   const citaObj = {
     id: citaId,

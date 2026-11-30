@@ -5,7 +5,7 @@
 import './login.css';
 import { wiTip } from '../../core/widev/widev.js';
 import { wiAuth, entrar, ROL_PATH, salir } from './sesion.js';
-import { tplLogin, tplUsername, checkLoginBtn, checkGoogleBtn, iniciarGoogleSSO, iniciarSesionOrdinaria, completarRegistroGoogle } from './components/ingresar.js';
+import { tplLogin, tplUsername, tplActivarCuenta, checkLoginBtn, checkGoogleBtn, checkActivarBtn, iniciarGoogleSSO, iniciarSesionOrdinaria, completarRegistroGoogle, activarCuentaDesdeToken } from './components/ingresar.js';
 import { tplRegistrar, checkRegisterBtn, checkField, registrarUsuario, reglas } from './components/registrar.js';
 import { tplRestablecer, enviarEnlaceRecuperacion } from './components/recuperar.js';
 
@@ -15,7 +15,8 @@ const tpls = {
   login:       tplLogin,
   registrar:   tplRegistrar,
   restablecer: tplRestablecer,
-  username:    tplUsername
+  username:    tplUsername,
+  activar:     tplActivarCuenta
 };
 
 const setupFormState = (v) => {
@@ -49,6 +50,14 @@ const setupFormState = (v) => {
     const btn = document.getElementById('CompletarGoogle');
     if (btn) { btn.classList.add('inactivo'); btn.disabled = true; }
     requestAnimationFrame(checkGoogleBtn);
+  }
+  if (v === 'activar') {
+    const btn = document.getElementById('btnActivarCuenta');
+    const inpUser = document.getElementById('actUsuario');
+    if (btn && inpUser && !inpUser.value && btn.dataset.sugerencia) {
+      inpUser.value = btn.dataset.sugerencia;
+    }
+    requestAnimationFrame(checkActivarBtn);
   }
 };
 
@@ -145,6 +154,9 @@ export const initListeners = () => {
 
     const btnRec = target.closest('#Recuperar');
     if (btnRec) { e.preventDefault(); await enviarEnlaceRecuperacion(btnRec); return; }
+
+    const btnActivar = target.closest('#btnActivarCuenta');
+    if (btnActivar) { e.preventDefault(); await activarCuentaDesdeToken(btnActivar); return; }
   });
 
   document.addEventListener('keyup', (e) => {
@@ -162,6 +174,7 @@ export const initListeners = () => {
     const { id } = target;
     if (id === 'email' || id === 'password') checkLoginBtn();
     if (id === 'regUsuarioGoogle') checkGoogleBtn();
+    if (id === 'actUsuario' || id === 'actPassword' || id === 'actPasswordConfirm') checkActivarBtn();
     if (reglas[id]) {
       checkRegisterBtn();
       if (vTimeout) clearTimeout(vTimeout);
@@ -173,6 +186,7 @@ export const initListeners = () => {
     const id = e.target?.id;
     if (id === 'checkTerminosRegistro') checkRegisterBtn();
     if (id === 'checkTerminosGoogle') checkGoogleBtn();
+    if (id === 'checkTerminosActivar') checkActivarBtn();
   });
 
   document.addEventListener('auth:swap', (e) => {
@@ -192,12 +206,14 @@ export const initListeners = () => {
 // Inicializador para la página completa (/login)
 export const init = () => {
   initListeners();
+  const params = new URLSearchParams(window.location.search);
+  const nuevoToken = params.get('nuevo');
   const wi = wiAuth.user;
-  if (wi) {
-    const dest = new URLSearchParams(window.location.search).get('redirect') || ROL_PATH[wi?.rol] || '/';
+  if (wi && !nuevoToken) {
+    const dest = params.get('redirect') || ROL_PATH[wi?.rol] || '/';
     return (window.location.href = dest);
   }
-  swap('login');
+  swap(nuevoToken ? 'activar' : 'login');
 };
 
 export { salir };
