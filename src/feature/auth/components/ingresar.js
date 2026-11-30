@@ -261,9 +261,12 @@ export const completarRegistroGoogle = async (btn) => {
     const partes = (user.displayName || '').trim().split(/\s+/);
     const nombre = partes[0] || 'Usuario';
     const apellidos = partes.slice(1).join(' ');
+    const { generarSiguienteSmileId } = await import('../lib/smileId.js');
+    const smileId = await generarSiguienteSmileId(db, 'cliente', getColeccionUsuarios());
 
     const profile = {
       uid: user.uid,
+      smileId,
       email: user.email || '',
       nombre: nombre,
       apellidos: apellidos,

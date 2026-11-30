@@ -3,19 +3,47 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function esPersonal() {
-      return request.auth != null && 
+      return request.auth != null &&
         get(/databases/$(database)/documents/smiles/$(request.auth.uid)).data.rol in ['personal', 'gestor', 'admin'];
     }
 
+    function esDueno(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // 1. Usuarios y Perfiles de Acceso (smiles)
     match /smiles/{uid} {
-      allow get: if request.auth.uid == uid || esPersonal();
-      allow list: if esPersonal() || request.query.limit == 1;
-      allow create: if request.auth.uid == uid && request.resource.data.rol == 'cliente';
-      allow update: if (request.auth.uid == uid && request.resource.data.rol == resource.data.rol) || esPersonal();
+      allow get: if esDueno(uid) || esPersonal();
+      allow list: if esPersonal() || (request.auth != null && request.query.limit == 1);
+      allow create: if (esDueno(uid) && request.resource.data.rol == 'cliente') || esPersonal();
+      allow update: if esPersonal() || (
+        esDueno(uid) &&
+        request.resource.data.rol == resource.data.rol &&
+        request.resource.data.uid == resource.data.uid
+      );
       allow delete: if esPersonal();
     }
 
-    // Artículos de Blogs y Guías Clínicas (Español & English)
+    // 2. Portal Consolidado del Paciente (cliente/{uid}: citas, certificados, sesiones, perfil)
+    match /cliente/{uid} {
+      allow read: if esDueno(uid) || esPersonal();
+      allow create, update: if esPersonal() || esDueno(uid);
+      allow delete: if esPersonal();
+    }
+
+    // 3. Configuración Maestra del Consultorio (negocio)
+    match /negocio/{id} {
+      allow read: if true;
+      allow write: if esPersonal();
+    }
+
+    // 4. Catálogo de Especialidades y Talleres (servicios)
+    match /servicios/{id} {
+      allow read: if true;
+      allow write: if esPersonal();
+    }
+
+    // 5. Artículos Clínicos y Guías SEO (blogs)
     match /blogs/{id} {
       allow read: if true;
       allow create, delete: if esPersonal();
@@ -26,39 +54,27 @@ service cloud.firestore {
       );
     }
 
-    // Anuncios y Promociones
-    match /anuncios/{id} {
+    // 6. Noticias, Novedades y Flyers (noticias — reemplazo anti-AdBlock de anuncios)
+    match /noticias/{id} {
       allow read: if true;
       allow write: if esPersonal();
     }
 
-    // Galería Oficial de Medios (1 Documento 'principal' con Map de imágenes para Spark Free Tier)
+    // 7. Galería Multimedia WebP (galeria)
     match /galeria/{id} {
       allow read: if true;
       allow write: if esPersonal();
     }
 
-    match /productos/{id} {
-      allow read: if true;
-      allow write: if esPersonal();
+    // 8. Libro de Reclamaciones y Feedback Público
+    match /reclamaciones/{id} {
+      allow create: if true;
+      allow read, update, delete: if esPersonal();
     }
 
-    match /servicios/{id} {
-      allow read: if true;
-      allow write: if esPersonal();
-    }
-
-    match /negocio/{id} {
-      allow read: if true;
-      allow write: if esPersonal();
-    }
-
-    match /notepad/{id} {
-      allow read, write: if esPersonal();
-    }
-
-    match /correos/{id} {
-      allow read, write: if esPersonal();
+    match /feedbacks/{id} {
+      allow create: if true;
+      allow read, update, delete: if esPersonal();
     }
   }
 }

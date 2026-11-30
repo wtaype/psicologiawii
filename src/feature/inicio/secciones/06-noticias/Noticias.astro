@@ -1,0 +1,440 @@
+---
+// src/feature/inicio/secciones/06-noticias/Noticias.astro
+// 📢 SECCIÓN ANUNCIOS & CAMPAÑAS ACTIVAS (ESTILO META ADS MANAGER)
+// Muestra split: Flyer activo a la izquierda + Feed de campañas a la derecha
+// 100% Reactivo · Local-First (0ms) · Sincronizado con Firestore y Cloudflare
+import { datosNegocio, resolverTexto } from '../../../../negocio.js';
+import { resolverIdioma, buildRuta } from '../../idioma/idioma.js';
+import { imgwii } from '@widev';
+import es from './idioma/es.json';
+import en from './idioma/en.json';
+import noticiasCss from './noticias.css?inline';
+
+interface Props {
+  idioma?: string;
+}
+
+const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
+const t = resolverIdioma({ es, en }, idioma);
+
+const listaNoticias = datosNegocio.noticias || [];
+const noticiaDestacada = listaNoticias.find(a => a.pin && a.activo) || listaNoticias.find(a => a.activo) || listaNoticias[0] || null;
+const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
+
+const rutaCatalogo = buildRuta('/noticias', idioma);
+const rutaAdmin = buildRuta('/personal/noticias', idioma);
+---
+
+<style is:global set:html={noticiasCss}></style>
+
+<section
+  id="noticias"
+  class="sec-noticias"
+  data-idioma={idioma}
+  data-wa-num={whatsappNumero}
+  data-label-convs={t.label_conversaciones}
+  data-label-costo={t.label_costo}
+  data-badge-oficial={t.badge_oficial}
+  data-detalle-modalidad={t.detalle_modalidad}
+  data-btn-reservar={t.btn_reservar}
+>
+  <div class="pagewii sec-noticias__container">
+    
+    <!-- 🏷️ Cabecera -->
+    <header class="sec-noticias__header">
+      <div class="sec-noticias__tag">
+        <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+        <span>{t.tag}</span>
+      </div>
+      <h2 class="sec-noticias__titulo">
+        {t.titulo_1} <span class="sec-noticias__titulo-accent">{t.titulo_2}</span>
+      </h2>
+      <p class="sec-noticias__desc">{t.descripcion}</p>
+    </header>
+
+    <!-- 📐 Grilla Split -->
+    <div class="sec-noticias__grid">
+      
+      <!-- 🖼️ Columna Izquierda: Showcase Campaña Activa -->
+      {noticiaDestacada && (
+        <article class="noticia-showcase" id="noticia-showcase">
+          <div class="noticia-showcase__media-wrap">
+            <img
+              id="showcase-img"
+              src={noticiaDestacada.flyerImg}
+              alt={resolverTexto(noticiaDestacada.titulo, idioma)}
+              class="noticia-showcase__img"
+              loading="lazy"
+              decoding="async"
+              onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
+            />
+            <div class="noticia-showcase__overlay-top">
+              <span class="noticia-showcase__badge-status" id="showcase-status">
+                <span class="noticia-showcase__dot-live"></span>
+                <span id="showcase-status-text">{resolverTexto(noticiaDestacada.estado, idioma)}</span>
+              </span>
+              <span class="noticia-showcase__badge-cat" id="showcase-badge">
+                {resolverTexto(noticiaDestacada.badge, idioma)}
+              </span>
+            </div>
+          </div>
+
+          <div class="noticia-showcase__body">
+            <div class="noticia-showcase__meta-date">
+              <i class="fa-regular fa-clock" aria-hidden="true"></i>
+              <span id="showcase-fecha">{resolverTexto(noticiaDestacada.fecha, idioma)}</span>
+            </div>
+
+            <h3 class="noticia-showcase__titulo" id="showcase-titulo">
+              {resolverTexto(noticiaDestacada.titulo, idioma)}
+            </h3>
+
+            <p class="noticia-showcase__desc" id="showcase-desc">
+              {resolverTexto(noticiaDestacada.descripcion, idioma)}
+            </p>
+
+            <div class="noticia-showcase__pills-bar">
+              <span class="noticia-showcase__pill">
+                <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
+                <span id="showcase-vigencia">{resolverTexto(noticiaDestacada.fecha, idioma)}</span>
+              </span>
+              <span class="noticia-showcase__pill">
+                <i class="fa-solid fa-shield-heart" aria-hidden="true"></i>
+                <span>{t.badge_oficial}</span>
+              </span>
+              <span class="noticia-showcase__pill">
+                <i class="fa-solid fa-hospital-user" aria-hidden="true"></i>
+                <span>{t.detalle_modalidad}</span>
+              </span>
+            </div>
+
+            <div class="noticia-showcase__actions">
+              <a
+                id="showcase-btn-wa"
+                href={`https://wa.me/${whatsappNumero}?text=${encodeURIComponent(resolverTexto(noticiaDestacada.wsMsg, idioma))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="noticia-showcase__btn-wa"
+              >
+                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                <span>{t.btn_reservar}</span>
+              </a>
+            </div>
+          </div>
+        </article>
+      )}
+
+      <!-- 📱 Columna Derecha: Feed Estilo Meta Ads Manager -->
+      <aside class="noticias-meta-feed">
+        <div class="noticias-meta-feed__header">
+          <div class="noticias-meta-feed__title-group">
+            <h3 class="noticias-meta-feed__title">{t.meta_feed_titulo}</h3>
+            <i class="fa-solid fa-circle-info noticias-meta-feed__info-icon" title={t.meta_feed_tooltip} aria-hidden="true"></i>
+          </div>
+          <span class="noticias-meta-feed__counter">{listaNoticias.length}</span>
+        </div>
+
+        <ul class="noticias-meta-feed__list" role="list">
+          {listaNoticias.map((ad, index) => {
+            const isActivo = ad.activo;
+            const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+            const fechaTxt = resolverTexto(ad.fecha, idioma);
+            const estadoTxt = resolverTexto(ad.estado, idioma);
+            const tituloTxt = resolverTexto(ad.titulo, idioma);
+            const descTxt = resolverTexto(ad.descripcion, idioma);
+            const badgeTxt = resolverTexto(ad.badge, idioma);
+            const wsTxt = resolverTexto(ad.wsMsg, idioma);
+
+            return (
+              <li>
+                <div
+                  class={`noticia-meta-item ${index === 0 ? 'is-selected' : ''}`}
+                  role="button"
+                  tabindex="0"
+                  data-nt-id={ad.id}
+                  data-flyer={ad.flyerImg}
+                  data-titulo={tituloTxt}
+                  data-desc={descTxt}
+                  data-badge={badgeTxt}
+                  data-fecha={fechaTxt}
+                  data-estado={estadoTxt}
+                  data-pin={Boolean(ad.pin)}
+                  data-ws-msg={wsTxt}
+                  data-wa-num={whatsappNumero}
+                >
+                  <div class="noticia-meta-item__thumb-wrap">
+                    <img
+                      src={ad.thumbImg || ad.flyerImg}
+                      alt={tituloTxt}
+                      class="noticia-meta-item__thumb"
+                      loading="lazy"
+                      onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
+                    />
+                    {isActivo && (
+                      <span class="noticia-meta-item__check-icon" aria-label="Activo">
+                        <i class="fa-solid fa-check" aria-hidden="true"></i>
+                      </span>
+                    )}
+                  </div>
+
+                  <div class="noticia-meta-item__content">
+                    <div class="noticia-meta-item__created">{fechaTxt}</div>
+                    <div class={`noticia-meta-item__status noticia-meta-item__status--${estadoTipo}`}>
+                      {estadoTxt}
+                    </div>
+                    <div class="noticia-meta-item__badge">
+                      <i class="fa-solid fa-certificate" aria-hidden="true"></i>
+                      <span>{badgeTxt}</span>
+                    </div>
+                  </div>
+
+                  <div class="noticia-meta-item__action" aria-label="Ver noticia">
+                    <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div class="noticias-meta-feed__footer">
+          <a href={rutaCatalogo} class="noticias-meta-feed__btn-catalogo">
+            <i class="fa-solid fa-table-cells-large" aria-hidden="true"></i>
+            <span>{t.btn_ver_todos}</span>
+          </a>
+
+          <a href={rutaAdmin} class="noticias-meta-feed__btn-crear" id="noticiasBtnCrear">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>Crear noticia</span>
+          </a>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+</section>
+
+<script>
+  import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '../../../../negocio.js';
+
+  (function initNoticiasShowcase() {
+    const sec = document.getElementById('noticias');
+    if (!sec) return;
+
+    const idioma = sec.getAttribute('data-idioma') || 'es';
+    const waNumGlobal = sec.getAttribute('data-wa-num') || '51960332958';
+    const lblConvs = sec.getAttribute('data-label-convs') || 'conversaciones iniciadas';
+    const lblCosto = sec.getAttribute('data-label-costo') || 'Costo por conversación:';
+
+    function resolverTxt(val, lang = idioma) {
+      if (!val) return '';
+      if (typeof val === 'string') return val;
+      return val[lang] || val.es || val.en || '';
+    }
+
+    // 1. Control de Visibilidad Segura de '+ Crear noticia' supeditado a wiSmile
+    function sincronizarAuthCrearNoticia() {
+      const btn = document.getElementById('noticiasBtnCrear');
+      if (!btn) return;
+      try {
+        const raw = localStorage.getItem('wiSmile');
+        if (!raw) {
+          btn.classList.remove('is-auth-visible');
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.expiry && Date.now() > parsed.expiry) {
+          btn.classList.remove('is-auth-visible');
+          return;
+        }
+        const u = (parsed && typeof parsed === 'object' && parsed.value) ? parsed.value : parsed;
+        if (u && (u.uid || u.email || u.usuario || u.nombre)) {
+          btn.classList.add('is-auth-visible');
+        } else {
+          btn.classList.remove('is-auth-visible');
+        }
+      } catch (e) {
+        btn.classList.remove('is-auth-visible');
+      }
+    }
+
+    sincronizarAuthCrearNoticia();
+    document.addEventListener('DOMContentLoaded', sincronizarAuthCrearNoticia);
+    document.addEventListener('astro:page-load', sincronizarAuthCrearNoticia);
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'wiSmile') sincronizarAuthCrearNoticia();
+    });
+    window.addEventListener('wi-auth-cambio', sincronizarAuthCrearNoticia);
+
+    // 2. Vinculación del Showcase con las campañas
+    function vincularItems() {
+      const items = document.querySelectorAll('.noticia-meta-item');
+      if (!items.length) return;
+
+      const showcaseImg = document.getElementById('showcase-img') as HTMLImageElement;
+      const showcaseTitulo = document.getElementById('showcase-titulo');
+      const showcaseDesc = document.getElementById('showcase-desc');
+      const showcaseBadge = document.getElementById('showcase-badge');
+      const showcaseFecha = document.getElementById('showcase-fecha');
+      const showcaseStatusText = document.getElementById('showcase-status-text');
+      const showcaseVigencia = document.getElementById('showcase-vigencia');
+      const showcaseBtnWa = document.getElementById('showcase-btn-wa') as HTMLAnchorElement;
+
+      items.forEach((item) => {
+        function activar() {
+          items.forEach(el => el.classList.remove('is-selected'));
+          item.classList.add('is-selected');
+
+          const flyer = item.getAttribute('data-flyer');
+          const titulo = item.getAttribute('data-titulo');
+          const desc = item.getAttribute('data-desc');
+          const badge = item.getAttribute('data-badge');
+          const fecha = item.getAttribute('data-fecha');
+          const estado = item.getAttribute('data-estado');
+          const wsMsg = item.getAttribute('data-ws-msg');
+          const waNum = item.getAttribute('data-wa-num') || waNumGlobal;
+
+          if (showcaseImg && flyer) showcaseImg.src = flyer;
+          if (showcaseTitulo && titulo) showcaseTitulo.textContent = titulo;
+          if (showcaseDesc && desc) showcaseDesc.textContent = desc;
+          if (showcaseBadge && badge) showcaseBadge.textContent = badge;
+          if (showcaseFecha && fecha) showcaseFecha.textContent = fecha;
+          if (showcaseStatusText && estado) showcaseStatusText.textContent = estado;
+          if (showcaseVigencia && fecha) showcaseVigencia.textContent = fecha;
+          if (showcaseBtnWa && wsMsg) {
+            showcaseBtnWa.href = `https://wa.me/${waNum}?text=${encodeURIComponent(wsMsg)}`;
+          }
+        }
+
+        item.addEventListener('click', activar);
+        item.addEventListener('keydown', (e: any) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            activar();
+          }
+        });
+      });
+    }
+
+    // 3. Hidratación Dinámica en Vivo (0ms) ante cambios en caliente
+    function hidratarNoticiasDOM(lista: any[]) {
+      if (!Array.isArray(lista) || lista.length === 0) return;
+
+      const ul = document.querySelector('.noticias-meta-feed__list');
+      const counter = document.querySelector('.noticias-meta-feed__counter');
+      if (counter) counter.textContent = String(lista.length);
+
+      if (ul) {
+        ul.innerHTML = lista.map((ad, index) => {
+          const isActivo = ad.activo;
+          const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+          const fechaTxt = resolverTxt(ad.fecha);
+          const estadoTxt = resolverTxt(ad.estado);
+          const tituloTxt = resolverTxt(ad.titulo);
+          const descTxt = resolverTxt(ad.descripcion);
+          const badgeTxt = resolverTxt(ad.badge);
+          const wsTxt = resolverTxt(ad.wsMsg);
+
+          return `
+            <li>
+              <div
+                class="noticia-meta-item ${index === 0 ? 'is-selected' : ''}"
+                role="button"
+                tabindex="0"
+                data-nt-id="${ad.id}"
+                data-flyer="${ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'}"
+                data-titulo="${tituloTxt}"
+                data-desc="${descTxt}"
+                data-badge="${badgeTxt}"
+                data-fecha="${fechaTxt}"
+                data-estado="${estadoTxt}"
+                data-pin="${Boolean(ad.pin)}"
+                data-ws-msg="${wsTxt}"
+                data-wa-num="${waNumGlobal}"
+              >
+                <div class="noticia-meta-item__thumb-wrap">
+                  <img
+                    src="${ad.thumbImg || ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'}"
+                    alt="${tituloTxt}"
+                    class="noticia-meta-item__thumb"
+                    loading="lazy"
+                  />
+                  ${isActivo ? '<span class="noticia-meta-item__check-icon" aria-label="Activo"><i class="fa-solid fa-check" aria-hidden="true"></i></span>' : ''}
+                </div>
+
+                <div class="noticia-meta-item__content">
+                  <div class="noticia-meta-item__created">${fechaTxt}</div>
+                  <div class="noticia-meta-item__status noticia-meta-item__status--${estadoTipo}">
+                    ${estadoTxt}
+                  </div>
+                  <div class="noticia-meta-item__badge">
+                    <i class="fa-solid fa-certificate" aria-hidden="true"></i>
+                    <span>${badgeTxt}</span>
+                  </div>
+                </div>
+
+                <div class="noticia-meta-item__action" aria-label="Ver noticia">
+                  <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                </div>
+              </div>
+            </li>
+          `;
+        }).join('');
+
+        // Actualizar el showcase con el primer noticia activo
+        const destacado = lista.find(a => a.activo) || lista[0];
+        if (destacado) {
+          const showcaseImg = document.getElementById('showcase-img') as HTMLImageElement;
+          const showcaseTitulo = document.getElementById('showcase-titulo');
+          const showcaseDesc = document.getElementById('showcase-desc');
+          const showcaseBadge = document.getElementById('showcase-badge');
+          const showcaseFecha = document.getElementById('showcase-fecha');
+          const showcaseStatusText = document.getElementById('showcase-status-text');
+          const showcaseVigencia = document.getElementById('showcase-vigencia');
+          const showcaseBtnWa = document.getElementById('showcase-btn-wa') as HTMLAnchorElement;
+
+          if (showcaseImg) showcaseImg.src = destacado.flyerImg || '/imgwii/psicologa-sofia-consulta.webp';
+          if (showcaseTitulo) showcaseTitulo.textContent = resolverTxt(destacado.titulo);
+          if (showcaseDesc) showcaseDesc.textContent = resolverTxt(destacado.descripcion);
+          if (showcaseBadge) showcaseBadge.textContent = resolverTxt(destacado.badge);
+          if (showcaseFecha) showcaseFecha.textContent = resolverTxt(destacado.fecha);
+          if (showcaseStatusText) showcaseStatusText.textContent = resolverTxt(destacado.estado);
+          if (showcaseVigencia) showcaseVigencia.textContent = resolverTxt(destacado.fecha);
+          if (showcaseBtnWa) {
+            showcaseBtnWa.href = `https://wa.me/${waNumGlobal}?text=${encodeURIComponent(resolverTxt(destacado.wsMsg))}`;
+          }
+        }
+
+        vincularItems();
+      }
+    }
+
+    // Inicializar listeners iniciales
+    vincularItems();
+
+    // 4. Escuchar evento reactivo canónico de Workwii
+    window.addEventListener('wi:noticias-actualizado', (e: any) => {
+      if (Array.isArray(e.detail)) {
+        hidratarNoticiasDOM(e.detail);
+      }
+    });
+
+    // 5. Reconciliación con Firestore en segundo plano
+    try {
+      const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
+      if (local) {
+        const parsed = JSON.parse(local);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          hidratarNoticiasDOM(parsed);
+        }
+      }
+    } catch (e) {}
+
+    // Refrescar en background desde Firestore si expiró el throttle
+    consultarNoticiasFirestoreFresco().then((frescos) => {
+      if (Array.isArray(frescos) && frescos.length > 0) {
+        hidratarNoticiasDOM(frescos);
+      }
+    }).catch(() => {});
+  })();
+</script>

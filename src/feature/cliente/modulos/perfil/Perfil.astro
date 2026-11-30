@@ -1,0 +1,127 @@
+---
+// src/feature/cliente/modulos/perfil/Perfil.astro
+// Módulo de Perfil del Paciente: País, Idioma, Gustos, Personalización, Datos y Contraseña
+
+interface Props {
+  cliente?: any;
+}
+const { cliente = {} } = Astro.props;
+---
+
+<div class="cl-perfil-wrap" id="moduloPerfilCliente">
+  <div class="pf-head">
+    <div>
+      <h1 class="pf-title">Mi Perfil & Personalización</h1>
+      <p class="pf-sub">Actualiza tu país, gustos, preferencias terapéuticas y seguridad de acceso.</p>
+    </div>
+    <button type="submit" form="clFormPerfilPaciente" id="clBtnGuardarPerfil" class="se-btn-primary">
+      <i class="fa-solid fa-floppy-disk"></i> Guardar Cambios
+    </button>
+  </div>
+
+  <div class="pf-grid">
+    <div class="pf-stack">
+      <form id="clFormPerfilPaciente" class="pf-stack">
+        <div class="pf-card">
+          <h2><i class="fa-solid fa-id-card"></i> Datos Personales & Contacto</h2>
+          <div class="pf-form-grid">
+            <div class="pf-field">
+              <label for="pfNombre">Nombre *</label>
+              <input id="pfNombre" type="text" class="pf-input" required placeholder="Tu nombre" />
+            </div>
+            <div class="pf-field">
+              <label for="pfApellidos">Apellidos</label>
+              <input id="pfApellidos" type="text" class="pf-input" placeholder="Tus apellidos" />
+            </div>
+            <div class="pf-field">
+              <label for="pfCelular">WhatsApp / Celular *</label>
+              <input id="pfCelular" type="tel" class="pf-input" required placeholder="999888777" />
+            </div>
+            <div class="pf-field">
+              <label for="pfEmail">Correo Electrónico</label>
+              <input id="pfEmail" type="email" class="pf-input" readonly />
+            </div>
+            <div class="pf-field">
+              <label for="pfDocTipo">Tipo Documento</label>
+              <select id="pfDocTipo" class="pf-input">
+                <option value="DNI">DNI</option>
+                <option value="Pasaporte">Pasaporte</option>
+                <option value="CE">Carnet Extranjería</option>
+              </select>
+            </div>
+            <div class="pf-field">
+              <label for="pfDocNum">Número de Documento</label>
+              <input id="pfDocNum" type="text" class="pf-input" placeholder="N° de documento" />
+            </div>
+          </div>
+        </div>
+
+        <div class="pf-card">
+          <h2><i class="fa-solid fa-earth-americas"></i> País, Gustos & Personalización</h2>
+          <div class="pf-form-grid">
+            <div class="pf-field">
+              <label for="pfPais">País de Residencia</label>
+              <input id="pfPais" type="text" class="pf-input" placeholder="Ej. Perú, Estados Unidos, Alemania..." />
+            </div>
+            <div class="pf-field">
+              <label for="pfCiudad">Ciudad / Distrito</label>
+              <input id="pfCiudad" type="text" class="pf-input" placeholder="Ej. Miraflores, Lima" />
+            </div>
+            <div class="pf-field">
+              <label for="pfIdioma">Idioma Preferido de Sesión</label>
+              <select id="pfIdioma" class="pf-input">
+                <option value="es">Español</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="pf-field">
+              <label for="pfModalidad">Modalidad Preferida</label>
+              <select id="pfModalidad" class="pf-input">
+                <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
+                <option value="Presencial Sede América">Presencial Sede América</option>
+              </select>
+            </div>
+            <div class="pf-field">
+              <label for="pfHorario">Horario Favorito</label>
+              <input id="pfHorario" type="text" class="pf-input" placeholder="Ej. Noches (7:00 pm - 9:00 pm)" />
+            </div>
+            <div class="pf-field pf-full">
+              <label for="pfGustos">Gustos, Intereses & Preferencias Terapéuticas</label>
+              <textarea id="pfGustos" class="pf-input" rows="3" placeholder="Cuéntanos tus intereses, hobbies, mascotas, enfoque favorito o preferencias para personalizar tus sesiones..."></textarea>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <form id="clFormPerfilPassword" class="pf-card">
+        <h2><i class="fa-solid fa-key"></i> Actualizar Contraseña</h2>
+        <div class="pf-form-grid">
+          <div class="pf-field">
+            <label for="pfPassNueva">Nueva Contraseña</label>
+            <input id="pfPassNueva" type="password" minlength="6" class="pf-input" required placeholder="Mínimo 6 caracteres" />
+          </div>
+          <div class="pf-field">
+            <label for="pfPassConfirm">Confirmar Nueva Contraseña</label>
+            <input id="pfPassConfirm" type="password" minlength="6" class="pf-input" required placeholder="Repite la contraseña" />
+          </div>
+          <div class="pf-field pf-full">
+            <button type="submit" id="pfBtnPass" class="se-btn-primary">
+              <i class="fa-solid fa-shield-halved"></i> Guardar Nueva Contraseña
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <aside class="pf-card pf-summary">
+      <div class="pf-avatar-lg" id="pfAvatarLetter">P</div>
+      <h2 id="pfSummaryNombre" style="margin:0.5rem 0 0.2rem;">Paciente</h2>
+      <p id="pfSummaryEmail" style="margin:0; font-size:0.84rem; color:var(--tx2);">-</p>
+      <div class="pf-meta-list">
+        <div class="pf-meta-row"><span>SmileID</span><strong id="pfMetaSmileId">-</strong></div>
+        <div class="pf-meta-row"><span>País</span><strong id="pfMetaPais">-</strong></div>
+        <div class="pf-meta-row"><span>Idioma</span><strong id="pfMetaIdioma">-</strong></div>
+      </div>
+    </aside>
+  </div>
+</div>

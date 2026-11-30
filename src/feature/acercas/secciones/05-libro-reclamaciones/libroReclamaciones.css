@@ -9,21 +9,20 @@
   margin: 0 auto;
 }
 
-/* Ficha del Proveedor */
 .reclamos-proveedor-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-card, var(--border));
-  border-left: 5px solid var(--color-primary);
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
+  border-left: 5px solid var(--mco);
   border-radius: var(--r_l, 1.15rem);
   padding: 1.6rem 2rem;
-  margin-bottom: 3.5vh;
-  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.04);
+  margin-bottom: 3vh;
+  box-shadow: 0 4px 16px -4px rgba(16, 67, 86, 0.08);
 }
 
 .reclamos-proveedor-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 1rem 2rem;
+  gap: 0.9rem 2rem;
   margin-top: 1rem;
   font-size: 0.9rem;
 }
@@ -35,217 +34,234 @@
 }
 
 .reclamos-proveedor-item {
-  color: var(--text-muted);
+  color: var(--tx2);
 }
 
 .reclamos-proveedor-item strong {
-  color: var(--text-bright);
-  margin-right: 0.3rem;
+  color: var(--text-bright, var(--tx));
+  margin-right: 0.35rem;
 }
 
-/* Secciones del Formulario */
 .reclamos-form-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-card, var(--border));
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
   border-radius: var(--r_l, 1.25rem);
-  padding: 2.2rem;
-  margin-bottom: 2.5vh;
-  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.04);
+  padding: 2rem 2.2rem;
+  margin: 0 0 2.5vh;
+  box-shadow: 0 4px 16px -4px rgba(16, 67, 86, 0.06);
 }
 
-.reclamos-section-head {
+.reclamos-form-header {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 0.8rem;
-  border-bottom: 1px solid var(--border);
+  gap: 0.75rem;
+  margin-bottom: 1.4rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--brd);
 }
 
-.reclamos-section-head i {
-  font-size: 1.3rem;
-  color: var(--color-primary);
-}
-
-.reclamos-section-head h3 {
-  font-family: var(--ff_O, 'Outfit', sans-serif);
+.reclamos-form-header i {
   font-size: 1.25rem;
+  color: var(--mco);
+}
+
+.reclamos-form-header h2 {
+  font-family: var(--ff_O);
+  font-size: 1.22rem;
   font-weight: 700;
-  color: var(--text-bright);
+  color: var(--text-bright, var(--tx));
   margin: 0;
 }
 
-.reclamos-row {
+.reclamos-inputs-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.2rem;
-  margin-bottom: 1.2rem;
-}
-
-.reclamos-row.full {
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
 }
 
 @media (max-width: 640px) {
-  .reclamos-row {
+  .reclamos-inputs-grid {
     grid-template-columns: 1fr;
   }
 }
 
-.reclamos-group {
+.reclamos-field-box {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
 }
 
-.reclamos-group label {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--text-bright);
+.reclamos-field-box.reclamos-input-full {
+  grid-column: 1 / -1;
 }
 
-.reclamos-group input,
-.reclamos-group select,
-.reclamos-group textarea {
+.reclamos-field-box label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-bright, var(--tx));
+}
+
+.reclamos-input,
+.reclamos-select,
+.reclamos-textarea {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border-radius: var(--r_s, 0.75rem);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--text-bright);
-  font-family: var(--ff_P, 'Poppins', sans-serif);
+  box-sizing: border-box;
+  padding: 0.78rem 1rem;
+  border-radius: var(--r_m, 0.85rem);
+  border: 1px solid var(--brd);
+  background: var(--inp, var(--bg3));
+  color: var(--tx);
+  font-family: var(--ff_P);
   font-size: 0.92rem;
   outline: none;
-  transition: border-color var(--tr_m, 0.2s ease);
+  transition: border-color var(--tr_m), box-shadow var(--tr_m);
 }
 
-.reclamos-group input:focus,
-.reclamos-group select:focus,
-.reclamos-group textarea:focus {
-  border-color: var(--border-accent, var(--color-primary));
-  box-shadow: 0 0 0 3px rgba(16, 67, 86, 0.12);
+.reclamos-textarea {
+  min-height: 110px;
+  resize: vertical;
 }
 
-/* Radio Group Reclamo vs Queja */
-.reclamos-tipo-grid {
+.reclamos-input:focus,
+.reclamos-select:focus,
+.reclamos-textarea:focus {
+  border-color: var(--mco);
+  box-shadow: 0 0 0 3px var(--mbg);
+}
+
+.reclamos-radio-group {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
-  margin-top: 0.5rem;
+  margin-top: 0.25rem;
 }
 
 @media (max-width: 640px) {
-  .reclamos-tipo-grid {
+  .reclamos-radio-group {
     grid-template-columns: 1fr;
   }
 }
 
-.reclamos-tipo-card {
-  border: 1px solid var(--border);
+.reclamos-radio-tile {
+  border: 1px solid var(--brd);
   border-radius: var(--r_m, 0.9rem);
-  padding: 1.2rem;
+  padding: 1rem 1.15rem;
   cursor: pointer;
-  background: var(--bg-surface);
-  transition: all var(--tr_m, 0.2s ease);
+  background: var(--inp, var(--bg3));
   display: flex;
   align-items: flex-start;
-  gap: 0.8rem;
+  gap: 0.75rem;
+  transition: border-color var(--tr_m), box-shadow var(--tr_m);
 }
 
-.reclamos-tipo-card:hover {
-  border-color: var(--border-accent);
+.reclamos-radio-tile:has(input:checked) {
+  border-color: var(--mco);
+  background: var(--wb);
+  box-shadow: 0 0 0 2px var(--mbg);
 }
 
-.reclamos-tipo-card input[type="radio"] {
+.reclamos-radio-tile input[type="radio"] {
   margin-top: 0.25rem;
-  accent-color: var(--color-primary);
+  accent-color: var(--mco);
+  flex-shrink: 0;
 }
 
-.reclamos-tipo-content strong {
+.reclamos-radio-content strong {
   display: block;
-  font-size: 0.98rem;
-  color: var(--text-bright);
-  margin-bottom: 0.3rem;
+  font-size: 0.96rem;
+  color: var(--text-bright, var(--tx));
+  margin-bottom: 0.2rem;
 }
 
-.reclamos-tipo-content p {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  line-height: 1.5;
-  margin: 0;
+.reclamos-radio-content span {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--tx2);
+  line-height: 1.45;
 }
 
-/* Aceptación y Consentimiento Legal */
-.reclamos-legal-terms {
-  margin-top: 1.5rem;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  line-height: 1.6;
-}
-
-.reclamos-legal-terms label {
+.reclamos-checkbox-box {
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
+  gap: 0.75rem;
+  margin: 1.5rem 0 1.4rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--r_m, 0.85rem);
+  background: var(--mbg);
+  border: 1px solid var(--border-accent);
+  font-size: 0.86rem;
+  color: var(--tx);
+  line-height: 1.5;
+}
+
+.reclamos-checkbox-box input[type="checkbox"] {
+  margin-top: 0.2rem;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--mco);
+  flex-shrink: 0;
   cursor: pointer;
 }
 
-.reclamos-legal-terms input[type="checkbox"] {
-  margin-top: 0.25rem;
-  accent-color: var(--color-primary);
-}
-
-/* Botón de Enviar Hoja de Reclamación */
-.reclamos-submit-btn {
+.btn-reclamos-submit {
   width: 100%;
   padding: 1rem 2rem;
-  border-radius: var(--r_m, 0.85rem);
+  border-radius: var(--r_m, 0.9rem);
   border: none;
-  background: var(--color-primary);
-  color: #ffffff;
-  font-family: var(--ff_P, 'Poppins', sans-serif);
-  font-size: 1.05rem;
+  background: var(--mco);
+  color: var(--txa);
+  font-family: var(--ff_P);
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  box-shadow: 0 4px 16px -2px rgba(16, 67, 86, 0.35);
-  transition: all var(--tr_m, 0.25s ease);
+  transition: transform var(--tr_m), filter var(--tr_m), opacity var(--tr_m);
 }
 
-.reclamos-submit-btn:hover {
-  background: var(--primary-hover);
+.btn-reclamos-submit:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px -4px rgba(16, 67, 86, 0.45);
+  filter: brightness(1.08);
 }
 
-/* Comprobante Emitido INDECOPI */
-.reclamo-comprobante-box {
-  background: var(--bg-surface);
-  border: 2px solid var(--color-emerald);
+.btn-reclamos-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.reclamos-success-box {
+  display: none;
+  background: var(--wb);
+  border: 2px solid var(--success, #16a34a);
   border-radius: var(--r_l, 1.25rem);
   padding: 2.5rem 2rem;
   text-align: center;
-  box-shadow: 0 8px 30px -6px rgba(0, 0, 0, 0.08);
+  margin-bottom: 3vh;
+  box-shadow: 0 8px 30px -6px rgba(16, 67, 86, 0.12);
 }
 
-.reclamo-comprobante-box i.success-ico {
-  font-size: 3.5rem;
-  color: var(--color-emerald);
-  margin-bottom: 1rem;
+.reclamos-success-box.visible {
+  display: block;
 }
 
-.reclamo-ticket-code {
+.reclamos-success-icon {
+  font-size: 3.4rem;
+  color: var(--success, #16a34a);
+  margin-bottom: 0.9rem;
+}
+
+.reclamos-codigo-badge {
   font-family: monospace;
-  font-size: 1.4rem;
+  font-size: 1.35rem;
   font-weight: 800;
-  color: var(--color-primary);
+  color: var(--mco);
   background: var(--mbg);
   padding: 0.6rem 1.4rem;
-  border-radius: var(--r_s, 0.6rem);
+  border-radius: var(--r_s, 0.65rem);
   display: inline-block;
-  margin: 1rem 0;
+  margin: 0.85rem 0;
   border: 2px dashed var(--border-accent);
 }

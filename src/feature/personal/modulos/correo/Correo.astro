@@ -3,7 +3,6 @@
 // Centro de Mensajería y Correo Estilo Hotmail / Outlook
 // 3 Paneles: Carpetas (Recibidos, Enviados, Borradores) + Lista de Mensajes + Visor / Redactor con Live Preview
 import { datosNegocio, configSemilla } from '@/negocio.js';
-import correosSemilla from '@/semillas/correos.json';
 
 interface Props {
   esActivo?: boolean;
@@ -13,19 +12,15 @@ const { esActivo = false } = Astro.props;
 
 const esServicios = configSemilla?.modeloNegocio === 'servicios_y_asesorias';
 const term = configSemilla?.terminologia || {};
-const tituloCorreo = correosSemilla?.titulo || (esServicios ? 'Correo & Mensajería Tributaria' : 'Centro de Correo & Notificaciones');
-const subtituloCorreo = correosSemilla?.subtitulo || (esServicios 
-  ? 'Gestor oficial institucional: Principal, enviados, borradores, plantillas y redactor con Live Preview de liquidaciones y vencimientos SUNAT.' 
-  : 'Gestor oficial institucional: Principal, enviados, borradores y redactor con Live Preview de confirmaciones de despacho, comprobantes y cotizaciones.');
-const plantillas = Array.isArray(correosSemilla?.plantillas) && correosSemilla.plantillas.length > 0
-  ? correosSemilla.plantillas
-  : [
-      { id: 'pedido', nombre: 'Confirmación Pedido', icono: 'fa-solid fa-box' },
-      { id: 'comprobante', nombre: 'Comprobante', icono: 'fa-solid fa-file-invoice-dollar' },
-      { id: 'cotizacion', nombre: 'Cotización', icono: 'fa-solid fa-clipboard-list' },
-      { id: 'seguridad', nombre: 'Soporte e Instalación', icono: 'fa-solid fa-shield-halved' },
-      { id: 'libre', nombre: 'Mensaje Libre', icono: 'fa-solid fa-envelope-open-text' }
-    ];
+const tituloCorreo = 'Centro de Correo & Notificaciones';
+const subtituloCorreo = 'Envío directo vía Resend API: Confirmación de citas, credenciales de acceso y comunicados oficiales.';
+const plantillas = [
+  { id: 'citas', nombre: 'Confirmación de Cita', icono: 'fa-solid fa-calendar-check' },
+  { id: 'seguimiento', nombre: 'Seguimiento Clínico', icono: 'fa-solid fa-heart-pulse' },
+  { id: 'talleres', nombre: 'Talleres Vivenciales', icono: 'fa-solid fa-people-group' },
+  { id: 'comprobante', nombre: 'Honorarios', icono: 'fa-solid fa-file-invoice-dollar' },
+  { id: 'libre', nombre: 'Mensaje Libre', icono: 'fa-solid fa-envelope-open-text' }
+];
 const primeraPlantillaId = plantillas[0]?.id || (esServicios ? 'liquidacion' : 'pedido');
 ---
 
@@ -295,8 +290,11 @@ const primeraPlantillaId = plantillas[0]?.id || (esServicios ? 'liquidacion' : '
               </div>
               <div class="cr-form-row">
                 <div class="cr-form-group">
-                  <label class="cr-label" for="crCitaInversion">Inversión por Sesión (S/)</label>
-                  <input type="text" id="crCitaInversion" class="cr-input cr-live-input" value="85.00" />
+                  <label class="cr-label" for="crCitaInversion">
+                    Inversión por Sesión (S/)
+                    <i class="fa-solid fa-circle-info" data-witip="Si lo dejas en blanco, el correo llegará sin mostrar precio." style="margin-left:5px;color:var(--mco);cursor:help;"></i>
+                  </label>
+                  <input type="text" id="crCitaInversion" class="cr-input cr-live-input" value="" placeholder="En blanco = sin precio en correo" />
                 </div>
               </div>
             </div>

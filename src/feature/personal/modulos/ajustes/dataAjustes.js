@@ -5,7 +5,7 @@
 import { getls, savels } from '@widev';
 import { datosNegocio } from '@/negocio.js';
 import negocioSemilla from '../../../../semillas/negocio.json';
-import productosSemilla from '../../../../semillas/productos.json';
+import serviciosSemilla from '../../../../semillas/servicios.json';
 
 export const STORAGE_KEY = 'wi_ajustes_sistema';
 
@@ -62,8 +62,8 @@ export async function sembrarDesdeSemillasFrontend() {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('wi_negocio', JSON.stringify(negocioSemilla));
-      localStorage.setItem('wi_productos', JSON.stringify(productosSemilla));
-      localStorage.setItem('wi_servicios', JSON.stringify(productosSemilla));
+      localStorage.setItem('wi_productos', JSON.stringify(serviciosSemilla));
+      localStorage.setItem('wi_servicios', JSON.stringify(serviciosSemilla));
     }
   } catch (e) {}
 
@@ -79,11 +79,11 @@ export async function sembrarDesdeSemillasFrontend() {
         actualizado: serverTimestamp()
       }, { merge: true });
 
-      // Sembrar Catálogo de Productos
-      if (Array.isArray(productosSemilla)) {
-        for (const prod of productosSemilla) {
+      // Sembrar Catálogo de Servicios
+      if (Array.isArray(serviciosSemilla)) {
+        for (const prod of serviciosSemilla) {
           if (prod.id) {
-            await setDoc(doc(db, 'productos', prod.id), {
+            await setDoc(doc(db, 'servicios', prod.id), {
               ...prod,
               actualizado: serverTimestamp()
             }, { merge: true });

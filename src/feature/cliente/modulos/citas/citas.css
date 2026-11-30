@@ -1,0 +1,314 @@
+/* src/feature/cliente/modulos/citas/citas.css */
+/* Estilos del Módulo Principal de Citas del Paciente */
+
+.cl-sesiones-module {
+  font-family: var(--ff_P);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  padding: 0 0 4rem 0;
+  box-sizing: border-box;
+}
+
+/* Banner de Cambio de Contraseña en Primer Ingreso */
+.se-pass-banner {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(16, 185, 129, 0.12));
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  border-radius: var(--r_l, 14px);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.se-pass-head {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.se-pass-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.se-pass-head strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--tx);
+}
+
+.se-pass-head p {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--tx2);
+}
+
+.se-pass-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.se-pass-input, .se-input {
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--border_card, var(--brd));
+  border-radius: 8px;
+  background: var(--bg, #0f172a);
+  color: var(--tx);
+  font-size: 0.88rem;
+  outline: none;
+  font-family: inherit;
+}
+
+.se-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: 1.5rem 1.8rem;
+  background: var(--bg_card, var(--surface));
+  border: 1px solid var(--border_card, var(--brd));
+  border-radius: var(--r_l, 14px);
+}
+
+.se-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--prim, #267a57);
+  background: rgba(38, 122, 87, 0.12);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  margin-bottom: 0.6rem;
+}
+
+.se-hero-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  color: var(--tx);
+}
+
+.se-gradient-text {
+  color: var(--prim, #10b981);
+}
+
+.se-hero-desc {
+  margin: 0.45rem 0 0;
+  font-size: 0.9rem;
+  color: var(--tx2);
+}
+
+.se-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.se-btn-primary {
+  background: var(--prim, #267a57);
+  color: #fff;
+  border: none;
+  padding: 0.65rem 1.15rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.se-btn-secondary {
+  background: var(--surface);
+  color: var(--tx);
+  border: 1px solid var(--border_card, var(--brd));
+  padding: 0.65rem 1.1rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.se-card {
+  background: var(--bg_card, var(--surface));
+  border: 1px solid var(--border_card, var(--brd));
+  border-radius: var(--r_l, 14px);
+  padding: 1.4rem;
+}
+
+.se-agendar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+}
+
+.se-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.se-field label { font-size: 0.8rem; font-weight: 700; color: var(--tx2); }
+.se-field-full { grid-column: 1 / -1; }
+.se-btn-close-box { background: transparent; border: none; color: var(--tx2); cursor: pointer; font-size: 1rem; }
+
+.se-grid-top {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 960px) {
+  .se-grid-top, .se-agendar-grid { grid-template-columns: 1fr; }
+}
+
+.se-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.se-card-title { font-weight: 800; font-size: 1rem; color: var(--tx); display: inline-flex; align-items: center; gap: 0.45rem; }
+
+.se-badge-pulse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+
+.se-badge-pulse.is-pendiente {
+  background: rgba(245, 158, 11, 0.16);
+  color: #f59e0b;
+}
+
+.se-pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.se-time-countdown { font-size: 0.82rem; font-weight: 700; color: var(--tx2); }
+
+.se-date-banner {
+  display: flex;
+  gap: 1.1rem;
+  align-items: center;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border_card, var(--brd));
+  border-radius: 12px;
+  margin-bottom: 1rem;
+}
+
+.se-date-box {
+  width: 72px;
+  padding: 0.65rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(38, 122, 87, 0.14);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.se-date-month { font-size: 0.7rem; font-weight: 800; color: var(--prim, #10b981); }
+.se-date-day { font-size: 1.5rem; font-weight: 800; color: var(--tx); line-height: 1.1; }
+.se-date-weekday { font-size: 0.68rem; color: var(--tx2); }
+
+.se-session-type { margin: 0 0 0.35rem; font-size: 1.1rem; font-weight: 800; color: var(--tx); }
+.se-session-time, .se-session-loc { font-size: 0.85rem; color: var(--tx2); display: flex; align-items: center; gap: 0.4rem; margin-top: 0.2rem; }
+
+.se-therapist-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border_card, var(--brd));
+  border-radius: 10px;
+  margin-bottom: 1rem;
+}
+
+.se-therapist-avatar img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+.se-therapist-meta { display: flex; flex-direction: column; }
+.se-therapist-name { font-weight: 700; font-size: 0.9rem; color: var(--tx); }
+.se-therapist-tag { font-size: 0.75rem; color: var(--tx2); }
+
+.se-card-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.se-action-btn {
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--border_card, var(--brd));
+}
+.se-action-btn.primary { background: #25d366; color: #fff; border-color: transparent; margin-left: auto; }
+.se-action-btn.secondary { background: var(--surface); color: var(--tx); }
+
+.se-empty-cita {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: var(--tx2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.se-quote-bubble {
+  background: rgba(38, 122, 87, 0.08);
+  border-left: 3px solid var(--prim, #10b981);
+  border-radius: 10px;
+  padding: 1rem 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.se-quote-text { margin: 0.4rem 0; font-size: 0.9rem; font-style: italic; color: var(--tx); line-height: 1.5; }
+.se-quote-author { font-size: 0.78rem; font-weight: 700; color: var(--prim, #10b981); }
+
+.se-support-callout {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border_card, var(--brd));
+  border-radius: 10px;
+}
+.se-callout-icon { width: 38px; height: 38px; border-radius: 8px; background: rgba(168, 85, 247, 0.14); color: #a855f7; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.se-callout-text { flex: 1; display: flex; flex-direction: column; font-size: 0.8rem; color: var(--tx2); }
+.se-callout-text strong { color: var(--tx); font-size: 0.86rem; }
+.se-callout-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border_card, var(--brd)); background: var(--surface); color: var(--tx); cursor: pointer; }
+
+.se-history-list { display: flex; flex-direction: column; gap: 0.65rem; }
+.se-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border_card, var(--brd));
+  border-radius: 10px;
+}

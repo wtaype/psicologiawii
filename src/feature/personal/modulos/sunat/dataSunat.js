@@ -7,18 +7,18 @@ import { savels, getls } from '@widev';
 import { db } from '@core/servicios/firebase.js';
 import { collection, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { obtenerDatosNegocio } from '../negocio/dataNegocio.js';
-import comprobantesSemilla from '../../../../semillas/comprobantes.json';
-import smilesSemilla from '../../../../semillas/smiles.json';
+const comprobantesSemilla = [];
+const smilesSemilla = [];
 
-import productosSemilla from '../../../../semillas/productos.json';
+import serviciosSemilla from '../../../../semillas/servicios.json';
 
 export const STORAGE_KEY_COMPROBANTES = 'wi_sunat_comprobantes';
 export const STORAGE_KEY_CLIENTES_CACHE = 'wi_crm_clientes';
 export const COLECCION_COMPROBANTES = 'comprobantes';
 
 // Catálogo de Ítems Predeterminados para 1 Clic (Derivado de productos.json)
-export const SERVICIOS_SUNAT_RAPIDOS = Array.isArray(productosSemilla) && productosSemilla.length > 0
-  ? productosSemilla.slice(0, 5).map(p => ({
+export const SERVICIOS_SUNAT_RAPIDOS = Array.isArray(serviciosSemilla) && serviciosSemilla.length > 0
+  ? serviciosSemilla.slice(0, 5).map(p => ({
       id: p.id,
       descripcion: typeof p.nombre === 'object' ? (p.nombre?.es || '') : (p.nombre || ''),
       precioUnitario: Number(p.precioPEN ?? p.precio ?? 0),

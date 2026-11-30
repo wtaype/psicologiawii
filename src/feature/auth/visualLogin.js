@@ -24,6 +24,18 @@ const setupFormState = (v) => {
   form.querySelector('input')?.focus();
 
   if (v === 'login') {
+    const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const emailParam = params?.get('email');
+    const uidParam = params?.get('uid');
+    const emailInput = document.getElementById('email');
+    const passInput = document.getElementById('password');
+    if (emailParam && emailInput) {
+      emailInput.value = emailParam;
+      if (uidParam) {
+        wiTip(emailInput, 'Acceso directo detectado. Ingresa tu clave inicial (tu celular) para activar tu portal.', 'info', 4500);
+      }
+      passInput?.focus();
+    }
     const btn = document.getElementById('Login');
     if (btn) { btn.classList.add('inactivo'); btn.disabled = true; }
     requestAnimationFrame(checkLoginBtn);

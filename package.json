@@ -14,8 +14,8 @@
     "firebase": "firebase deploy --only hosting"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.4",
-    "astro": "^7.2.10",
+    "@astrojs/sitemap": "3.7.6",
+    "astro": "7.4.13",
     "firebase": "^12.18.0",
     "qrcode": "^1.5.4"
   },

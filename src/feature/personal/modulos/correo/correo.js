@@ -3,7 +3,7 @@
 // Experiencia Hotmail / Outlook: 3 Paneles (Carpetas, Lista de Mensajes, Visor/Redactor)
 // Markdown Live Editor + Previsualización en Tiempo Real + Sincronización Firestore y Resend
 
-import { Notificacion, wiSpin } from '@widev';
+import { Notificacion, wiSpin, wiTip } from '@widev';
 import {
   enviarCorreo,
   obtenerCorreos,
@@ -35,6 +35,7 @@ export function inicializarModuloCorreo() {
   const panel = document.getElementById('panel-correo');
   if (!panel || panel.dataset.correoInit === 'true') return;
   panel.dataset.correoInit = 'true';
+  wiTip();
 
   let carpetaActiva = 'recibidos';
   let mensajeActivo = null;
@@ -782,7 +783,7 @@ export function inicializarModuloCorreo() {
         servicio: inCitaServicio?.value || 'Psicoterapia Individual (TCC)',
         fechaHora: inCitaFechaHora?.value || 'Sábado 24 de Octubre, 10:00 am',
         modalidad: inCitaModalidad?.value || 'Presencial en Sede América',
-        precio: inCitaInversion?.value || '85.00',
+        precio: inCitaInversion?.value?.trim() || '',
         mensajeMarkdown: mdExtra,
         negocio
       });

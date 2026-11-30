@@ -7,7 +7,7 @@
 
 import negocioSemilla from './semillas/negocio.json';
 import serviciosSemilla from './semillas/servicios.json';
-import anunciosSemilla from './semillas/anuncios.json';
+import noticiasSemilla from './semillas/noticias.json';
 import blogsSemilla from './semillas/blogs.json';
 import {
   configurarSistema,
@@ -41,8 +41,8 @@ export const STORAGE_KEY_PRODUCTOS = 'wi_servicios';
 export const OLD_STORAGE_KEY_PRODUCTOS = 'psicologia_servicios';
 export const COLECCION_NEGOCIO = 'negocio';
 export const COLECCION_SERVICIOS = 'servicios';
-export const STORAGE_KEY_ANUNCIOS = 'wi_anuncios';
-export const COLECCION_ANUNCIOS = 'anuncios';
+export const STORAGE_KEY_NOTICIAS = 'wi_noticias';
+export const COLECCION_NOTICIAS = 'noticias';
 export const STORAGE_KEY_BLOGS = 'wi_blogs_data_v8';
 export const COLECCION_BLOGS = 'blogs';
 export const DOC_NEGOCIO_ID = 'principal';
@@ -384,9 +384,9 @@ export function resolverTexto(campo, idioma = 'es') {
 }
 
 /**
- * Normaliza cualquier documento de Firestore para anuncios y campañas
+ * Normaliza cualquier documento de Firestore para noticias y campañas
  */
-export function normalizarAnuncioFirestore(docRaw = {}) {
+export function normalizarNoticiaFirestore(docRaw = {}) {
   const item = docRaw.fields ? parseFirestoreDoc(docRaw.fields || {}) : docRaw;
   const id = item.id || (docRaw.name ? docRaw.name.split('/').pop() : '');
 
@@ -406,7 +406,7 @@ export function normalizarAnuncioFirestore(docRaw = {}) {
   return {
     id,
     titulo: toMap(item.titulo, 'Campaña Activa', 'Active Campaign'),
-    badge: toMap(item.badge, 'Anuncio', 'Ad'),
+    badge: toMap(item.badge, 'Noticia', 'Ad'),
     fecha: toMap(item.fecha, 'Reciente', 'Recent'),
     estado: toMap(item.estado, 'Activo', 'Active'),
     fechaInicio: item.fechaInicio || '',
@@ -420,14 +420,14 @@ export function normalizarAnuncioFirestore(docRaw = {}) {
     flyerImg: item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
     thumbImg: item.thumbImg || item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
     descripcion: toMap(item.descripcion, '', ''),
-    wsMsg: toMap(item.wsMsg, 'Hola Lic. Sofía, vi el anuncio en su portal web y deseo coordinar una consulta.', 'Hello Lic. Sofia, I saw the ad on your website and would like to arrange a consultation.'),
+    wsMsg: toMap(item.wsMsg, 'Hola Lic. Sofía, vi el noticia en su portal web y deseo coordinar una consulta.', 'Hello Lic. Sofia, I saw the ad on your website and would like to arrange a consultation.'),
     creado: item.creado || Date.now(),
     actualizado: item.actualizado || Date.now(),
     userId: item.userId || 'admin_sofia'
   };
 }
 
-export function ordenarAnuncios(lista = []) {
+export function ordenarNoticias(lista = []) {
   if (!Array.isArray(lista)) return [];
   return [...lista].sort((a, b) => {
     const pinA = Boolean(a.pin);
@@ -439,24 +439,24 @@ export function ordenarAnuncios(lista = []) {
   });
 }
 
-let _anunciosBuildFirestore = Array.isArray(anunciosSemilla) ? ordenarAnuncios(anunciosSemilla.map(a => normalizarAnuncioFirestore(a))) : [];
+let _noticiasBuildFirestore = Array.isArray(noticiasSemilla) ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a))) : [];
 
 /**
- * Consulta y reconcilia anuncios desde Firestore vía REST / LocalStorage / Semillas
+ * Consulta y reconcilia noticias desde Firestore vía REST / LocalStorage / Semillas
  * Cascada de 3 niveles: Firestore -> LocalStorage -> Semilla -> []
  */
-export async function consultarAnunciosFirestoreFresco(forzar = false) {
-  const semillasNormalizadas = Array.isArray(anunciosSemilla)
-    ? ordenarAnuncios(anunciosSemilla.map(a => normalizarAnuncioFirestore(a)))
+export async function consultarNoticiasFirestoreFresco(forzar = false) {
+  const semillasNormalizadas = Array.isArray(noticiasSemilla)
+    ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a)))
     : [];
-  _anunciosBuildFirestore = semillasNormalizadas;
+  _noticiasBuildFirestore = semillasNormalizadas;
 
   const SYNC_THROTTLE_MS = 180000;
   if (typeof window !== 'undefined' && !forzar) {
     try {
-      const lastSync = sessionStorage.getItem('wi_sync_anuncios_ts');
+      const lastSync = sessionStorage.getItem('wi_sync_noticias_ts');
       if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS) {
-        const local = localStorage.getItem(STORAGE_KEY_ANUNCIOS);
+        const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
         if (local) {
           const parsed = JSON.parse(local);
           let lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
@@ -470,9 +470,9 @@ export async function consultarAnunciosFirestoreFresco(forzar = false) {
               }
             });
             if (huboCambios) {
-              localStorage.setItem(STORAGE_KEY_ANUNCIOS, JSON.stringify(lista));
+              localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(lista));
             }
-            return ordenarAnuncios(lista);
+            return ordenarNoticias(lista);
           }
         }
       }
@@ -484,27 +484,27 @@ export async function consultarAnunciosFirestoreFresco(forzar = false) {
     const timer = setTimeout(() => controller.abort(), 3500);
     const projectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'psicologiawii';
     if (projectId) {
-      const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/anuncios`, {
+      const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/noticias`, {
         signal: controller.signal
       });
       clearTimeout(timer);
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json.documents) && json.documents.length > 0) {
-          const ads = json.documents.map(d => normalizarAnuncioFirestore(d));
-          _anunciosBuildFirestore = ads;
+          const ads = json.documents.map(d => normalizarNoticiaFirestore(d));
+          _noticiasBuildFirestore = ads;
           if (typeof window !== 'undefined') {
             try {
-              localStorage.setItem(STORAGE_KEY_ANUNCIOS, JSON.stringify(ads));
-              sessionStorage.setItem('wi_sync_anuncios_ts', String(Date.now()));
-              window.dispatchEvent(new CustomEvent('wi:anuncios-actualizado', { detail: ads }));
+              localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(ads));
+              sessionStorage.setItem('wi_sync_noticias_ts', String(Date.now()));
+              window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: ads }));
             } catch (e) {}
           }
           return ads;
         }
       } else {
         if (typeof window !== 'undefined') {
-          sessionStorage.setItem('wi_sync_anuncios_ts', String(Date.now()));
+          sessionStorage.setItem('wi_sync_noticias_ts', String(Date.now()));
         }
       }
     }
@@ -512,7 +512,7 @@ export async function consultarAnunciosFirestoreFresco(forzar = false) {
 
   if (typeof window !== 'undefined') {
     try {
-      const local = localStorage.getItem(STORAGE_KEY_ANUNCIOS);
+      const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
       if (local) {
         const parsed = JSON.parse(local);
         let lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
@@ -526,19 +526,19 @@ export async function consultarAnunciosFirestoreFresco(forzar = false) {
             }
           });
           if (huboCambios) {
-            localStorage.setItem(STORAGE_KEY_ANUNCIOS, JSON.stringify(lista));
+            localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(lista));
           }
-          return ordenarAnuncios(lista);
+          return ordenarNoticias(lista);
         }
       }
     } catch (e) {}
   }
 
-  return _anunciosBuildFirestore;
+  return _noticiasBuildFirestore;
 }
 
 if (typeof window === 'undefined') {
-  await consultarAnunciosFirestoreFresco();
+  await consultarNoticiasFirestoreFresco();
 }
 
 
@@ -736,8 +736,8 @@ export const datosNegocio = {
   get productos() { return _serviciosBuildFirestore; },
   get servicios() { return _serviciosBuildFirestore.filter(s => s.tipo === 'psicologia'); },
   get talleres() { return _serviciosBuildFirestore.filter(s => s.tipo === 'taller'); },
-  get anuncios() { return ordenarAnuncios(_anunciosBuildFirestore); },
-  get anunciosActivos() { return ordenarAnuncios(_anunciosBuildFirestore.filter(a => a.activo !== false)); },
+  get noticias() { return ordenarNoticias(_noticiasBuildFirestore); },
+  get noticiasActivas() { return ordenarNoticias(_noticiasBuildFirestore.filter(a => a.activo !== false)); },
   get blogs() { return _blogsBuildFirestore; },
   get blogsActivos() { return _blogsBuildFirestore.filter(b => b.activo !== false); },
   get seo() { return this.raw.seo || null; },

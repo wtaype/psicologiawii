@@ -1,6 +1,6 @@
 /* ==========================================================================
    SECCIÓN 06-CONTACTO (CSS HIJO) - CONSULTORIO PSICOLÓGICO AMÉRICA
-   Canales de atención directa, mapa y sedes autorizadas
+   Canales de atención directa, formulario conectado a Worker y sedes
    100% Cascada de Variables witema.css
    ========================================================================== */
 
@@ -9,7 +9,7 @@
   margin: 0 auto;
 }
 
-.contacto-grid {
+.contacto-cards-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 1.5rem;
@@ -17,130 +17,277 @@
 }
 
 @media (max-width: 768px) {
-  .contacto-grid {
+  .contacto-cards-grid {
     grid-template-columns: 1fr;
   }
 }
 
 .contacto-channel-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-card, var(--border));
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
   border-radius: var(--r_l, 1.25rem);
   padding: 1.8rem 2rem;
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  justify-content: space-between;
   gap: 1.2rem;
-  text-decoration: none;
-  box-shadow: 0 3px 14px -2px rgba(0, 0, 0, 0.03);
-  transition: all var(--tr_m, 0.25s ease);
+  box-shadow: 0 3px 14px -2px rgba(16, 67, 86, 0.05);
+  transition: border-color var(--tr_m, 0.25s ease), transform var(--tr_m, 0.25s ease), box-shadow var(--tr_m, 0.25s ease);
 }
 
 .contacto-channel-card:hover {
-  border-color: var(--border-accent);
+  border-color: var(--mco);
   transform: translateY(-3px);
-  box-shadow: 0 8px 24px -4px rgba(16, 67, 86, 0.12);
+  box-shadow: 0 10px 24px -6px rgba(16, 67, 86, 0.14);
+}
+
+.contacto-channel-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
 }
 
 .contacto-channel-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: var(--r_m, 1rem);
+  width: 50px;
+  height: 50px;
+  border-radius: var(--r_m, 0.9rem);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.5rem;
+  font-size: 1.4rem;
   flex-shrink: 0;
   background: var(--mbg);
+  color: var(--mco);
   border: 1px solid var(--border-accent);
 }
 
-.contacto-channel-icon.primary {
-  color: var(--color-primary);
-}
-
-.contacto-channel-icon.emerald {
-  color: var(--color-emerald);
-}
-
-.contacto-channel-icon.blue {
-  color: var(--color-brand-blue, var(--color-primary));
+.contacto-channel-icon.green {
+  background: rgba(37, 211, 102, 0.12);
+  color: var(--success, #16a34a);
+  border-color: rgba(22, 163, 74, 0.28);
 }
 
 .contacto-channel-icon.gold {
-  color: var(--color-gold);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent-gold, #b45309);
+  border-color: rgba(180, 83, 9, 0.28);
 }
 
-.contacto-channel-content h3 {
-  font-family: var(--ff_O, 'Outfit', sans-serif);
-  font-size: 1.2rem;
+.contacto-channel-title {
+  font-family: var(--ff_O);
+  font-size: 1.15rem;
   font-weight: 700;
-  color: var(--text-bright);
-  margin-bottom: 0.25rem;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.25rem;
 }
 
-.contacto-channel-val {
-  font-family: var(--ff_P, 'Poppins', sans-serif);
-  font-size: 1.05rem;
+.contacto-channel-main-val {
+  display: block;
+  font-family: var(--ff_P);
+  font-size: 0.98rem;
   font-weight: 600;
-  color: var(--color-primary);
+  color: var(--mco);
   margin-bottom: 0.35rem;
 }
 
 .contacto-channel-desc {
   font-size: 0.88rem;
-  color: var(--text-muted);
+  color: var(--tx2);
   line-height: 1.5;
   margin: 0;
 }
 
-/* Ficha de Sede y Cobertura */
-.contacto-mapa-box {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-card, var(--border));
-  border-radius: var(--r_l, 1.25rem);
-  padding: 2rem;
-  margin-bottom: 3.5vh;
-  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.04);
-}
-
-.contacto-mapa-box h3 {
-  font-family: var(--ff_O, 'Outfit', sans-serif);
-  font-size: 1.3rem;
-  font-weight: 700;
-  color: var(--text-bright);
-  margin-bottom: 1.5rem;
+.contacto-actions-row {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.7rem;
 }
 
-.contacto-distritos-grid {
+/* Formulario Directo */
+.contacto-form-card {
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
+  border-radius: var(--r_l, 1.25rem);
+  padding: 2.2rem;
+  margin-bottom: 3.5vh;
+  box-shadow: 0 6px 22px -6px rgba(16, 67, 86, 0.08);
+}
+
+.contacto-form-head {
+  margin-bottom: 1.5rem;
+}
+
+.contacto-form-head h2 {
+  font-family: var(--ff_O);
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.35rem;
+}
+
+.contacto-form-head p {
+  font-size: 0.92rem;
+  color: var(--tx2);
+  margin: 0;
+}
+
+.contacto-form-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.8rem;
-  margin-top: 1.2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
 }
 
-@media (max-width: 768px) {
-  .contacto-distritos-grid {
-    grid-template-columns: repeat(2, 1fr);
+@media (max-width: 640px) {
+  .contacto-form-grid {
+    grid-template-columns: 1fr;
   }
 }
 
-.contacto-distrito-badge {
+.contacto-field {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 1rem;
-  border-radius: var(--r_s, 0.75rem);
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  font-size: 0.88rem;
-  color: var(--text-bright);
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
-.contacto-distrito-badge .time {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--color-primary);
+.contacto-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.contacto-field label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-bright, var(--tx));
+}
+
+.contacto-input,
+.contacto-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.78rem 1rem;
+  border-radius: var(--r_m, 0.85rem);
+  border: 1px solid var(--brd);
+  background: var(--inp, var(--bg3));
+  color: var(--tx);
+  font-family: var(--ff_P);
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color var(--tr_m), box-shadow var(--tr_m);
+}
+
+.contacto-input:focus,
+.contacto-textarea:focus {
+  border-color: var(--mco);
+  box-shadow: 0 0 0 3px var(--mbg);
+}
+
+.contacto-submit-btn {
+  width: 100%;
+  padding: 0.95rem 1.8rem;
+  border: none;
+  border-radius: var(--r_m, 0.9rem);
+  background: var(--mco);
+  color: var(--txa);
+  font-family: var(--ff_P);
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  transition: transform var(--tr_m), filter var(--tr_m), opacity var(--tr_m);
+}
+
+.contacto-submit-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.contacto-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.contacto-success-box {
+  display: none;
+  text-align: center;
+  padding: 1.5rem 1rem;
+}
+
+.contacto-success-box.is-visible {
+  display: block;
+}
+
+.contacto-success-icon {
+  font-size: 3rem;
+  color: var(--success, #16a34a);
+  margin-bottom: 0.8rem;
+}
+
+.contacto-success-box h3 {
+  font-family: var(--ff_O);
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.5rem;
+}
+
+.contacto-success-box p {
+  color: var(--tx2);
+  font-size: 0.95rem;
+  max-width: 520px;
+  margin: 0 auto 1.4rem;
+}
+
+/* Distritos */
+.contacto-distritos-box {
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
+  border-radius: var(--r_l, 1.25rem);
+  padding: 1.8rem 2rem;
+  margin-bottom: 3.5vh;
+  box-shadow: 0 3px 14px -2px rgba(16, 67, 86, 0.05);
+}
+
+.contacto-distritos-box h3 {
+  font-family: var(--ff_O);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.contacto-distritos-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+@media (max-width: 768px) {
+  .contacto-distritos-chips {
+    grid-template-columns: 1fr;
+  }
+}
+
+.contacto-distrito-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--r_m, 0.8rem);
+  background: var(--bg-subtle, var(--mbg));
+  border: 1px solid var(--brd);
+  font-size: 0.88rem;
+  color: var(--tx);
+}
+
+.contacto-distrito-chip .time {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--mco);
 }

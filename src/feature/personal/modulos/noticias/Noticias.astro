@@ -1,0 +1,480 @@
+---
+// src/feature/personal/modulos/noticias/Noticias.astro
+// Módulo Oficial de Noticias y Campañas en Personal Backoffice
+// Modal Amplio (1140px / 92vw) · Barra de idioma integrada en columna derecha
+// Selector rápido de duración (7d, 30d, sin límite, específico) · Acciones rápidas (pin, estado, renovar)
+import { datosNegocio, resolverTexto } from '@/negocio.js';
+import { imgwii } from '@widev';
+
+interface Props {
+  esActivo?: boolean;
+}
+
+const { esActivo = true } = Astro.props;
+
+import galeriaSemilla from '../../../../semillas/galeria.json';
+
+const listaNoticias = datosNegocio.noticias || [];
+const activosCount = listaNoticias.filter(a => a.activo).length;
+const pinnedCount = listaNoticias.filter(a => a.pin).length;
+
+// 100% Dinámico (CERO datos fijos o hardcodeados): Recolectar imágenes desde noticias y galería oficial
+const mapaImagenes = new Map();
+
+(listaNoticias || []).forEach((ad) => {
+  const src = ad.flyerImg || ad.thumbImg;
+  if (src && !mapaImagenes.has(src)) {
+    mapaImagenes.set(src, resolverTexto(ad.titulo, 'es') || 'Campaña');
+  }
+});
+
+(Array.isArray(galeriaSemilla) ? galeriaSemilla : []).forEach((g) => {
+  if (g.url && !mapaImagenes.has(g.url)) {
+    mapaImagenes.set(g.url, g.titulo || g.alt || 'Consultorio');
+  }
+});
+
+const imagenesDisponibles = Array.from(mapaImagenes.entries()).map(([src, label]) => ({
+  src,
+  label
+}));
+---
+
+<section class={`ps-panel ${esActivo ? 'active' : ''}`} id="panel-noticias">
+  <div class="noticias-admin-shell">
+    
+    <!-- 🏷️ Barra Superior -->
+    <header class="noticias-admin-topbar">
+      <div class="noticias-admin-title-group">
+        <div class="noticias-admin-icon">
+          <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+        </div>
+        <div>
+          <h2 class="noticias-admin-heading">Gestión de Noticias & Campañas</h2>
+          <p class="noticias-admin-sub">Convocatorias Oficiales · Evaluaciones y Talleres Vivenciales</p>
+        </div>
+      </div>
+
+      <button type="button" class="noticias-admin-btn-create" id="btnOpenCreateAd" data-witip="Crear una nueva campaña oficial" data-wtipo="bottom">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        <span>Crear noticia</span>
+      </button>
+    </header>
+
+    <!-- 📊 KPI Grid Limpio -->
+    <div class="noticias-kpi-grid">
+      <div class="noticias-kpi-card">
+        <div class="noticias-kpi-icon noticias-kpi-icon--active">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        </div>
+        <div>
+          <p class="noticias-kpi-label">Campañas Activas</p>
+          <p class="noticias-kpi-val" id="kpiActivosCount">{activosCount} / {listaNoticias.length}</p>
+        </div>
+      </div>
+
+      <div class="noticias-kpi-card">
+        <div class="noticias-kpi-icon noticias-kpi-icon--pin">
+          <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+        </div>
+        <div>
+          <p class="noticias-kpi-label">Noticias Fijados (Pin)</p>
+          <p class="noticias-kpi-val" id="kpiPinnedCount">{pinnedCount} destacados</p>
+        </div>
+      </div>
+
+      <div class="noticias-kpi-card">
+        <div class="noticias-kpi-icon noticias-kpi-icon--total">
+          <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+        </div>
+        <div>
+          <p class="noticias-kpi-label">Total Convocatorias</p>
+          <p class="noticias-kpi-val" id="kpiTotalCount">{listaNoticias.length} registradas</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 📋 Tabla / Lista de Campañas Oficiales con Acciones Rápidas -->
+    <div class="noticias-table-wrap">
+      <div class="noticias-table-header">
+        <h3 class="noticias-table-title">Convocatorias y Campañas Registradas</h3>
+        <span class="noticias-admin-stats-pill">
+          <i class="fa-solid fa-list" aria-hidden="true"></i> {listaNoticias.length} campañas
+        </span>
+      </div>
+
+      <ul class="noticias-admin-list" role="list">
+        {listaNoticias.map((ad) => {
+          const isActivo = ad.activo;
+          const tituloTxt = resolverTexto(ad.titulo, 'es');
+          const fechaTxt = resolverTexto(ad.fecha, 'es');
+          const estadoTxt = resolverTexto(ad.estado, 'es');
+          const badgeTxt = resolverTexto(ad.badge, 'es');
+          const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'finalizado');
+          const isPinned = Boolean(ad.pin);
+
+          return (
+            <li class="noticias-admin-item">
+              <div class="noticias-admin-thumb-wrap">
+                <img
+                  src={ad.thumbImg || ad.flyerImg}
+                  alt={tituloTxt}
+                  class="noticias-admin-thumb"
+                  loading="lazy"
+                  onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
+                />
+                {isPinned && (
+                  <span class="noticias-admin-pin-badge" title="Fijado en portada">
+                    <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+                  </span>
+                )}
+              </div>
+
+              <div class="noticias-admin-info">
+                <div class="noticias-admin-title-row">
+                  <h4 class="noticias-admin-title">{tituloTxt}</h4>
+                  <span class="noticias-admin-category-pill">{badgeTxt}</span>
+                </div>
+                <div class="noticias-admin-meta">
+                  <span><i class="fa-regular fa-clock" aria-hidden="true"></i> {fechaTxt}</span>
+                  <span>·</span>
+                  <span class={`status-tag status-tag--${estadoTipo}`}>
+                    {estadoTxt}
+                  </span>
+                  {ad.fechaInicio && (
+                    <>
+                      <span>·</span>
+                      <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> {ad.fechaInicio} al {ad.fechaFin || 'indefinido'}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <!-- ⚡ Acciones Rápidas Externas (Pin, Estado, Renovar, Editar, Borrar con wiTip) -->
+              <div class="noticias-admin-actions">
+                <button
+                  type="button"
+                  class={`noticias-admin-btn-action ${isPinned ? 'is-pinned' : ''}`}
+                  data-quick-pin={ad.id}
+                  data-witip={isPinned ? 'Desfijar de portada' : 'Fijar en primer lugar (Pin)'}
+                  data-wtipo="top"
+                >
+                  <i class="fa-solid fa-thumbtack" aria-hidden="true"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class={`noticias-admin-btn-action ${isActivo ? 'is-active-btn' : 'is-paused-btn'}`}
+                  data-quick-status={ad.id}
+                  data-witip={isActivo ? 'Pausar publicación de campaña' : 'Activar publicación de campaña'}
+                  data-wtipo="top"
+                >
+                  <i class={`fa-solid ${isActivo ? 'fa-circle-check' : 'fa-circle-pause'}`} aria-hidden="true"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class="noticias-admin-btn-action"
+                  data-quick-renew={ad.id}
+                  data-witip="Renovar vigencia (+30 días)"
+                  data-wtipo="top"
+                >
+                  <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class="noticias-admin-btn-action"
+                  data-edit-ad={ad.id}
+                  data-witip="Editar ficha completa"
+                  data-wtipo="top"
+                >
+                  <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class="noticias-admin-btn-action noticias-admin-btn-action--del"
+                  data-del-ad={ad.id}
+                  data-witip="Eliminar campaña"
+                  data-wtipo="top"
+                >
+                  <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- 🪟 Modal Amplio (1140px / 92vw) de Crear / Editar Noticia -->
+  <div class="noticias-modal-overlay" id="modalNoticia" role="dialog" aria-modal="true">
+    <div class="noticias-modal-box">
+      <header class="noticias-modal-header">
+        <h3 class="noticias-modal-title">
+          <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+          <span id="adModalTitleTxt">Crear o Editar Campaña de Noticia</span>
+        </h3>
+        <button type="button" class="noticias-modal-btn-close" id="btnCloseAdModal" aria-label="Cerrar modal" data-witip="Cerrar ventana" data-wtipo="left">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <form id="formNoticia">
+        <div class="noticias-modal-body">
+          <input type="hidden" id="inputAdId" />
+
+          <div class="nt-modal-split">
+            
+            <!-- ── COLUMNA IZQUIERDA: IMAGEN, DOMINIO DINÁMICO & PARÁMETROS ── -->
+            <div class="nt-col-media">
+              <!-- Vista previa grande del flyer -->
+              <div class="nt-preview-box">
+                <img id="adPreviewImg" src="/imgwii/psicologa-sofia-consulta.webp" alt="Vista previa del flyer" class="nt-preview-img" />
+                <div class="nt-preview-overlay">
+                  <span class="nt-preview-status-pill" id="adPreviewStatusPill">
+                    <span class="nt-preview-dot"></span>
+                    <span id="adPreviewStatusTxt">Activo</span>
+                  </span>
+                  <span class="nt-preview-badge" id="adPreviewBadge">Evaluación Clínica</span>
+                </div>
+              </div>
+
+              <!-- Selector Rápido de Fotos del Consultorio -->
+              <div class="nt-picker-group">
+                <label class="noticias-form-label">
+                  <i class="fa-solid fa-images" aria-hidden="true"></i> Seleccionar Imagen del Consultorio
+                </label>
+                <div class="nt-gallery-picker" id="adGalleryPicker">
+                  {imagenesDisponibles.map((img) => (
+                    <button
+                      type="button"
+                      class="nt-gallery-thumb-btn"
+                      data-src={img.src}
+                      data-witip={img.label}
+                      data-wtipo="top"
+                    >
+                      <img src={img.src} alt={img.label} class="nt-gallery-thumb-img" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <!-- Ruta de imagen con dominio dinámico completo -->
+              <div class="noticias-form-group">
+                <label class="noticias-form-label" for="inputAdFlyer">
+                  <i class="fa-solid fa-link" aria-hidden="true"></i> URL de Imagen (Dominio Completo)
+                </label>
+                <div class="nt-url-input-container">
+                  <input
+                    type="text"
+                    id="inputAdFlyer"
+                    class="noticias-form-input"
+                    placeholder="http://localhost:4321/imgwii/psicologa-sofia-consulta.webp"
+                    value=""
+                  />
+                  <button type="button" class="nt-btn-copy-url" id="btnCopyAdUrl" data-witip="Copiar URL completa de imagen" data-wtipo="top">
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Parámetros: Estado y Pin -->
+              <div class="nt-params-box">
+                <div class="nt-params-row">
+                  <div class="noticias-form-group nt-flex-1">
+                    <label class="noticias-form-label" for="inputAdEstado">Estado de Publicación</label>
+                    <select id="inputAdEstado" class="noticias-form-select">
+                      <option value="activo">Activo (Visible en portada)</option>
+                      <option value="suspendido">Suspendido (Pausado)</option>
+                      <option value="finalizado">Finalizado (Histórico)</option>
+                    </select>
+                  </div>
+
+                  <div class="noticias-form-group nt-pin-group">
+                    <label class="noticias-form-label" for="inputAdPin">Destacado</label>
+                    <label class="nt-toggle-switch">
+                      <input type="checkbox" id="inputAdPin" />
+                      <span class="nt-toggle-slider"></span>
+                      <span class="nt-toggle-text"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i> Fijar en portada</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- ⏱️ Selector Rápido de Duración (7d, 30d, sin límite, específico) -->
+                <div class="nt-dates-box">
+                  <label class="noticias-form-label">
+                    <i class="fa-regular fa-calendar-days" aria-hidden="true"></i> Duración y Vigencia
+                  </label>
+                  <div class="nt-duration-pills" id="adDurationPills">
+                    <button type="button" class="nt-pill-btn" data-duration="7" data-witip="Vigencia rápida de 7 días" data-wtipo="top">
+                      <i class="fa-solid fa-bolt" aria-hidden="true"></i> 7 días
+                    </button>
+                    <button type="button" class="nt-pill-btn is-active" data-duration="30" data-witip="Vigencia estándar de 30 días" data-wtipo="top">
+                      <i class="fa-solid fa-calendar-check" aria-hidden="true"></i> 30 días
+                    </button>
+                    <button type="button" class="nt-pill-btn" data-duration="unlimited" data-witip="Campaña continua sin fecha límite" data-wtipo="top">
+                      <i class="fa-solid fa-infinity" aria-hidden="true"></i> Sin límite
+                    </button>
+                    <button type="button" class="nt-pill-btn" data-duration="custom" data-witip="Personalizar fechas de inicio y fin" data-wtipo="top">
+                      <i class="fa-solid fa-sliders" aria-hidden="true"></i> Específico
+                    </button>
+                  </div>
+
+                  <div class="nt-dates-inputs-row" id="adDatesInputsRow">
+                    <div class="noticias-form-group nt-flex-1">
+                      <label class="noticias-form-sublabel" for="inputAdFechaInicio">Fecha de Inicio</label>
+                      <input type="date" id="inputAdFechaInicio" class="noticias-form-input" />
+                    </div>
+                    <div class="noticias-form-group nt-flex-1">
+                      <label class="noticias-form-sublabel" for="inputAdFechaFin">Fecha de Cierre</label>
+                      <input type="date" id="inputAdFechaFin" class="noticias-form-input" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Metadatos de Auditoría -->
+              <div class="nt-meta-audit-bar">
+                <span id="adAuditId">ID: nuevo</span>
+                <span>·</span>
+                <span id="adAuditUser">Admin: Lic. Sofía</span>
+                <span>·</span>
+                <span id="adAuditUpdated">Actualizado: hoy</span>
+              </div>
+            </div>
+
+            <!-- ── COLUMNA DERECHA: CAMPOS DE CONTENIDO CLÍNICO CON BARRA DE IDIOMA INTEGRADA ── -->
+            <div class="nt-col-bilingue">
+              
+              <!-- 🌐 Barra Contextual de Idioma (Dentro de la columna de texto) -->
+              <div class="nt-lang-context-bar">
+                <div class="nt-lang-tabs">
+                  <button type="button" class="nt-lang-tab-btn is-active" data-pane="nt-pane-es" id="adTabEs" data-witip="Redactar campaña en Español" data-wtipo="top">
+                    <i class="fa-solid fa-language" aria-hidden="true"></i> Español
+                  </button>
+                  <button type="button" class="nt-lang-tab-btn" data-pane="nt-pane-en" id="adTabEn" data-witip="Redactar campaña en Inglés" data-wtipo="top">
+                    <i class="fa-solid fa-globe" aria-hidden="true"></i> English
+                  </button>
+                </div>
+
+                <div class="nt-lang-helper" id="adLangHelper">
+                  <i class="fa-solid fa-pen-nib" aria-hidden="true"></i>
+                  <span id="adLangHelperText">Editando en <strong>Español (ES)</strong></span>
+                </div>
+
+                <button type="button" class="nt-btn-gemini" id="btnTraducirGemini" data-witip="Traducir automáticamente al inglés con Gemini AI" data-wtipo="bottom">
+                  <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+                  <span>Traducir con IA</span>
+                </button>
+              </div>
+
+              <!-- PESTAÑA ESPAÑOL -->
+              <div class="nt-pane is-active" id="nt-pane-es">
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdTituloEs">Título de la Campaña *</label>
+                  <input
+                    type="text"
+                    id="inputAdTituloEs"
+                    class="noticias-form-input"
+                    required
+                    placeholder="Ej: Campaña de Salud Emocional & Primera Consulta"
+                  />
+                </div>
+
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdBadgeEs">Categoría o Especialidad</label>
+                  <input
+                    type="text"
+                    id="inputAdBadgeEs"
+                    class="noticias-form-input"
+                    placeholder="Ej: Evaluación Clínica / Taller Vivencial"
+                  />
+                </div>
+
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdDescEs">Descripción Clínica del Noticia</label>
+                  <textarea
+                    id="inputAdDescEs"
+                    class="noticias-form-textarea"
+                    rows="4"
+                    placeholder="Detalla el objetivo terapéutico, a quién está dirigido y el beneficio de la campaña..."
+                  ></textarea>
+                </div>
+
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdWsEs">Mensaje Prellenado de WhatsApp</label>
+                  <input
+                    type="text"
+                    id="inputAdWsEs"
+                    class="noticias-form-input"
+                    placeholder="¡Hola Lic. Sofía! Vi el noticia y deseo agendar mi consulta."
+                  />
+                </div>
+              </div>
+
+              <!-- PESTAÑA ENGLISH -->
+              <div class="nt-pane" id="nt-pane-en">
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdTituloEn">Campaign Title</label>
+                  <input
+                    type="text"
+                    id="inputAdTituloEn"
+                    class="noticias-form-input"
+                    placeholder="Ex: Emotional Health Campaign & First Consultation"
+                  />
+                </div>
+
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdBadgeEn">Category / Specialty</label>
+                  <input
+                    type="text"
+                    id="inputAdBadgeEn"
+                    class="noticias-form-input"
+                    placeholder="Ex: Clinical Assessment / Live Workshop"
+                  />
+                </div>
+
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdDescEn">Campaign Clinical Description</label>
+                  <textarea
+                    id="inputAdDescEn"
+                    class="noticias-form-textarea"
+                    rows="4"
+                    placeholder="Describe the therapeutic goals, target patients, and key benefits..."
+                  ></textarea>
+                </div>
+
+                <div class="noticias-form-group">
+                  <label class="noticias-form-label" for="inputAdWsEn">WhatsApp Pre-filled Message</label>
+                  <input
+                    type="text"
+                    id="inputAdWsEn"
+                    class="noticias-form-input"
+                    placeholder="Hello Lic. Sofia! I saw the active ad and would like to schedule."
+                  />
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        <footer class="noticias-modal-footer">
+          <button type="button" class="noticias-btn-cancel" id="btnCancelAdModal" data-witip="Descartar cambios y cerrar" data-wtipo="top">Cancelar</button>
+          <button type="submit" class="noticias-btn-save" data-witip="Guardar y publicar campaña en vivo" data-wtipo="top">
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Guardar Campaña
+          </button>
+        </footer>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script>
+  import './noticias.js';
+</script>

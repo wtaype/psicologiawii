@@ -232,9 +232,12 @@ export const registrarUsuario = async (btn) => {
     const { avatar: calcIniciales } = await import('../../../core/widev/nombre.js');
     const nombreCompleto = `${datos.regNombre} ${datos.regApellidos}`.trim();
     const iniciales = calcIniciales(nombreCompleto || datos.regUsuario);
+    const { generarSiguienteSmileId } = await import('../lib/smileId.js');
+    const smileId = await generarSiguienteSmileId(db, 'cliente', getColeccionUsuarios());
 
     const profile = {
       uid: user.uid,
+      smileId,
       email: datos.regEmail,
       nombre: datos.regNombre,
       apellidos: datos.regApellidos,

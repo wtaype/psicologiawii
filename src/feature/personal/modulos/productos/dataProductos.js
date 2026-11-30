@@ -13,12 +13,12 @@ import {
   deleteDoc,
   serverTimestamp
 } from 'firebase/firestore';
-import productosSemilla from '../../../../semillas/productos.json';
+import serviciosSemilla from '../../../../semillas/servicios.json';
 import { actualizarCentral, eliminarCentral, solicitarActualizacionWeb } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_productos';
 export const OLD_STORAGE_KEY = 'wi_servicios';
-export const COLECCION_PRODUCTOS = 'productos';
+export const COLECCION_PRODUCTOS = 'servicios';
 export const COLECCION_SERVICIOS = COLECCION_PRODUCTOS; // Compatibilidad retroactiva
 
 import { parseFirestoreDoc } from '@/negocio.js';
@@ -244,7 +244,7 @@ export function obtenerProductosLocal() {
   } catch (e) {}
 
   // 2. Fallback a Semilla oficial (100% clínica y sin residuos)
-  const semillas = (Array.isArray(productosSemilla) ? productosSemilla : [])
+  const semillas = (Array.isArray(serviciosSemilla) ? serviciosSemilla : [])
     .map(normalizarProducto)
     .sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
   _memoriaProductos = semillas;
@@ -349,7 +349,7 @@ export async function sincronizarProductosFirestore(opciones = {}) {
  * Resiembra y sincroniza en Firestore los productos canónicos de la semilla
  */
 export async function resembrarProductosDesdeSemilla() {
-  const semillas = (Array.isArray(productosSemilla) ? productosSemilla : []).map(normalizarProducto);
+  const semillas = (Array.isArray(serviciosSemilla) ? serviciosSemilla : []).map(normalizarProducto);
   if (db) {
     for (const item of semillas) {
       try {

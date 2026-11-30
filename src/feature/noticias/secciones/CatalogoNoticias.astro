@@ -1,0 +1,336 @@
+---
+// src/feature/noticias/secciones/CatalogoNoticias.astro
+// Componente de Catálogo Público Completo de Noticias y Convocatorias
+// 100% Reactivo · Local-First (0ms) · Sincronizado con Firestore y Cloudflare
+// Imagen al 100% estilo Producto / Servicio · SEO Google Optimizado
+import { datosNegocio, resolverTexto } from '../../../negocio.js';
+import { resolverIdioma } from '../../inicio/idioma/idioma.js';
+import { imgwii } from '@widev';
+import es from '../idioma/es.json';
+import en from '../idioma/en.json';
+import catalogoNoticiasCss from '../catalogoNoticias.css?inline';
+
+interface Props {
+  idioma?: string;
+}
+
+const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
+const t = resolverIdioma({ es, en }, idioma);
+
+const listaNoticias = datosNegocio.noticias || [];
+const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
+---
+
+<style is:global set:html={catalogoNoticiasCss}></style>
+
+<div
+  class="page-catalogo-noticias"
+  id="catalogoNoticiasRoot"
+  data-idioma={idioma}
+  data-wa-num={whatsappNumero}
+  data-lbl-todos={t.filtro_todos}
+  data-lbl-activos={t.filtro_activos}
+  data-lbl-completados={t.filtro_completados}
+  data-lbl-oficial={t.badge_oficial}
+  data-lbl-modalidad={t.badge_modalidad}
+  data-btn-reservar={t.btn_reservar}
+>
+  <div class="pagewii catalogo-noticias__container">
+    
+    <!-- 🏷️ Cabecera SEO de Google -->
+    <header class="catalogo-noticias__header">
+      <div class="catalogo-noticias__tag">
+        <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+        <span>{t.tag}</span>
+      </div>
+      <h1 class="catalogo-noticias__titulo">
+        {t.titulo_1} <span class="catalogo-noticias__titulo-accent">{t.titulo_2}</span>
+      </h1>
+      <p class="catalogo-noticias__desc">{t.descripcion}</p>
+    </header>
+
+    <!-- 🗂️ Filtros Cortos por Estado -->
+    <div class="catalogo-noticias__tabs" role="tablist" aria-label="Filtros de noticias">
+      <button type="button" class="catalogo-noticias__tab-btn is-active" data-filter="todos" id="tabNoticiasTodos">
+        {t.filtro_todos} ({listaNoticias.length})
+      </button>
+      <button type="button" class="catalogo-noticias__tab-btn" data-filter="activo" id="tabNoticiasActivos">
+        {t.filtro_activos} ({listaNoticias.filter(a => a.activo).length})
+      </button>
+      <button type="button" class="catalogo-noticias__tab-btn" data-filter="completado" id="tabNoticiasCompletados">
+        {t.filtro_completados} ({listaNoticias.filter(a => !a.activo).length})
+      </button>
+    </div>
+
+    <!-- 📐 Grid de Noticias con Imagen 100% de Ancho (Estilo Producto / Tarjeta Clínica) -->
+    <div class="catalogo-noticias__grid" id="grid-noticias">
+      {listaNoticias.map((ad) => {
+        const isActivo = ad.activo;
+        const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+        const tituloTxt = resolverTexto(ad.titulo, idioma);
+        const descTxt = resolverTexto(ad.descripcion, idioma);
+        const fechaTxt = resolverTexto(ad.fecha, idioma);
+        const estadoTxt = resolverTexto(ad.estado, idioma);
+        const badgeTxt = resolverTexto(ad.badge, idioma);
+        const wsMsgTxt = resolverTexto(ad.wsMsg, idioma);
+        const imagenUrl = ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp';
+
+        return (
+          <article class="nt-full-card" data-estado-tipo={estadoTipo}>
+            <!-- 🖼️ Imagen al 100% de Ancho con Badges Flotantes -->
+            <div class="nt-full-card__media">
+              <img
+                src={imagenUrl}
+                alt={tituloTxt}
+                class="nt-full-card__img"
+                loading="lazy"
+                decoding="async"
+                onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
+              />
+              <div class="nt-full-card__overlays">
+                <span class={`nt-full-card__status nt-full-card__status--${estadoTipo}`}>
+                  <span class="nt-full-card__dot"></span>
+                  <span>{estadoTxt}</span>
+                </span>
+                <span class="nt-full-card__badge">{badgeTxt}</span>
+              </div>
+            </div>
+
+            <!-- 📝 Cuerpo Informativo de la Campaña -->
+            <div class="nt-full-card__body">
+              <div class="nt-full-card__meta-bar">
+                <span class="nt-full-card__date">
+                  <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                  <span>{fechaTxt}</span>
+                </span>
+              </div>
+
+              <h2 class="nt-full-card__title">{tituloTxt}</h2>
+              <p class="nt-full-card__desc">{descTxt}</p>
+
+              <!-- 🛡️ Respaldo Clínico -->
+              <div class="nt-full-card__clinical-box">
+                <div class="nt-full-card__clinical-item">
+                  <i class="fa-solid fa-certificate" aria-hidden="true"></i>
+                  <span>{t.badge_oficial}</span>
+                </div>
+                <div class="nt-full-card__clinical-item">
+                  <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                  <span>{t.badge_modalidad}</span>
+                </div>
+              </div>
+
+              <!-- 🔘 Botón de Acción Principal Directo a WhatsApp -->
+              <div class="nt-full-card__actions">
+                <a
+                  href={`https://wa.me/${whatsappNumero}?text=${encodeURIComponent(wsMsgTxt)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="nt-full-card__btn-wa"
+                >
+                  <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                  <span>{t.btn_reservar}</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+
+    <!-- 📞 Banner de Contacto Inferior -->
+    <div class="catalogo-noticias__footer-banner">
+      <div class="catalogo-noticias__footer-info">
+        <h3 class="catalogo-noticias__footer-title">{t.label_colegiatura}</h3>
+        <p class="catalogo-noticias__footer-sub">{t.contacto_subtitulo}</p>
+      </div>
+      <a
+        href={`https://wa.me/${whatsappNumero}?text=${encodeURIComponent('Hola Lic. Sofía, tengo una consulta sobre las convocatorias y talleres.')}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="catalogo-noticias__footer-btn"
+      >
+        <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+        <span>{t.contacto_btn}</span>
+      </a>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '../../../negocio.js';
+
+  (function initCatalogoNoticiasReactivo() {
+    const root = document.getElementById('catalogoNoticiasRoot');
+    if (!root) return;
+
+    const idioma = root.getAttribute('data-idioma') || 'es';
+    const waNum = root.getAttribute('data-wa-num') || '51960332958';
+    const lblTodos = root.getAttribute('data-lbl-todos') || 'Todos';
+    const lblActivos = root.getAttribute('data-lbl-activos') || 'Activos';
+    const lblCompletados = root.getAttribute('data-lbl-completados') || 'Finalizados';
+    const lblOficial = root.getAttribute('data-lbl-oficial') || 'Oficial C.Ps.P. 49425';
+    const lblModalidad = root.getAttribute('data-lbl-modalidad') || 'Presencial y Online';
+    const btnReservar = root.getAttribute('data-btn-reservar') || 'Reservar por WhatsApp';
+
+    let currentFilter = 'todos';
+
+    function resolverTxt(val: any, lang = idioma) {
+      if (!val) return '';
+      if (typeof val === 'string') return val;
+      return val[lang] || val.es || val.en || '';
+    }
+
+    function aplicarFiltro(filter: string) {
+      currentFilter = filter;
+      const tabButtons = document.querySelectorAll('.catalogo-noticias__tab-btn');
+      const cards = document.querySelectorAll('.nt-full-card');
+
+      tabButtons.forEach(b => {
+        if (b.getAttribute('data-filter') === filter) {
+          b.classList.add('is-active');
+        } else {
+          b.classList.remove('is-active');
+        }
+      });
+
+      cards.forEach((card: any) => {
+        const tipo = card.getAttribute('data-estado-tipo');
+        if (filter === 'todos') {
+          card.style.display = 'flex';
+        } else if (filter === 'activo') {
+          card.style.display = (tipo === 'activo' || tipo === 'vigente') ? 'flex' : 'none';
+        } else if (filter === 'completado') {
+          card.style.display = (tipo === 'completado' || tipo === 'finalizado') ? 'flex' : 'none';
+        }
+      });
+    }
+
+    function configurarFiltrosTabs() {
+      const tabButtons = document.querySelectorAll('.catalogo-noticias__tab-btn');
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const filter = btn.getAttribute('data-filter') || 'todos';
+          aplicarFiltro(filter);
+        });
+      });
+    }
+
+    function hidratarCatalogo(lista: any[]) {
+      if (!Array.isArray(lista)) return;
+
+      const container = document.getElementById('grid-noticias');
+      if (!container) return;
+
+      const activos = lista.filter(a => a.activo).length;
+      const completados = lista.filter(a => !a.activo).length;
+
+      // Actualizar contadores en tabs cortos
+      const tabTodos = document.getElementById('tabNoticiasTodos');
+      const tabActivos = document.getElementById('tabNoticiasActivos');
+      const tabCompletados = document.getElementById('tabNoticiasCompletados');
+
+      if (tabTodos) tabTodos.textContent = `${lblTodos} (${lista.length})`;
+      if (tabActivos) tabActivos.textContent = `${lblActivos} (${activos})`;
+      if (tabCompletados) tabCompletados.textContent = `${lblCompletados} (${completados})`;
+
+      container.innerHTML = lista.map((ad) => {
+        const isActivo = ad.activo;
+        const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+        const tituloTxt = resolverTxt(ad.titulo);
+        const descTxt = resolverTxt(ad.descripcion);
+        const fechaTxt = resolverTxt(ad.fecha);
+        const estadoTxt = resolverTxt(ad.estado);
+        const badgeTxt = resolverTxt(ad.badge);
+        const wsMsgTxt = resolverTxt(ad.wsMsg);
+        const imagenUrl = ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp';
+
+        return `
+          <article class="nt-full-card" data-estado-tipo="${estadoTipo}">
+            <div class="nt-full-card__media">
+              <img
+                src="${imagenUrl}"
+                alt="${tituloTxt}"
+                class="nt-full-card__img"
+                loading="lazy"
+                decoding="async"
+              />
+              <div class="nt-full-card__overlays">
+                <span class="nt-full-card__status nt-full-card__status--${estadoTipo}">
+                  <span class="nt-full-card__dot"></span>
+                  <span>${estadoTxt}</span>
+                </span>
+                <span class="nt-full-card__badge">${badgeTxt}</span>
+              </div>
+            </div>
+
+            <div class="nt-full-card__body">
+              <div class="nt-full-card__meta-bar">
+                <span class="nt-full-card__date">
+                  <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                  <span>${fechaTxt}</span>
+                </span>
+              </div>
+
+              <h2 class="nt-full-card__title">${tituloTxt}</h2>
+              <p class="nt-full-card__desc">${descTxt}</p>
+
+              <div class="nt-full-card__clinical-box">
+                <div class="nt-full-card__clinical-item">
+                  <i class="fa-solid fa-certificate" aria-hidden="true"></i>
+                  <span>${lblOficial}</span>
+                </div>
+                <div class="nt-full-card__clinical-item">
+                  <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                  <span>${lblModalidad}</span>
+                </div>
+              </div>
+
+              <div class="nt-full-card__actions">
+                <a
+                  href="https://wa.me/${waNum}?text=${encodeURIComponent(wsMsgTxt)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="nt-full-card__btn-wa"
+                >
+                  <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                  <span>${btnReservar}</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      aplicarFiltro(currentFilter);
+    }
+
+    configurarFiltrosTabs();
+
+    // Escuchar evento de actualización canónico
+    window.addEventListener('wi:noticias-actualizado', (e: any) => {
+      if (Array.isArray(e.detail)) {
+        hidratarCatalogo(e.detail);
+      }
+    });
+
+    // Reconciliación con localStorage en 0ms
+    try {
+      const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
+      if (local) {
+        const parsed = JSON.parse(local);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          hidratarCatalogo(parsed);
+        }
+      }
+    } catch (e) {}
+
+    // Refrescar en background desde Firestore
+    consultarNoticiasFirestoreFresco().then((frescos) => {
+      if (Array.isArray(frescos) && frescos.length > 0) {
+        hidratarCatalogo(frescos);
+      }
+    }).catch(() => {});
+  })();
+</script>

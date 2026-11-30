@@ -1,6 +1,6 @@
 ---
 // src/feature/acercas/secciones/06-contacto/Contacto.astro
-// Sección 06: Central de Contacto y Sede Surquillo (Datos Canónicos de negocio.js)
+// Sección 06: Central de Contacto, Formulario Directo y Sede Surquillo (Datos Canónicos de negocio.js)
 import { datosNegocio } from '../../../../negocio.js';
 import { resolverIdiomaSeccion } from '../../idioma/idioma';
 import AcercasHeader from '../../componentes/AcercasHeader.astro';
@@ -29,6 +29,7 @@ const wsLink = `https://wa.me/${wsNumero}?text=${encodeURIComponent(wsMensaje)}`
 const mapsUrl = datosNegocio.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(datosNegocio.direccionSede + ' ' + datosNegocio.distritoSede)}`;
 const wazeUrl = `https://waze.com/ul?q=${encodeURIComponent(datosNegocio.direccionSede + ' ' + datosNegocio.distritoSede)}`;
 const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.horario;
+const workerUrl = import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com';
 ---
 
 <style is:global set:html={acercasMadreCss}></style>
@@ -52,7 +53,7 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
       <!-- Grid de 4 Canales Oficiales -->
       <div class="contacto-cards-grid">
         
-        <!-- Canal 1: Sede Física Surquillo -->
+        <!-- Canal 1: Sede Física -->
         <article class="contacto-channel-card">
           <div class="contacto-channel-top">
             <div class="contacto-channel-icon orange">
@@ -133,6 +134,56 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
 
       </div>
 
+      <!-- Formulario Directo -> Worker correo.consultorioamerica.com -->
+      <section class="contacto-form-card" id="contactoFormSection" data-worker={workerUrl} data-enviando={t.btn_enviando}>
+        <div class="contacto-form-head">
+          <h2><i class="fa-solid fa-envelope" style="color:var(--mco);margin-right:8px;"></i>{t.form_tit}</h2>
+          <p>{t.form_desc}</p>
+        </div>
+
+        <form id="formContactoDirecto" class="contacto-form-grid">
+          <div class="contacto-field">
+            <label for="cntNombre">{t.lbl_nombre}</label>
+            <input id="cntNombre" name="nombre" type="text" required class="contacto-input" placeholder={t.ph_nombre} />
+          </div>
+
+          <div class="contacto-field">
+            <label for="cntCorreo">{t.lbl_correo}</label>
+            <input id="cntCorreo" name="correo" type="email" required class="contacto-input" placeholder={t.ph_correo} />
+          </div>
+
+          <div class="contacto-field is-full">
+            <label for="cntAsunto">{t.lbl_asunto}</label>
+            <input id="cntAsunto" name="asunto" type="text" required class="contacto-input" placeholder={t.ph_asunto} />
+          </div>
+
+          <div class="contacto-field is-full">
+            <label for="cntMensaje">{t.lbl_mensaje}</label>
+            <textarea id="cntMensaje" name="mensaje" rows="4" required class="contacto-textarea" placeholder={t.ph_mensaje}></textarea>
+          </div>
+
+          <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
+
+          <div class="contacto-field is-full">
+            <button type="submit" id="cntBtnSubmit" class="contacto-submit-btn">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>{t.btn_enviar}</span>
+            </button>
+          </div>
+        </form>
+
+        <div id="contactoSuccessBox" class="contacto-success-box" aria-live="polite">
+          <div class="contacto-success-icon">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <h3>{t.exito_tit}</h3>
+          <p>{t.exito_desc}</p>
+          <button type="button" id="btnNuevoContacto" class="btn-acercas-action secondary" style="margin:0 auto;">
+            <i class="fa-solid fa-rotate-right"></i> {t.btn_nuevo}
+          </button>
+        </div>
+      </section>
+
       <!-- Distritos de Cobertura -->
       <section class="contacto-distritos-box">
         <h3>
@@ -174,3 +225,78 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
 
   </div>
 </div>
+
+<script>
+  function initContactoForm() {
+    const section = document.getElementById('contactoFormSection');
+    const form = document.getElementById('formContactoDirecto') as HTMLFormElement | null;
+    const box = document.getElementById('contactoSuccessBox');
+    const btn = document.getElementById('cntBtnSubmit') as HTMLButtonElement | null;
+    const btnReset = document.getElementById('btnNuevoContacto');
+    if (!section || !form || !box || form.dataset.bound === '1') return;
+    form.dataset.bound = '1';
+
+    try {
+      const u = JSON.parse(localStorage.getItem('wiSmile') || 'null');
+      if (u) {
+        const n = document.getElementById('cntNombre') as HTMLInputElement | null;
+        const c = document.getElementById('cntCorreo') as HTMLInputElement | null;
+        if (n && (u.nombre || u.apellidos)) n.value = `${u.nombre || ''} ${u.apellidos || ''}`.trim();
+        if (c && u.email) c.value = u.email;
+      }
+    } catch {}
+
+    btnReset?.addEventListener('click', () => {
+      form.reset();
+      box.classList.remove('is-visible');
+      form.style.display = 'grid';
+    });
+
+    const btnHtml = btn?.innerHTML || '';
+    const worker = section.dataset.worker || 'https://correo.consultorioamerica.com';
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${section.dataset.enviando || 'Enviando...'}</span>`;
+      }
+
+      const fd = new FormData(form);
+      const payload = {
+        tipo: 'contacto',
+        app: 'Consultorio Psicológico América',
+        origen: window.location.host,
+        nombre: String(fd.get('nombre') || '').trim(),
+        correo: String(fd.get('correo') || '').trim(),
+        asunto: String(fd.get('asunto') || '').trim(),
+        mensaje: String(fd.get('mensaje') || '').trim(),
+        website: String(fd.get('website') || '').trim()
+      };
+
+      try {
+        await fetch(worker, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.warn('[Contacto Worker]', err);
+      }
+
+      form.style.display = 'none';
+      box.classList.add('is-visible');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = btnHtml;
+      }
+    });
+  }
+
+  initContactoForm();
+  document.addEventListener('astro:page-load', initContactoForm);
+</script>

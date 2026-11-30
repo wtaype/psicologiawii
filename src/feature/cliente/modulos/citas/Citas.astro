@@ -1,0 +1,210 @@
+---
+// src/feature/cliente/modulos/citas/Citas.astro
+// Módulo Principal del Paciente · 100% Real desde cliente/{uid} (Cero fallbacks dummy)
+import { datosNegocio } from '@/negocio.js';
+
+interface Props {
+  cliente?: any;
+}
+
+const { cliente = {} } = Astro.props;
+const especialista = datosNegocio.identidad?.especialista || 'Lic. Sofia Reynaga Pachas';
+const colegiatura = datosNegocio.identidad?.colegiatura || '49425';
+const whatsapp = datosNegocio.whatsappLimpio || '51960332958';
+const hoyIso = new Date().toISOString().slice(0, 10);
+---
+
+<div class="cl-sesiones-module" id="moduloCitasCliente">
+
+  <!-- 0. CARD DE ACTUALIZACIÓN DE CONTRASEÑA (Solo si debeCambiarPassword === true) -->
+  <div class="se-pass-banner" id="clBannerPassword" style="display:none;">
+    <div class="se-pass-head">
+      <div class="se-pass-icon"><i class="fa-solid fa-key"></i></div>
+      <div>
+        <strong>Actualiza tu contraseña de acceso</strong>
+        <p>Por tu seguridad, reemplaza tu contraseña inicial antes de continuar.</p>
+      </div>
+    </div>
+    <form class="se-pass-form" id="clFormPrimerPassword">
+      <input type="password" id="clNuevaPass" class="se-pass-input" minlength="6" placeholder="Nueva contraseña (mín. 6)" required />
+      <input type="password" id="clConfirmarPass" class="se-pass-input" minlength="6" placeholder="Confirmar contraseña" required />
+      <button type="submit" class="se-btn-primary" id="clBtnGuardarPass">
+        <i class="fa-solid fa-check"></i> Guardar Contraseña
+      </button>
+    </form>
+  </div>
+
+  <!-- 1. HERO EMPÁTICO DE BIENVENIDA -->
+  <header class="se-hero">
+    <div class="se-hero-main">
+      <div class="se-hero-badge">
+        <i class="fa-solid fa-shield-heart"></i>
+        <span>Espacio Confidencial y Seguro · C.Ps.P. {colegiatura} · SmileID: <strong id="seSmileIdBadge">-</strong></span>
+      </div>
+      <h1 class="se-hero-title">
+        <span id="seUserSalute">¡Hola!</span>, bienvenido a tu <span class="se-gradient-text">Espacio Terapéutico</span>
+      </h1>
+      <p class="se-hero-desc">
+        Consulta aquí tu próxima cita programada, accede a tu enlace de videollamada o personaliza tu perfil de paciente.
+      </p>
+    </div>
+
+    <div class="se-hero-actions">
+      <button type="button" class="se-btn-primary" id="btnToggleAgendarCita">
+        <i class="fa-solid fa-calendar-plus"></i>
+        <span>Solicitar Nueva Cita</span>
+      </button>
+      <button type="button" class="se-btn-secondary" id="btnIrPerfilPaciente">
+        <i class="fa-solid fa-user-pen"></i>
+        <span>Mi Perfil</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 1.5 FORMULARIO RÁPIDO PARA SOLICITAR CITA (DESPLEGABLE) -->
+  <div class="se-card se-agendar-box" id="clBoxSolicitarCita" style="display:none;">
+    <div class="se-card-header">
+      <span class="se-card-title"><i class="fa-solid fa-calendar-plus"></i> Solicitar / Programar Nueva Sesión</span>
+      <button type="button" class="se-btn-close-box" id="btnCerrarSolicitarCita"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="clFormSolicitarCita" class="se-agendar-grid">
+      <div class="se-field">
+        <label>Especialidad / Motivo</label>
+        <select id="clCitaServicio" class="se-input">
+          <option value="Psicoterapia Individual (TCC)">Psicoterapia Individual (TCC)</option>
+          <option value="Psicoterapia de Pareja">Psicoterapia de Pareja</option>
+          <option value="Terapia Infantil & Crianza">Terapia Infantil & Crianza</option>
+          <option value="Terapia en Inglés (English Counseling)">Terapia en Inglés (English Counseling)</option>
+          <option value="Certificado de Apoyo Emocional (ESA)">Certificado de Apoyo Emocional (ESA)</option>
+        </select>
+      </div>
+      <div class="se-field">
+        <label>Modalidad</label>
+        <select id="clCitaModalidad" class="se-input">
+          <option value="Virtual Vía Google Meet">💻 Virtual Vía Google Meet</option>
+          <option value="Presencial Sede América">📍 Presencial Sede América</option>
+        </select>
+      </div>
+      <div class="se-field">
+        <label>Fecha Deseada</label>
+        <input type="date" id="clCitaFecha" class="se-input" value={hoyIso} required />
+      </div>
+      <div class="se-field">
+        <label>Hora Deseada</label>
+        <input type="time" id="clCitaHora" class="se-input" value="19:30" required />
+      </div>
+      <div class="se-field se-field-full">
+        <label>Nota breve (opcional)</label>
+        <input type="text" id="clCitaNotas" class="se-input" placeholder="Ej. Prefiero horario nocturno o enlace Meet..." />
+      </div>
+      <div class="se-field se-field-full" style="display:flex; justify-content:flex-end;">
+        <button type="submit" class="se-btn-primary" id="clBtnEnviarCita">
+          <i class="fa-solid fa-paper-plane"></i> Enviar Solicitud de Cita
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 2. GRID PRINCIPAL: PRÓXIMA CITA REAL + ESPECIALISTA -->
+  <div class="se-grid-top">
+    <article class="se-card se-next-appointment" id="cardProximaCita">
+      <div class="se-card-header">
+        <div class="se-badge-pulse" id="seEstadoBadge">
+          <span class="se-pulse-dot"></span>
+          <span id="seEstadoTexto">SIN CITA PROGRAMADA</span>
+        </div>
+        <span class="se-time-countdown" id="seCountdownText">-</span>
+      </div>
+
+      <!-- Estado con Cita Real -->
+      <div id="seCitaContenido" style="display:none;">
+        <div class="se-date-banner">
+          <div class="se-date-box">
+            <span class="se-date-month" id="seDateMes">-</span>
+            <span class="se-date-day" id="seDateDia">-</span>
+            <span class="se-date-weekday" id="seDateCodigo">CITA</span>
+          </div>
+          <div class="se-date-info">
+            <h2 class="se-session-type" id="seCitaServicio">-</h2>
+            <div class="se-session-time">
+              <i class="fa-regular fa-clock"></i>
+              <span id="seCitaHora">-</span>
+            </div>
+            <div class="se-session-loc">
+              <i class="fa-solid fa-location-dot"></i>
+              <span id="seCitaModalidad">-</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="se-therapist-strip">
+          <div class="se-therapist-avatar">
+            <img src="/imgwii/hero/psicologa-sofia-reynaga.webp" alt={especialista} onerror="this.src='/imgwii/logo.webp'" />
+          </div>
+          <div class="se-therapist-meta">
+            <span class="se-therapist-name">{especialista}</span>
+            <span class="se-therapist-tag">Psicóloga Clínica Colegiada · C.Ps.P. {colegiatura}</span>
+          </div>
+        </div>
+
+        <div class="se-card-actions">
+          <a id="seBtnMeet" href="#" target="_blank" rel="noopener" class="se-action-btn secondary" style="display:none; background:#2563eb; color:#fff; border-color:transparent;">
+            <i class="fa-solid fa-video"></i>
+            <span>Ingresar a Videollamada Meet</span>
+          </a>
+          <a id="seBtnWsCita" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener" class="se-action-btn primary">
+            <i class="fa-brands fa-whatsapp"></i>
+            <span>Coordinar por WhatsApp</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Estado Vacío Real (Cuando aún no tiene citas) -->
+      <div id="seCitaVacia" class="se-empty-cita">
+        <i class="fa-regular fa-calendar-check" style="font-size:2rem; opacity:0.5; margin-bottom:0.5rem;"></i>
+        <p>Aún no tienes una sesión programada en tu calendario.</p>
+        <button type="button" class="se-btn-primary" id="btnVaciaAgendar">
+          <i class="fa-solid fa-calendar-plus"></i> Programar mi Primera Sesión
+        </button>
+      </div>
+    </article>
+
+    <!-- TARJETA LATERAL: ORIENTACIONES & ACCESOS DIRECTOS -->
+    <aside class="se-card se-reflection-card">
+      <div class="se-card-header">
+        <span class="se-card-title"><i class="fa-solid fa-comment-dots"></i> Orientación de tu Especialista</span>
+        <span class="se-pill-tag" id="seResumenCount">0 Citas</span>
+      </div>
+
+      <div class="se-quote-bubble">
+        <i class="fa-solid fa-quote-left se-quote-icon"></i>
+        <p class="se-quote-text" id="seNotaEspecialista">
+          "Tu proceso terapéutico es confidencial y se adapta a tu ritmo. Aquí aparecerán las recomendaciones posteriores a cada sesión."
+        </p>
+        <span class="se-quote-author">— {especialista}</span>
+      </div>
+
+      <div class="se-support-callout">
+        <div class="se-callout-icon"><i class="fa-solid fa-certificate"></i></div>
+        <div class="se-callout-text">
+          <strong>Certificados & Constancias Clínicas</strong>
+          <span>Revisa aquí tus certificados emitidos (ESA Mascotas o Aptitud Mental).</span>
+        </div>
+        <button type="button" class="se-callout-btn" id="btnIrDocumentosSesion" title="Ver Certificados">
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 3. HISTORIAL DE CITAS REALES DEL PACIENTE -->
+  <section class="se-card">
+    <div class="se-card-header" style="margin-bottom:1rem;">
+      <span class="se-card-title"><i class="fa-solid fa-clock-rotate-left"></i> Historial de Citas Programadas</span>
+    </div>
+    <div id="seHistorialLista" class="se-history-list">
+      <p style="color:var(--tx2); font-size:0.9rem;">Cargando tus citas...</p>
+    </div>
+  </section>
+
+</div>

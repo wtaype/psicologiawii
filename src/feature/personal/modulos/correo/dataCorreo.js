@@ -3,11 +3,22 @@
 // Colección: 'correos' · Documento: 'correo_{timestamp}' · 100% JS Nativo · Integrado con @widev
 
 import { savels, getls } from '@widev';
-import { db } from '@core/servicios/firebase.js';
+import { auth, db } from '@core/servicios/firebase.js';
 import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { getUsuarioActivo } from '../negocio/dataNegocio.js';
 import { datosNegocio } from '../../../../negocio.js';
-import correosSemilla from '@/semillas/correos.json';
+const correosSemilla = {
+  titulo: 'Centro de Correo & Notificaciones',
+  subtitulo: 'Envío directo vía Resend API sin consumo extra de Firestore.',
+  plantillas: [
+    { id: 'citas', nombre: 'Confirmación de Cita', icono: 'fa-solid fa-calendar-check' },
+    { id: 'seguimiento', nombre: 'Seguimiento Clínico', icono: 'fa-solid fa-heart-pulse' },
+    { id: 'talleres', nombre: 'Talleres Vivenciales', icono: 'fa-solid fa-people-group' },
+    { id: 'comprobante', nombre: 'Honorarios', icono: 'fa-solid fa-file-invoice-dollar' },
+    { id: 'libre', nombre: 'Mensaje Libre', icono: 'fa-solid fa-envelope-open-text' }
+  ],
+  recibidos: []
+};
 
 export const STORAGE_KEY = 'wi_correos_historial';
 export const STORAGE_KEY_AJUSTES = 'wi_correo_ajustes';
@@ -18,26 +29,38 @@ export const COLECCION_CORREOS = 'correos';
 // Memoria volátil en sesión
 let _memoriaCorreos = null;
 
+export const WORKER_CORREO_DEFAULT = 'https://correo.consultorioamerica.com';
+
+/**
+ * Normaliza la URL del Worker para envíos transaccionales autenticados (/enviar)
+ */
+export function resolverEndpointCorreo(custom = '') {
+  const limpio = String(custom || '').trim().replace(/\/+$/, '');
+  const valido = limpio && !limpio.includes('correo.psicologiawii.workers.dev') ? limpio : '';
+  const base = (valido || import.meta.env.PUBLIC_CORREO_WORKER || WORKER_CORREO_DEFAULT).trim().replace(/\/+$/, '');
+  return base.endsWith('/enviar') ? base : `${base}/enviar`;
+}
+
 /**
  * Obtiene los ajustes predeterminados de correo
  */
 export function obtenerAjustesCorreo() {
   const guardado = getls(STORAGE_KEY_AJUSTES) || getls('minegocio_correo_ajustes');
-  const negEmail = datosNegocio.email || '';
-  const negDominio = negEmail.includes('@') ? negEmail.split('@')[1] : '';
+  const negEmail = datosNegocio.emailAtencion || 'contacto@consultorioamerica.com';
+  const negDominio = 'consultorioamerica.com';
 
-  const emailGuardado = guardado?.remitenteEmail;
-  const remitenteValido = emailGuardado || negEmail;
-
-  const responderAGuardado = guardado?.responderA;
-  const responderAValido = responderAGuardado || negEmail;
+  const remitenteValido = 'contacto@consultorioamerica.com';
+  const responderAValido = guardado?.responderA || (negEmail.includes('@') ? negEmail : remitenteValido);
+  const urlGuardada = guardado?.workerUrl && !String(guardado.workerUrl).includes('correo.psicologiawii.workers.dev')
+    ? guardado.workerUrl
+    : '';
 
   return {
-    remitenteNombre: guardado?.remitenteNombre || datosNegocio.nombreCorto || datosNegocio.nombre || '',
+    remitenteNombre: guardado?.remitenteNombre || datosNegocio.nombreCorto || datosNegocio.nombre || 'Consultorio Psicológico América',
     remitenteEmail: remitenteValido,
     responderA: responderAValido,
     dominio: negDominio,
-    workerUrl: guardado?.workerUrl || import.meta.env.PUBLIC_CORREO_WORKER || ''
+    workerUrl: urlGuardada || import.meta.env.PUBLIC_CORREO_WORKER || WORKER_CORREO_DEFAULT
   };
 }
 
@@ -49,17 +72,6 @@ export function guardarAjustesCorreo(nuevos = {}) {
   const actualizado = { ...actual, ...nuevos };
   savels(STORAGE_KEY_AJUSTES, actualizado);
   return actualizado;
-}
-
-/**
- * Obtiene la API Key de Resend (desde variables de entorno)
- */
-function getResendApiKey() {
-  return (
-    import.meta.env.PUBLIC_RESEND_API_KEY ||
-    import.meta.env.RESEND_API_KEY ||
-    ''
-  ).trim();
 }
 
 /**
@@ -153,12 +165,12 @@ export async function enviarCorreo({
   desde = '',
   responderA = ''
 } = {}) {
-  const apiKey = getResendApiKey();
   const ajustes = obtenerAjustesCorreo();
-  const endpoint = ajustes.workerUrl || import.meta.env.PUBLIC_CORREO_WORKER || '';
+  const endpoint = resolverEndpointCorreo(ajustes.workerUrl);
 
-  if (!apiKey && !endpoint) {
-    throw new Error('Falta configurar RESEND_API_KEY o PUBLIC_CORREO_WORKER en las variables de entorno.');
+  const token = await auth?.currentUser?.getIdToken?.();
+  if (!token) {
+    throw new Error('Inicia sesión como personal autorizado para enviar correos.');
   }
 
   if (!para) {
@@ -218,33 +230,34 @@ export async function enviarCorreo({
   }
 
   let respuestaResend = null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
-    const endpoint = ajustes.workerUrl || import.meta.env.PUBLIC_CORREO_WORKER || '';
-    if (!endpoint) {
-      throw new Error('Falta configurar la variable PUBLIC_CORREO_WORKER en las variables de entorno (.env).');
-    }
-
     const res = await fetch(endpoint, {
       method: 'POST',
+      signal: ctrl.signal,
       headers: {
-        ...(apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {}),
+        Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(payloadResend)
+      body: JSON.stringify({ ...payloadResend, tipo })
     });
 
     respuestaResend = await res.json();
 
     if (!res.ok) {
-      let errorMsg = respuestaResend?.message || `Error en Resend HTTP ${res.status}`;
+      let errorMsg = respuestaResend?.error || respuestaResend?.message || `Error al enviar correo (HTTP ${res.status})`;
       if (errorMsg.includes('Invalid `from` field') || errorMsg.includes('Invalid `to` field')) {
         errorMsg = 'Formato de remitente o destinatario no válido. Se espera un correo limpio.';
       }
       throw new Error(errorMsg);
     }
   } catch (err) {
-    console.error('[dataCorreo] Error al enviar con Resend:', err);
-    throw err;
+    const msg = err?.name === 'AbortError' ? 'Tiempo de espera agotado al conectar con el servidor de correo.' : (err?.message || err);
+    console.error('[dataCorreo] Error al enviar vía Worker:', err);
+    throw new Error(msg);
+  } finally {
+    clearTimeout(timer);
   }
 
   // 2. Preparar documento oficial para Firestore con campos raíz limpios
@@ -289,54 +302,11 @@ export async function enviarCorreo({
     creado: timestamp
   });
 
-  // 4. Guardar en Firestore en segundo plano (asíncrono)
-  if (db) {
-    setDoc(doc(db, COLECCION_CORREOS, docId), registroCorreo).catch(err => {
-      console.warn('[dataCorreo] Error al sincronizar con Firestore:', err?.message || err);
-    });
-  }
-
+  // 4. Modo compacto 7 colecciones: historial guardado localmente (sin colección extra en Firestore)
   return registroCorreo;
 }
 
-/**
- * Carga los correos más recientes desde Firestore y actualiza la caché local
- */
 export async function sincronizarCorreosDesdeFirestore() {
-  if (!db) return obtenerCorreos();
-
-  try {
-    const q = query(
-      collection(db, COLECCION_CORREOS),
-      orderBy('creado', 'desc'),
-      limit(50)
-    );
-
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      const remotos = snap.docs.map(d => {
-        const data = d.data();
-        let fechaFormateada = data.fecha;
-        if (!fechaFormateada && data.creado?.seconds) {
-          fechaFormateada = formatearFechaLegible(new Date(data.creado.seconds * 1000));
-        }
-        return {
-          ...data,
-          id: d.id,
-          fecha: fechaFormateada || 'Reciente'
-        };
-      });
-
-      _memoriaCorreos = remotos;
-      savels(STORAGE_KEY, remotos);
-      return remotos;
-    }
-  } catch (err) {
-    if (!err?.message?.includes('permission') && !err?.code?.includes('permission')) {
-      console.warn('[dataCorreo] Error al leer historial de Firestore:', err?.message || err);
-    }
-  }
-
   return obtenerCorreos();
 }
 

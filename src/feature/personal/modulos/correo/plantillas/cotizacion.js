@@ -1,7 +1,7 @@
 import { envoltorioBase } from './base.js';
 import { mdToEmailHtml } from './parser.js';
 import { datosNegocio } from '@/negocio.js';
-import productosSemilla from '@semillas/productos.json';
+import serviciosSemilla from '@semillas/servicios.json';
 
 export function generarPlantillaCotizacion({
   cliente = 'Contacto Comercial',
@@ -15,7 +15,7 @@ export function generarPlantillaCotizacion({
   const nombreEmpresa = neg?.nombreCorto || neg?.nombre || 'nuestra empresa';
   const colorMarca = neg?.colorPrimario || '#104356';
 
-  const primerProd = Array.isArray(productosSemilla) && productosSemilla[0] ? productosSemilla[0] : null;
+  const primerProd = Array.isArray(serviciosSemilla) && serviciosSemilla[0] ? serviciosSemilla[0] : null;
   const nombreProd = typeof primerProd?.nombre === 'object' ? (primerProd?.nombre?.es || '') : (primerProd?.nombre || 'Propuesta Comercial');
   const precioProd = Number(primerProd?.precioPEN ?? primerProd?.precio ?? 0).toFixed(2);
 

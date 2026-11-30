@@ -1,6 +1,6 @@
 ---
 // src/feature/acercas/secciones/08-feedback/Feedback.astro
-// Sección 08: Calificación de Experiencia y Feedback (Guardado en Firestore 'feedbacks')
+// Sección 08: Calificación de Experiencia y Feedback (Guardado en Firestore 'feedbacks' + Worker correo)
 import { datosNegocio } from '../../../../negocio.js';
 import { resolverIdiomaSeccion } from '../../idioma/idioma';
 import AcercasHeader from '../../componentes/AcercasHeader.astro';
@@ -18,6 +18,7 @@ interface Props {
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
 const t = resolverIdiomaSeccion({ es, en }, idioma);
 const firebaseProjectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'psicologiawii';
+const workerCorreoUrl = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com').trim().replace(/\/+$/, '');
 
 const motivos = [
   { id: 'puntualidad', label: t.motivo_1, icon: 'fa-solid fa-stopwatch' },
@@ -45,17 +46,17 @@ const motivos = [
 
     <AcercasNav seccionActiva="feedback" idioma={idioma} />
 
-    <div class="feedback-container" data-project-id={firebaseProjectId}>
+    <div class="feedback-container" data-project-id={firebaseProjectId} data-worker={workerCorreoUrl}>
 
       <!-- Caja de Éxito -->
       <div id="feedbackSuccessCard" class="feedback-success-card">
         <div class="feedback-success-icon">
           <i class="fa-solid fa-heart"></i>
         </div>
-        <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.8rem; font-weight: 800; color: var(--text-bright); margin-bottom: 0.8rem;">
+        <h2 style="font-family: var(--ff_O); font-size: 1.8rem; font-weight: 800; color: var(--text-bright, var(--tx)); margin-bottom: 0.8rem;">
           {t.exito_tit}
         </h2>
-        <p style="color: var(--text-muted); font-size: 1rem; max-width: 600px; margin: 0 auto 2rem;">
+        <p style="color: var(--tx2); font-size: 1rem; max-width: 600px; margin: 0 auto 2rem;">
           {t.exito_desc}
         </p>
         <button type="button" id="btnNuevoFeedback" class="btn-acercas-action primary" style="margin: 0 auto;">
@@ -66,7 +67,8 @@ const motivos = [
       <!-- Formulario de Feedback -->
       <div id="feedbackFormCard" class="feedback-box">
         <form id="formFeedback" novalidate>
-          
+          <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
+
           <!-- 1. Calificación con Estrellas (1-5) -->
           <div class="feedback-stars-wrapper">
             <h3 class="feedback-stars-title">{t.estrellas_tit}</h3>
@@ -141,8 +143,7 @@ const motivos = [
   </div>
 </div>
 
-<script define:vars={{ starLabels: [t.star_1, t.star_2, t.star_3, t.star_4, t.star_5] }}>
-  // 1. Manejo Interactivo de Estrellas
+<script define:vars={{ starLabels: [t.star_1, t.star_2, t.star_3, t.star_4, t.star_5], btnEnviarTxt: t.btn_enviar }}>
   const starButtons = document.querySelectorAll('.feedback-star-btn');
   const labelDisplay = document.getElementById('starLabelDisplay');
   const inputRating = document.getElementById('inputRatingValue');
@@ -153,11 +154,7 @@ const motivos = [
       labelDisplay.textContent = starLabels[rating - 1];
     }
     starButtons.forEach((btn, index) => {
-      if (index < rating) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
+      btn.classList.toggle('active', index < rating);
     });
   }
 
@@ -168,7 +165,6 @@ const motivos = [
     });
   });
 
-  // 2. Selección de Chips de Motivos
   const chips = document.querySelectorAll('.feedback-motivo-chip');
   const inputMotivos = document.getElementById('inputMotivosValue');
   const selectedMotivos = new Set();
@@ -188,7 +184,6 @@ const motivos = [
     });
   });
 
-  // 3. Autocompletado Local-First con wiSmile
   try {
     const raw = localStorage.getItem('wiSmile');
     if (raw) {
@@ -200,9 +195,8 @@ const motivos = [
         if (inpContacto && (u.celular || u.email)) inpContacto.value = u.celular || u.email;
       }
     }
-  } catch (e) {}
+  } catch {}
 
-  // 4. Envío del Formulario a Firestore 'feedbacks'
   const form = document.getElementById('formFeedback');
   const formCard = document.getElementById('feedbackFormCard');
   const successCard = document.getElementById('feedbackSuccessCard');
@@ -212,7 +206,6 @@ const motivos = [
   if (form && formCard && successCard && btnSubmit) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-
       if (!form.checkValidity()) {
         form.reportValidity();
         return;
@@ -226,13 +219,12 @@ const motivos = [
         rating: formData.get('rating') || '5',
         motivos: Array.from(selectedMotivos),
         comentario: formData.get('comentario') || '',
-        nombre: formData.get('nombre') || 'Vecino Anónimo',
+        nombre: formData.get('nombre') || 'Paciente Anónimo',
         contacto: formData.get('contacto') || '',
         fecha: new Date().toISOString()
       };
 
       try {
-        // Guardado en Firestore REST
         const fields = {
           rating: { integerValue: String(payload.rating) },
           comentario: { stringValue: payload.comentario },
@@ -242,33 +234,51 @@ const motivos = [
           fecha: { stringValue: payload.fecha }
         };
 
-        const pId = document.querySelector('.feedback-container')?.getAttribute('data-project-id') || 'psicologiawii';
-        await fetch(`https://firestore.googleapis.com/v1/projects/${pId}/databases/(default)/documents/feedbacks`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fields })
-        });
+        const cont = document.querySelector('.feedback-container');
+        const pId = cont?.getAttribute('data-project-id') || 'psicologiawii';
+        const workerUrl = cont?.getAttribute('data-worker') || 'https://correo.consultorioamerica.com';
+
+        await Promise.all([
+          fetch(`https://firestore.googleapis.com/v1/projects/${pId}/databases/(default)/documents/feedbacks`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fields })
+          }),
+          fetch(workerUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              tipo: 'feedback',
+              app: 'Consultorio Psicológico América',
+              origen: window.location.host,
+              rating: payload.rating,
+              categoria: payload.motivos.join(', ') || 'General',
+              nombre: payload.nombre,
+              correo: payload.contacto,
+              mensaje: payload.comentario,
+              website: String(formData.get('website') || '').trim()
+            })
+          })
+        ]);
       } catch (err) {
         console.warn('[Feedback] Fallback local:', err);
       }
 
       formCard.style.display = 'none';
       successCard.classList.add('visible');
+      btnSubmit.disabled = false;
+      btnSubmit.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>${btnEnviarTxt}</span>`;
       successCard.scrollIntoView({ behavior: 'smooth' });
     });
 
-    if (btnNuevo) {
-      btnNuevo.addEventListener('click', () => {
-        form.reset();
-        selectedMotivos.clear();
-        chips.forEach(c => c.classList.remove('selected'));
-        setRating(5);
-        formCard.style.display = 'block';
-        successCard.classList.remove('visible');
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Enviar Mi Opinión</span>';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-    }
+    btnNuevo?.addEventListener('click', () => {
+      form.reset();
+      selectedMotivos.clear();
+      chips.forEach(c => c.classList.remove('selected'));
+      setRating(5);
+      formCard.style.display = 'block';
+      successCard.classList.remove('visible');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
 </script>

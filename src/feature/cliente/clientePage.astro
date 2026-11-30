@@ -1,23 +1,17 @@
 ---
 // src/feature/cliente/clientePage.astro
-// Orquestador de la Vista Cliente · Consultorio Psicológico América
-// Inyección modular de CSS inlined y ensamblaje de paneles de módulos clínicos
+// Orquestador Compacto del Portal del Paciente (3 Módulos: Mis Citas · Mi Perfil · Certificados)
 import Sonrisas from './layout/Sonrisas.astro';
-import Sesiones from './modulos/00-sesiones/Sesiones.astro';
-import Pedidos from './modulos/01-pedidos/Pedidos.astro';
-import Recursos from './modulos/05-recursos/Recursos.astro';
-import Direccion from './modulos/02-direccion/Direccion.astro';
-import Cuenta from './modulos/03-cuenta/Cuenta.astro';
-import Soporte from './modulos/04-soporte/Soporte.astro';
+import Citas from './modulos/citas/Citas.astro';
+import Perfil from './modulos/perfil/Perfil.astro';
+import Documentos from './modulos/documentos/Documentos.astro';
 
-import sesionesCss from './modulos/00-sesiones/sesiones.css?inline';
-import pedidosCss from './modulos/01-pedidos/pedidos.css?inline';
-import recursosCss from './modulos/05-recursos/recursos.css?inline';
-import direccionCss from './modulos/02-direccion/direccion.css?inline';
-import cuentaCss from './modulos/03-cuenta/cuenta.css?inline';
-import soporteCss from './modulos/04-soporte/soporte.css?inline';
+import citasCss from './modulos/citas/citas.css?inline';
+import perfilCss from './modulos/perfil/perfil.css?inline';
+import documentosCss from './modulos/documentos/documentos.css?inline';
 
 import { datosNegocio } from '@/negocio.js';
+import { normalizarModulo } from './modulos.js';
 
 interface Props {
   titulo?: string;
@@ -27,42 +21,25 @@ interface Props {
 
 const {
   titulo = `${datosNegocio.nombre} · Portal del Paciente`,
-  moduloActivo = 'sesiones',
+  moduloActivo = 'citas',
   cliente
 } = Astro.props;
+
+const mod = normalizarModulo(moduloActivo);
 ---
 
-<Sonrisas titulo={titulo} moduloActivo={moduloActivo} cliente={cliente}>
-  <!-- Inyección inlined de CSS específico de módulos -->
-  <style is:global slot="modulo-css" set:html={`${sesionesCss}\n${pedidosCss}\n${recursosCss}\n${direccionCss}\n${cuentaCss}\n${soporteCss}`}></style>
+<Sonrisas titulo={titulo} moduloActivo={mod} cliente={cliente}>
+  <style is:global slot="modulo-css" set:html={`${citasCss}\n${perfilCss}\n${documentosCss}`}></style>
 
-  <!-- MÓDULO 00: MIS SESIONES & RESUMEN CLÍNICO -->
-  <section class={`cl-panel ${moduloActivo === 'sesiones' ? 'active' : ''}`} id="panel-sesiones" aria-label="Módulo Mis Sesiones">
-    <Sesiones cliente={cliente} />
+  <section class={`cl-panel ${mod === 'citas' ? 'active' : ''}`} id="panel-citas" aria-label="Mis Citas">
+    <Citas cliente={cliente} />
   </section>
 
-  <!-- MÓDULO 01: AGENDAR CITA PSICOLÓGICA -->
-  <section class={`cl-panel ${moduloActivo === 'pedidos' ? 'active' : ''}`} id="panel-pedidos" aria-label="Módulo Agendar Cita">
-    <Pedidos cliente={cliente} />
+  <section class={`cl-panel ${mod === 'perfil' ? 'active' : ''}`} id="panel-perfil" aria-label="Mi Perfil">
+    <Perfil cliente={cliente} />
   </section>
 
-  <!-- MÓDULO 05: MIS RECURSOS & TAREAS TERAPÉUTICAS -->
-  <section class={`cl-panel ${moduloActivo === 'recursos' ? 'active' : ''}`} id="panel-recursos" aria-label="Módulo Mis Recursos">
-    <Recursos cliente={cliente} />
-  </section>
-
-  <!-- MÓDULO 03: MI FICHA DE PACIENTE -->
-  <section class={`cl-panel ${moduloActivo === 'cuenta' ? 'active' : ''}`} id="panel-cuenta" aria-label="Módulo Mi Ficha">
-    <Cuenta cliente={cliente} />
-  </section>
-
-  <!-- MÓDULO 04: SOPORTE & ORIENTACIÓN -->
-  <section class={`cl-panel ${moduloActivo === 'soporte' ? 'active' : ''}`} id="panel-soporte" aria-label="Módulo Soporte">
-    <Soporte cliente={cliente} />
-  </section>
-
-  <!-- RETROCOMPATIBILIDAD CON MODALIDAD / DIRECCION -->
-  <section class={`cl-panel ${moduloActivo === 'direccion' ? 'active' : ''}`} id="panel-direccion" aria-label="Módulo Modalidad">
-    <Direccion cliente={cliente} />
+  <section class={`cl-panel ${mod === 'documentos' ? 'active' : ''}`} id="panel-documentos" aria-label="Mis Certificados">
+    <Documentos cliente={cliente} />
   </section>
 </Sonrisas>

@@ -688,8 +688,8 @@ export async function actualizarCentral({
         hidratarNegocioEnDOM(datos);
       } else if (modulo === 'blogs') {
         window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: aGuardar }));
-      } else if (modulo === 'anuncios') {
-        window.dispatchEvent(new CustomEvent('wi:anuncios-actualizado', { detail: aGuardar }));
+      } else if (modulo === 'noticias') {
+        window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: aGuardar }));
       }
     }
   } catch (err) {
@@ -752,8 +752,8 @@ export async function eliminarCentral({
       window.dispatchEvent(new CustomEvent(evento, { detail: listaFinal }));
       if (modulo === 'blogs') {
         window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: listaFinal }));
-      } else if (modulo === 'anuncios') {
-        window.dispatchEvent(new CustomEvent('wi:anuncios-actualizado', { detail: listaFinal }));
+      } else if (modulo === 'noticias') {
+        window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: listaFinal }));
       }
     }
   } catch (e) {}

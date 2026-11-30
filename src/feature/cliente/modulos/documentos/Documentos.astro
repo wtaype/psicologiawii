@@ -1,0 +1,27 @@
+---
+// src/feature/cliente/modulos/documentos/Documentos.astro
+// Módulo de Certificados Clínicos Emitidos (ESA Mascotas & Aptitud) y Soporte
+import { datosNegocio } from '@/negocio.js';
+
+interface Props {
+  cliente?: any;
+}
+const { cliente = {} } = Astro.props;
+const whatsapp = datosNegocio.whatsappLimpio || '51960332958';
+---
+
+<div class="cl-docs-wrap" id="moduloDocumentosCliente">
+  <div class="dc-head">
+    <div>
+      <h1 class="dc-title">Mis Certificados & Constancias</h1>
+      <p class="dc-sub">Documentos clínicos oficiales emitidos por la Lic. Sofía Reynaga Pachas (C.Ps.P. 49425).</p>
+    </div>
+    <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent('Hola Lic. Sofía, quisiera consultar sobre mi certificado psicológico o constancia.')}`} target="_blank" rel="noopener" class="se-btn-primary" style="text-decoration:none; background:#25d366;">
+      <i class="fa-brands fa-whatsapp"></i> Soporte WhatsApp
+    </a>
+  </div>
+
+  <div class="dc-grid" id="clDocsGrid">
+    <p style="color:var(--tx2); font-size:0.9rem;">Cargando tus documentos...</p>
+  </div>
+</div>

@@ -1,6 +1,6 @@
 ﻿---
 // src/feature/acercas/secciones/05-libro-reclamaciones/LibroReclamaciones.astro
-// SecciÃ³n 05: Libro de Reclamaciones Virtual Conforme a INDECOPI (Leyes NÂ° 29571 y 31435)
+// Sección 05: Libro de Reclamaciones Virtual Conforme a INDECOPI (Leyes N° 29571 y 31435)
 import { datosNegocio } from '../../../../negocio.js';
 import { resolverIdiomaSeccion } from '../../idioma/idioma';
 import AcercasHeader from '../../componentes/AcercasHeader.astro';
@@ -39,7 +39,7 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
 
       <!-- Ficha Oficial del Proveedor (Establecimiento Comercial) -->
       <section class="reclamos-proveedor-card">
-        <h3 style="font-family: 'Outfit', sans-serif; font-size: 1.15rem; font-weight: 700; color: var(--text-bright); margin: 0;">
+        <h3 style="font-family: var(--ff_O); font-size: 1.15rem; font-weight: 700; color: var(--text-bright, var(--tx)); margin: 0;">
           <i class="fa-solid fa-store color-primary" style="margin-right: 0.4rem;"></i>
           {t.datos_proveedor_tit}
         </h3>
@@ -54,31 +54,31 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
             <strong>{t.proveedor_direccion}</strong> {datosNegocio.direccionSede}
           </div>
           <div class="reclamos-proveedor-item">
-            <strong>{t.proveedor_sede}</strong> {datosNegocio.nombreCorto || 'Consultorio América'} Â· Sede {datosNegocio.distritoSede}
+            <strong>{t.proveedor_sede}</strong> {datosNegocio.nombreCorto || 'Consultorio América'} · Sede {datosNegocio.distritoSede}
           </div>
         </div>
       </section>
 
-      <!-- Ficha de Ã‰xito / ConfirmaciÃ³n Imprimible -->
+      <!-- Ficha de Éxito / Confirmación Imprimible -->
       <div id="reclamosSuccessBox" class="reclamos-success-box">
         <div class="reclamos-success-icon">
           <i class="fa-solid fa-circle-check"></i>
         </div>
-        <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.8rem; font-weight: 800; color: var(--text-bright); margin-bottom: 0.8rem;">
+        <h2 style="font-family: var(--ff_O); font-size: 1.8rem; font-weight: 800; color: var(--text-bright, var(--tx)); margin-bottom: 0.8rem;">
           {t.exito_titulo}
         </h2>
-        <p style="color: var(--text-muted); font-size: 1rem; max-width: 650px; margin: 0 auto;">
+        <p style="color: var(--tx2); font-size: 1rem; max-width: 650px; margin: 0 auto;">
           {t.exito_desc}
         </p>
         
         <div>
-          <span style="font-size: 0.85rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); display: block; margin-top: 1rem;">
+          <span style="font-size: 0.85rem; font-weight: 600; text-transform: uppercase; color: var(--tx2); display: block; margin-top: 1rem;">
             {t.exito_codigo}
           </span>
           <span id="reclamoCodigoDisplay" class="reclamos-codigo-badge">HR-2026-0000</span>
         </div>
 
-        <p style="color: var(--cl-emerald); font-weight: 600; font-size: 0.92rem; margin: 1rem 0 2rem;">
+        <p style="color: var(--success, #16a34a); font-weight: 600; font-size: 0.92rem; margin: 1rem 0 2rem;">
           <i class="fa-solid fa-calendar-check" style="margin-right: 0.4rem;"></i>
           {t.exito_plazo}
         </p>
@@ -93,10 +93,11 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
         </div>
       </div>
 
-      <!-- Formulario Oficial de ReclamaciÃ³n INDECOPI -->
-      <form id="formLibroReclamaciones" novalidate>
+      <!-- Formulario Oficial de Reclamación INDECOPI -->
+      <form id="formLibroReclamaciones">
+        <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
 
-        <!-- SECCIÃ“N 1: IDENTIFICACIÃ“N DEL CONSUMIDOR -->
+        <!-- SECCIÓN 1: IDENTIFICACIÓN DEL CONSUMIDOR -->
         <fieldset class="reclamos-form-card">
           <div class="reclamos-form-header">
             <i class="fa-solid fa-user-tag"></i>
@@ -105,50 +106,50 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
 
           <div class="reclamos-inputs-grid">
             <div class="reclamos-field-box reclamos-input-full">
-              <label for="reclamoNombre">{t.lbl_nombre}</label>
-              <input type="text" id="reclamoNombre" name="nombre" required placeholder="Ej. Juan PÃ©rez Quispe" class="reclamos-input" />
+              <label for="recNombre">{t.lbl_nombre}</label>
+              <input type="text" id="recNombre" name="nombre" required placeholder="Ej. Juan Pérez Quispe" class="reclamos-input" />
             </div>
 
             <div class="reclamos-field-box">
-              <label for="reclamoTipoDoc">{t.lbl_tipo_doc}</label>
-              <select id="reclamoTipoDoc" name="tipoDoc" required class="reclamos-select">
+              <label for="recTipoDoc">{t.lbl_tipo_doc}</label>
+              <select id="recTipoDoc" name="tipoDoc" required class="reclamos-select">
                 <option value="DNI">DNI (Documento Nacional de Identidad)</option>
-                <option value="CE">CarnÃ© de ExtranjerÃ­a (CE)</option>
+                <option value="CE">Carné de Extranjería (CE)</option>
                 <option value="Pasaporte">Pasaporte</option>
                 <option value="RUC">RUC</option>
               </select>
             </div>
 
             <div class="reclamos-field-box">
-              <label for="reclamoNumDoc">{t.lbl_num_doc}</label>
-              <input type="text" id="reclamoNumDoc" name="numDoc" required placeholder="NÃºmero de documento" class="reclamos-input" />
+              <label for="recNumDoc">{t.lbl_num_doc}</label>
+              <input type="text" id="recNumDoc" name="numDoc" required placeholder="Número de documento" class="reclamos-input" />
             </div>
 
             <div class="reclamos-field-box">
-              <label for="reclamoTelefono">{t.lbl_telefono}</label>
-              <input type="tel" id="reclamoTelefono" name="telefono" required placeholder={datosNegocio.telefonoMostrado || "Ej. 960332958"} class="reclamos-input" />
+              <label for="recTelefono">{t.lbl_telefono}</label>
+              <input type="tel" id="recTelefono" name="telefono" required placeholder={datosNegocio.telefonoMostrado || "Ej. 960332958"} class="reclamos-input" />
             </div>
 
             <div class="reclamos-field-box">
-              <label for="reclamoEmail">{t.lbl_email}</label>
-              <input type="email" id="reclamoEmail" name="email" required placeholder="ejemplo@correo.com" class="reclamos-input" />
+              <label for="recEmail">{t.lbl_email}</label>
+              <input type="email" id="recEmail" name="email" required placeholder="ejemplo@correo.com" class="reclamos-input" />
             </div>
 
             <div class="reclamos-field-box reclamos-input-full">
-              <label for="reclamoDireccion">{t.lbl_direccion}</label>
-              <input type="text" id="reclamoDireccion" name="direccion" required placeholder="Ej. Av. 3 de Octubre, Villa El Salvador, Lima" class="reclamos-input" />
+              <label for="recDireccion">{t.lbl_direccion}</label>
+              <input type="text" id="recDireccion" name="direccion" required placeholder="Ej. Av. 3 de Octubre, Villa El Salvador, Lima" class="reclamos-input" />
             </div>
 
             <div class="reclamos-field-box reclamos-input-full">
-              <label for="reclamoApoderado" style="color: var(--text-muted); font-weight: normal;">
+              <label for="recApoderado" style="color: var(--tx2); font-weight: normal;">
                 {t.lbl_apoderado} (Solo si el reclamante es menor de edad)
               </label>
-              <input type="text" id="reclamoApoderado" name="apoderado" placeholder="Opcional" class="reclamos-input" />
+              <input type="text" id="recApoderado" name="apoderado" placeholder="Opcional" class="reclamos-input" />
             </div>
           </div>
         </fieldset>
 
-        <!-- SECCIÃ“N 2: BIEN CONTRATADO -->
+        <!-- SECCIÓN 2: BIEN CONTRATADO -->
         <fieldset class="reclamos-form-card">
           <div class="reclamos-form-header">
             <i class="fa-solid fa-box-open"></i>
@@ -160,35 +161,35 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
               <label>{t.lbl_tipo_bien}</label>
               <div class="reclamos-radio-group">
                 <label class="reclamos-radio-tile">
-                  <input type="radio" name="tipoBien" value="Producto" checked />
-                  <div class="reclamos-radio-content">
-                    <strong>{idioma === 'en' ? 'Product' : 'Producto'}</strong>
-                    <span>{t.bien_producto}</span>
-                  </div>
-                </label>
-                <label class="reclamos-radio-tile">
-                  <input type="radio" name="tipoBien" value="Servicio" />
+                  <input type="radio" name="tipoBien" value="Servicio" checked />
                   <div class="reclamos-radio-content">
                     <strong>{idioma === 'en' ? 'Service' : 'Servicio'}</strong>
                     <span>{t.bien_servicio}</span>
+                  </div>
+                </label>
+                <label class="reclamos-radio-tile">
+                  <input type="radio" name="tipoBien" value="Producto" />
+                  <div class="reclamos-radio-content">
+                    <strong>{idioma === 'en' ? 'Product' : 'Producto'}</strong>
+                    <span>{t.bien_producto}</span>
                   </div>
                 </label>
               </div>
             </div>
 
             <div class="reclamos-field-box">
-              <label for="reclamoMonto">{t.lbl_monto}</label>
-              <input type="number" step="0.10" id="reclamoMonto" name="monto" placeholder="S/ 0.00" class="reclamos-input" />
+              <label for="recMonto">{t.lbl_monto}</label>
+              <input type="number" step="0.10" min="0" id="recMonto" name="monto" placeholder="S/ 0.00" class="reclamos-input" />
             </div>
 
             <div class="reclamos-field-box reclamos-input-full">
-              <label for="reclamoDescBien">{t.lbl_desc_bien}</label>
-              <input type="text" id="reclamoDescBien" name="descBien" required placeholder="Ej. Sesión de Psicoterapia Individual / Taller Vivencial" class="reclamos-input" />
+              <label for="recDescBien">{t.lbl_desc_bien}</label>
+              <input type="text" id="recDescBien" name="descBien" required placeholder="Ej. Sesión de Psicoterapia Individual / Taller Vivencial" class="reclamos-input" />
             </div>
           </div>
         </fieldset>
 
-        <!-- SECCIÃ“N 3: DETALLE DE LA RECLAMACIÃ“N -->
+        <!-- SECCIÓN 3: DETALLE DE LA RECLAMACIÓN -->
         <fieldset class="reclamos-form-card">
           <div class="reclamos-form-header">
             <i class="fa-solid fa-file-pen"></i>
@@ -217,17 +218,17 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
             </div>
 
             <div class="reclamos-field-box reclamos-input-full">
-              <label for="reclamoDetalle">{t.lbl_detalle}</label>
-              <textarea id="reclamoDetalle" name="detalle" required placeholder="Explica detalladamente lo sucedido con fecha y hora de los hechos..." class="reclamos-textarea"></textarea>
+              <label for="recDetalle">{t.lbl_detalle}</label>
+              <textarea id="recDetalle" name="detalle" required placeholder="Explica detalladamente lo sucedido con fecha y hora de los hechos..." class="reclamos-textarea"></textarea>
             </div>
 
             <div class="reclamos-field-box reclamos-input-full">
-              <label for="reclamoPedido">{t.lbl_pedido}</label>
-              <textarea id="reclamoPedido" name="pedido" required placeholder="Especifica quÃ© soluciÃ³n solicitas (ej. cambio de balÃ³n, devoluciÃ³n, calibraciÃ³n)..." class="reclamos-textarea" style="min-height: 90px;"></textarea>
+              <label for="recPedido">{t.lbl_pedido}</label>
+              <textarea id="recPedido" name="pedido" required placeholder="Especifica qué solución solicitas (ej. reprogramación de sesión, devolución, aclaración)..." class="reclamos-textarea" style="min-height: 90px;"></textarea>
             </div>
           </div>
 
-          <!-- DeclaraciÃ³n Legal Checkbox -->
+          <!-- Declaración Legal Checkbox -->
           <div class="reclamos-checkbox-box">
             <input type="checkbox" id="reclamoCheckLegal" required />
             <label for="reclamoCheckLegal">
@@ -251,44 +252,33 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
 <script>
   import { guardarReclamoFirestore, enviarConfirmacionCorreo } from './libroReclamacionesLogic.js';
 
-  // 1. Autocompletado Local-First con wiSmile si existe
-  try {
-    const raw = localStorage.getItem('wiSmile');
-    if (raw) {
-      const u = JSON.parse(raw);
-      if (u) {
-        const inpNombre = document.getElementById('reclamoNombre') as HTMLInputElement | null;
-        const inpEmail = document.getElementById('reclamoEmail') as HTMLInputElement | null;
-        const inpTel = document.getElementById('reclamoTelefono') as HTMLInputElement | null;
-        const inpDir = document.getElementById('reclamoDireccion') as HTMLInputElement | null;
+  function initReclamaciones() {
+    const form = document.getElementById('formLibroReclamaciones') as HTMLFormElement | null;
+    const successBox = document.getElementById('reclamosSuccessBox');
+    const codigoDisplay = document.getElementById('reclamoCodigoDisplay');
+    const btnSubmit = document.getElementById('btnSubmitReclamo') as HTMLButtonElement | null;
+    const btnNuevo = document.getElementById('btnNuevoReclamo');
+    if (!form || !successBox || !codigoDisplay || !btnSubmit || form.dataset.bound === '1') return;
+    form.dataset.bound = '1';
 
-        if (inpNombre && (u.nombre || u.apellidos)) {
-          inpNombre.value = `${u.nombre || ''} ${u.apellidos || ''}`.trim() || (u.usuario || '');
-        }
+    try {
+      const u = JSON.parse(localStorage.getItem('wiSmile') || 'null');
+      if (u) {
+        const inpNombre = document.getElementById('recNombre') as HTMLInputElement | null;
+        const inpEmail = document.getElementById('recEmail') as HTMLInputElement | null;
+        const inpTel = document.getElementById('recTelefono') as HTMLInputElement | null;
+        const inpDir = document.getElementById('recDireccion') as HTMLInputElement | null;
+        if (inpNombre && (u.nombre || u.apellidos)) inpNombre.value = `${u.nombre || ''} ${u.apellidos || ''}`.trim() || (u.usuario || '');
         if (inpEmail && u.email) inpEmail.value = u.email;
         if (inpTel && (u.celular || u.telefono)) inpTel.value = u.celular || u.telefono;
         if (inpDir && u.direccion) inpDir.value = u.direccion;
       }
-    }
-  } catch (e) {}
+    } catch {}
 
-  // 2. Manejo de EnvÃ­o de Formulario
-  const form = document.getElementById('formLibroReclamaciones') as HTMLFormElement | null;
-  const successBox = document.getElementById('reclamosSuccessBox');
-  const codigoDisplay = document.getElementById('reclamoCodigoDisplay');
-  const btnSubmit = document.getElementById('btnSubmitReclamo') as HTMLButtonElement | null;
-  const btnNuevo = document.getElementById('btnNuevoReclamo');
+    const btnResetHtml = btnSubmit.innerHTML;
 
-  if (form && successBox && codigoDisplay && btnSubmit) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-
-      const check = document.getElementById('reclamoCheckLegal') as HTMLInputElement | null;
-      if (check && !check.checked) {
-        alert('Por favor acepte la declaraciÃ³n de veracidad conforme a ley para registrar su reclamaciÃ³n.');
-        return;
-      }
-
       if (!form.checkValidity()) {
         form.reportValidity();
         return;
@@ -297,7 +287,6 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
       btnSubmit.disabled = true;
       btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Registrando en sistema...';
 
-      // Generar Correlativo Ãšnico HR-YYYYMMDD-XXXX
       const hoy = new Date();
       const yyyy = hoy.getFullYear();
       const mm = String(hoy.getMonth() + 1).padStart(2, '0');
@@ -310,46 +299,47 @@ const t = resolverIdiomaSeccion({ es, en }, idioma);
         codigoHR,
         fecha: hoy.toISOString(),
         fechaTexto: hoy.toLocaleString('es-PE'),
-        nombre: formData.get('nombre'),
-        tipoDoc: formData.get('tipoDoc'),
-        numDoc: formData.get('numDoc'),
-        telefono: formData.get('telefono'),
-        email: formData.get('email'),
-        direccion: formData.get('direccion'),
-        apoderado: formData.get('apoderado') || '',
-        tipoBien: formData.get('tipoBien'),
-        monto: formData.get('monto') || '0.00',
-        descBien: formData.get('descBien'),
-        tipoReclamacion: formData.get('tipoReclamacion'),
-        detalle: formData.get('detalle'),
-        pedido: formData.get('pedido'),
+        nombre: String(formData.get('nombre') || '').trim(),
+        tipoDoc: String(formData.get('tipoDoc') || 'DNI').trim(),
+        numDoc: String(formData.get('numDoc') || '').trim(),
+        telefono: String(formData.get('telefono') || '').trim(),
+        email: String(formData.get('email') || '').trim(),
+        direccion: String(formData.get('direccion') || '').trim(),
+        apoderado: String(formData.get('apoderado') || '').trim(),
+        tipoBien: String(formData.get('tipoBien') || 'Servicio').trim(),
+        monto: String(formData.get('monto') || '0.00').trim(),
+        descBien: String(formData.get('descBien') || '').trim(),
+        tipoReclamacion: String(formData.get('tipoReclamacion') || 'Reclamo').trim(),
+        detalle: String(formData.get('detalle') || '').trim(),
+        pedido: String(formData.get('pedido') || '').trim(),
         estado: 'pendiente'
       };
 
       try {
-        // Guardado dual: Firestore + EnvÃ­o de copia al cliente
-        await guardarReclamoFirestore(payload);
-        await enviarConfirmacionCorreo(payload);
+        await Promise.all([
+          guardarReclamoFirestore(payload),
+          enviarConfirmacionCorreo(payload)
+        ]);
       } catch (err) {
-        console.warn('[LibroReclamaciones] Registro local:', err);
+        console.warn('[LibroReclamaciones] Registro:', err);
       }
 
-      // Mostrar confirmaciÃ³n
       codigoDisplay.textContent = codigoHR;
       form.style.display = 'none';
       successBox.classList.add('visible');
       successBox.scrollIntoView({ behavior: 'smooth' });
+      btnSubmit.disabled = false;
+      btnSubmit.innerHTML = btnResetHtml;
     });
 
-    if (btnNuevo) {
-      btnNuevo.addEventListener('click', () => {
-        form.reset();
-        form.style.display = 'block';
-        successBox.classList.remove('visible');
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Registrar Hoja de ReclamaciÃ³n Oficial</span>';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-    }
+    btnNuevo?.addEventListener('click', () => {
+      form.reset();
+      form.style.display = 'block';
+      successBox.classList.remove('visible');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
+
+  initReclamaciones();
+  document.addEventListener('astro:page-load', initReclamaciones);
 </script>

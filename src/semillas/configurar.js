@@ -18,7 +18,7 @@ export const configurarSistema = {
     { id: 'talleres',    label: { es: 'Talleres',       en: 'Workshops' },      href: '#talleres',    icono: 'fa-people-group',     color: 'color-emerald' },
     { id: 'blog',        label: { es: 'Blog Clínico',   en: 'Clinical Blog' },  href: '#blog',        icono: 'fa-newspaper',        color: 'color-primary' },
     { id: 'confianza',   label: { es: 'Confianza',      en: 'Why Trust Us' },   href: '#confianza',   icono: 'fa-shield-halved',    color: 'color-gold' },
-    { id: 'anuncios',    label: { es: 'Anuncios',       en: 'Announcements' },  href: '#anuncios',    icono: 'fa-bullhorn',         color: 'color-brand-blue' },
+    { id: 'noticias',    label: { es: 'Noticias',       en: 'News' },           href: '#noticias',    icono: 'fa-bullhorn',         color: 'color-brand-blue' },
     { id: 'mapa-sede',   label: { es: 'Ubicación',      en: 'Location' },       href: '#mapa-sede',   icono: 'fa-location-dot',     color: 'color-brand-blue' },
     { id: 'nosotros',    label: { es: 'Especialista',   en: 'Specialist' },     href: '#nosotros',    icono: 'fa-user-doctor',      color: 'color-emerald' },
     { id: 'faq',         label: { es: 'Preguntas',      en: 'FAQ' },            href: '#faq',         icono: 'fa-circle-question',  color: 'color-gold' },
@@ -64,18 +64,15 @@ export const configurarSistema = {
     ]
   },
 
-  // 🗄️ Colecciones Canónicas de Firestore
+  // 🗄️ Las 7 Colecciones Canónicas de Firestore (Cero redundancias)
   colecciones: {
     usuarios: 'smiles',
-    catalogo: 'servicios',
+    cliente: 'cliente',
     negocio: 'negocio',
-    comprobantes: 'comprobantes',
-    soporte: 'soporte',
-    correos: 'correos',
-    entradas: 'entradas',
-    galeria: 'galeria',
-    notepad: 'notepad',
-    anuncios: 'anuncios'
+    catalogo: 'servicios',
+    blogs: 'blogs',
+    noticias: 'noticias',
+    galeria: 'galeria'
   },
 
   // 🗺️ Rutas Maestras del Sistema
@@ -134,34 +131,29 @@ export const configurarPersonal = {
     { id: 'dashboard', nombre: 'Dashboard',   icono: 'chart-pie',           activo: true },
     { id: 'negocio',   nombre: 'Consultorio', icono: 'hospital-user',       activo: true },
     { id: 'productos', nombre: 'Servicios',   icono: 'brain',               activo: true },
+    { id: 'clientes',  nombre: 'Pacientes',   icono: 'address-book',        activo: true },
     { id: 'blogs',     nombre: 'Blogs',       icono: 'newspaper',           activo: true },
     { id: 'galeria',   nombre: 'Galería',     icono: 'images',              activo: true },
-    { id: 'anuncios',  nombre: 'Anuncios',    icono: 'bullhorn',            activo: true,},
+    { id: 'noticias',  nombre: 'Noticias',    icono: 'bullhorn',            activo: true },
     { id: 'correo',    nombre: 'Correo',      icono: 'envelope',            activo: true },
-    { id: 'clientes',  nombre: 'Pacientes',   icono: 'address-book',        activo: true, badge: '48' },
-    { id: 'whatsapp',  nombre: 'WhatsApp',    icono: 'fab:whatsapp',        activo: true },
-    { id: 'notepad',   nombre: 'Notepad',     icono: 'note-sticky',         activo: true },
     { id: 'sunat',     nombre: 'Honorarios',  icono: 'file-invoice-dollar', activo: true },
     { id: 'personal',  nombre: 'Equipo',      icono: 'users',               activo: true },
     { id: 'perfil',    nombre: 'Mi perfil',   icono: 'user-gear',           activo: true },
     { id: 'ajustes',   nombre: 'Ajustes',     icono: 'gear',                activo: true },
-
     { id: 'ayuda',     nombre: 'Ayuda',       icono: 'headset',             activo: true },
     { id: 'aprender',  nombre: 'Aprender',    icono: 'graduation-cap',      activo: true }
   ]
 };
 
 // =============================================================================
-// 3. MÓDULOS DE CLIENTE (Portal del Paciente)
+// 3. MÓDULOS DE CLIENTE (Portal del Paciente Compacto · 3 Módulos)
 // =============================================================================
 export const configurarCliente = {
-  moduloDefecto: 'sesiones',
+  moduloDefecto: 'citas',
   modulos: [
-    { id: 'sesiones', nombre: 'Mis Sesiones', icono: 'calendar-days', activo: true },
-    { id: 'pedidos',  nombre: 'Agendar Cita', icono: 'calendar-plus', activo: true },
-    { id: 'recursos', nombre: 'Mis Recursos', icono: 'book-medical', activo: true, badge: '4' },
-    { id: 'cuenta',   nombre: 'Mi Ficha',     icono: 'id-card-clip', activo: true },
-    { id: 'soporte',  nombre: 'Soporte',      icono: 'headset',      activo: true }
+    { id: 'citas',      nombre: 'Mis Citas',      icono: 'calendar-days', activo: true },
+    { id: 'perfil',     nombre: 'Mi Perfil',      icono: 'user-pen',      activo: true },
+    { id: 'documentos', nombre: 'Certificados',   icono: 'file-shield',   activo: true }
   ]
 };
 

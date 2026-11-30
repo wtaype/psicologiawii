@@ -1,0 +1,21 @@
+/* src/feature/cliente/modulos/perfil/perfil.css */
+.cl-perfil-wrap { display: flex; flex-direction: column; gap: 1.25rem; width: 100%; padding-bottom: 4rem; }
+.pf-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.pf-title { margin: 0; font-size: 1.4rem; font-weight: 800; color: var(--tx); }
+.pf-sub { margin: 0.2rem 0 0; font-size: 0.88rem; color: var(--tx2); }
+.pf-grid { display: grid; grid-template-columns: 1.6fr 0.8fr; gap: 1.25rem; align-items: start; }
+@media (max-width: 960px) { .pf-grid { grid-template-columns: 1fr; } }
+.pf-stack { display: flex; flex-direction: column; gap: 1.25rem; }
+.pf-card { background: var(--bg_card, var(--surface)); border: 1px solid var(--border_card, var(--brd)); border-radius: var(--r_l, 14px); padding: 1.35rem; }
+.pf-card h2 { margin: 0 0 1rem; font-size: 1rem; font-weight: 800; color: var(--tx); display: flex; align-items: center; gap: 0.5rem; }
+.pf-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+@media (max-width: 640px) { .pf-form-grid { grid-template-columns: 1fr; } }
+.pf-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.pf-field.pf-full { grid-column: 1 / -1; }
+.pf-field label { font-size: 0.8rem; font-weight: 700; color: var(--tx2); }
+.pf-input { width: 100%; padding: 0.6rem 0.85rem; border: 1px solid var(--border_card, var(--brd)); border-radius: 8px; background: var(--bg, #0f172a); color: var(--tx); font-size: 0.88rem; font-family: inherit; box-sizing: border-box; }
+.pf-summary { text-align: center; display: flex; flex-direction: column; align-items: center; }
+.pf-avatar-lg { width: 72px; height: 72px; border-radius: 50%; background: var(--prim, #267a57); color: #fff; font-size: 1.8rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.pf-meta-list { width: 100%; margin-top: 1.2rem; border-top: 1px solid var(--border_card, var(--brd)); padding-top: 0.9rem; display: flex; flex-direction: column; gap: 0.55rem; }
+.pf-meta-row { display: flex; justify-content: space-between; font-size: 0.84rem; color: var(--tx2); }
+.pf-meta-row strong { color: var(--tx); }

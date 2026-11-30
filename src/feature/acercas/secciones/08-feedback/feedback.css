@@ -9,42 +9,35 @@
   margin: 0 auto;
 }
 
-.feedback-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-card, var(--border));
+.feedback-box {
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
   border-radius: var(--r_l, 1.25rem);
   padding: 2.2rem;
   margin-bottom: 3.5vh;
-  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 16px -4px rgba(16, 67, 86, 0.08);
 }
 
-.feedback-card-head {
+.feedback-stars-wrapper {
   text-align: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.8rem;
 }
 
-.feedback-card-head h3 {
-  font-family: var(--ff_O, 'Outfit', sans-serif);
-  font-size: 1.35rem;
+.feedback-stars-title,
+.feedback-motivos-title {
+  font-family: var(--ff_O);
+  font-size: 1.15rem;
   font-weight: 700;
-  color: var(--text-bright);
-  margin-bottom: 0.5rem;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.9rem;
 }
 
-.feedback-card-head p {
-  font-family: var(--ff_P, 'Poppins', sans-serif);
-  font-size: 0.94rem;
-  color: var(--text-muted);
-  margin: 0;
-}
-
-/* Selector de Estrellas de Satisfacción */
 .feedback-stars-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.8rem;
-  margin: 1.5rem 0 2rem;
+  gap: 0.7rem;
+  margin: 0.6rem 0;
 }
 
 .feedback-star-btn {
@@ -52,105 +45,160 @@
   border: none;
   cursor: pointer;
   font-size: 2.2rem;
-  color: var(--border);
-  transition: transform var(--tr_m, 0.2s ease), color var(--tr_m, 0.2s ease);
+  color: var(--brd);
+  transition: transform var(--tr_m), color var(--tr_m);
   padding: 0.2rem;
 }
 
 .feedback-star-btn:hover,
 .feedback-star-btn.active {
-  color: var(--color-gold);
-  transform: scale(1.15);
+  color: var(--warning, #f59e0b);
+  transform: scale(1.12);
 }
 
-.feedback-rating-label {
-  text-align: center;
-  font-size: 1rem;
+.feedback-star-label {
+  font-size: 0.95rem;
   font-weight: 700;
-  color: var(--color-gold);
-  min-height: 1.5rem;
-  margin-bottom: 1.5rem;
+  color: var(--mco);
+  min-height: 1.4rem;
 }
 
-/* Áreas de Comentarios y Recomendación */
-.feedback-textarea-group {
-  margin-bottom: 1.5rem;
+.feedback-motivos-section {
+  margin-bottom: 1.8rem;
 }
 
-.feedback-textarea-group label {
-  display: block;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--text-bright);
-  margin-bottom: 0.5rem;
-}
-
-.feedback-textarea-group textarea {
-  width: 100%;
-  padding: 0.85rem 1rem;
-  border-radius: var(--r_s, 0.75rem);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--text-bright);
-  font-family: var(--ff_P, 'Poppins', sans-serif);
-  font-size: 0.92rem;
-  outline: none;
-  min-height: 110px;
-  resize: vertical;
-  transition: border-color var(--tr_m, 0.2s ease);
-}
-
-.feedback-textarea-group textarea:focus {
-  border-color: var(--border-accent);
-  box-shadow: 0 0 0 3px rgba(16, 67, 86, 0.12);
-}
-
-.feedback-rec-grid {
+.feedback-motivos-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.8rem;
-  margin-bottom: 2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 
 @media (max-width: 640px) {
-  .feedback-rec-grid {
+  .feedback-motivos-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.feedback-motivo-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--brd);
+  border-radius: var(--r_m, 0.85rem);
+  background: var(--inp, var(--bg3));
+  color: var(--tx);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--tr_m), background var(--tr_m), color var(--tr_m);
+}
+
+.feedback-motivo-chip.selected {
+  border-color: var(--mco);
+  background: var(--mbg);
+  color: var(--mco);
+}
+
+.feedback-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+@media (max-width: 640px) {
+  .feedback-fields-grid {
     grid-template-columns: 1fr;
   }
 }
 
-.feedback-rec-card {
-  border: 1px solid var(--border);
-  border-radius: var(--r_s, 0.8rem);
-  padding: 0.9rem;
-  text-align: center;
-  cursor: pointer;
-  background: var(--bg-surface);
-  transition: all var(--tr_m, 0.2s ease);
+.feedback-field-full {
+  grid-column: 1 / -1;
 }
 
-.feedback-rec-card:hover {
-  border-color: var(--border-accent);
+.reclamos-field-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
-.feedback-rec-card.active {
-  border-color: var(--color-primary);
-  background: var(--mbg);
-  color: var(--color-primary);
+.reclamos-field-box label {
+  font-size: 0.86rem;
   font-weight: 700;
+  color: var(--text-bright, var(--tx));
 }
 
-/* Comprobante de Agradecimiento */
+.reclamos-input,
+.reclamos-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.78rem 1rem;
+  border-radius: var(--r_m, 0.85rem);
+  border: 1px solid var(--brd);
+  background: var(--inp, var(--bg3));
+  color: var(--tx);
+  font-family: var(--ff_P);
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color var(--tr_m), box-shadow var(--tr_m);
+}
+
+.reclamos-textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.reclamos-input:focus,
+.reclamos-textarea:focus {
+  border-color: var(--mco);
+  box-shadow: 0 0 0 3px var(--mbg);
+}
+
+.btn-reclamos-submit {
+  width: 100%;
+  padding: 0.95rem 1.8rem;
+  border-radius: var(--r_m, 0.9rem);
+  border: none;
+  background: var(--mco);
+  color: var(--txa);
+  font-family: var(--ff_P);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  transition: transform var(--tr_m), filter var(--tr_m), opacity var(--tr_m);
+}
+
+.btn-reclamos-submit:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.btn-reclamos-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .feedback-success-card {
-  background: var(--bg-surface);
-  border: 2px solid var(--color-emerald);
+  display: none;
+  background: var(--wb);
+  border: 2px solid var(--success, #16a34a);
   border-radius: var(--r_l, 1.25rem);
   padding: 2.5rem 2rem;
+  margin-bottom: 3.5vh;
   text-align: center;
-  box-shadow: 0 8px 30px -6px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 30px -6px rgba(16, 67, 86, 0.12);
 }
 
-.feedback-success-card i {
-  font-size: 3.5rem;
-  color: var(--color-emerald);
-  margin-bottom: 1rem;
+.feedback-success-card.visible {
+  display: block;
+}
+
+.feedback-success-icon {
+  font-size: 3.4rem;
+  color: var(--success, #16a34a);
+  margin-bottom: 0.9rem;
 }
