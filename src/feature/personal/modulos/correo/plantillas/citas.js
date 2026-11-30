@@ -1,5 +1,7 @@
 // src/feature/personal/modulos/correo/plantillas/citas.js
-// Plantilla Oficial: Confirmación de Cita Psicológica (Paleta witema.css · Cero Emojis · Botón Confirmar mi Cita)
+// Plantilla Oficial: Confirmación de Cita Psicológica (Paleta witema.css · Cero Emojis)
+// - Con Registro / Nuevo: CTA "Confirmar mi Cita" -> /login?nuevo=<token>
+// - Sin Registro (Invitado): Sin login ni credenciales, solo enlace Google Meet si aplica
 
 import { envoltorioBase } from './base.js';
 import { mdToEmailHtml } from './parser.js';
@@ -13,9 +15,7 @@ export function generarPlantillaCita({
   modalidad = 'Virtual Vía Google Meet',
   enlaceMeet = '',
   linkPortal = '',
-  emailPaciente = '',
-  claveTemporal = '',
-  precio = '85.00',
+  precio = '',
   mensajeMarkdown = '',
   plantillaPersonalizada = {},
   negocio = {}
@@ -26,10 +26,11 @@ export function generarPlantillaCita({
   const colorMarca = '#104356';
   const colorSecundario = '#1e5e75';
   const bgSuave = '#f4f8fb';
-  const bgInfo = '#e5f4fa';
   const bordeSuave = '#dceaf2';
   const contenidoExtraHtml = mensajeMarkdown ? mdToEmailHtml(mensajeMarkdown) : '';
   const esVirtual = modalidad.toLowerCase().includes('virtual') || modalidad.toLowerCase().includes('meet') || modalidad.toLowerCase().includes('online');
+  const montoNum = parseFloat(precio);
+  const mostrarPrecio = !isNaN(montoNum) && montoNum > 0;
 
   const saludoIntro = plantillaPersonalizada.correoSaludo || `Confirmamos con éxito tu sesión terapéutica en ${nombreEmpresa} con ${especialista}.`;
   const textoRecordatorio = plantillaPersonalizada.correoRecordatorio || 'Tu espacio terapéutico está protegido bajo estricto secreto profesional. Te recomendamos conectarte o presentarte 5 minutos antes.';
@@ -37,15 +38,25 @@ export function generarPlantillaCita({
     ? `${plantillaPersonalizada.correoAsunto} (#${citaId})`
     : `Confirmación de Cita #${citaId} (${fechaHora}) · ${nombreEmpresa}`;
 
-  const urlConfirmar = linkPortal || 'https://consultorioamerica.com/login';
-
-  const bloqueCredenciales = (emailPaciente && claveTemporal) ? `
-    <div style="background: ${bgInfo}; border: 1px solid ${bordeSuave}; border-radius: 8px; padding: 14px 16px; margin: 16px 0; font-size: 13px; color: #0f2735;">
-      <p style="margin: 0 0 6px 0; font-weight: 700; color: ${colorMarca};">Acceso a tu Portal del Paciente</p>
-      <p style="margin: 2px 0;"><strong>Correo:</strong> ${emailPaciente}</p>
-      <p style="margin: 2px 0;"><strong>Contraseña inicial:</strong> ${claveTemporal} <span style="color:#486576;">(podrás actualizarla al ingresar)</span></p>
-    </div>
-  ` : '';
+  // CTA Principal:
+  // 1) Si tiene linkPortal (Con Registro / ?nuevo=token) -> "Confirmar mi Cita"
+  // 2) Si es Sin Registro y tiene enlaceMeet -> "Ingresar a Google Meet"
+  let ctaHtml = '';
+  if (linkPortal) {
+    ctaHtml = `
+      <p style="margin-top: 24px; text-align: center;">
+        <a href="${linkPortal}" style="display:inline-block; background:${colorMarca}; color:#ffffff; padding:12px 28px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px;">
+          Confirmar mi Cita
+        </a>
+      </p>`;
+  } else if (esVirtual && enlaceMeet) {
+    ctaHtml = `
+      <p style="margin-top: 24px; text-align: center;">
+        <a href="${enlaceMeet}" style="display:inline-block; background:${colorMarca}; color:#ffffff; padding:12px 28px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px;">
+          Ingresar a Google Meet
+        </a>
+      </p>`;
+  }
 
   const contenidoHtml = `
     <h2 style="color: ${colorMarca}; margin-top: 0; font-size: 20px; font-weight: 800;">Confirmación de Cita Psicológica</h2>
@@ -80,26 +91,21 @@ export function generarPlantillaCita({
           </td>
         </tr>
         ` : ''}
+        ${mostrarPrecio ? `
         <tr>
           <td style="padding: 6px 0; color: #486576;"><strong>Inversión por Sesión:</strong></td>
-          <td style="padding: 6px 0; font-size: 16px; font-weight: 800; color: ${colorMarca};">S/ ${precio}</td>
+          <td style="padding: 6px 0; font-size: 16px; font-weight: 800; color: ${colorMarca};">S/ ${montoNum.toFixed(2)}</td>
         </tr>
+        ` : ''}
       </table>
     </div>
-
-    ${bloqueCredenciales}
 
     <div style="background: #ffffff; border-left: 4px solid ${colorMarca}; padding: 12px 16px; margin: 16px 0; font-size: 13px; color: #486576;">
       <strong style="color:#0f2735;">Ética y Confidencialidad:</strong> ${textoRecordatorio}
     </div>
 
     ${contenidoExtraHtml}
-
-    <p style="margin-top: 24px; text-align: center;">
-      <a href="${urlConfirmar}" style="display:inline-block; background:${colorMarca}; color:#ffffff; padding:12px 28px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px;">
-        Confirmar mi Cita
-      </a>
-    </p>
+    ${ctaHtml}
   `;
 
   return envoltorioBase({

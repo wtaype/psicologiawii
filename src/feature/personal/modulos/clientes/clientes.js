@@ -455,30 +455,21 @@ export function inicializarModuloClientes() {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
 
     if (modoDestinatarioCita === 'invitado') {
-      const nombre = document.getElementById('ctInvNombre')?.value?.trim() || '';
-      const email = document.getElementById('ctInvEmail')?.value?.trim() || '';
-      const celular = document.getElementById('ctInvCelular')?.value?.trim() || '';
-      const customLink = document.getElementById('ctInvLink')?.value?.trim() || '';
-      const tokenNuevo = generarTokenNuevo({
-        n: nombre, e: email, c: celular, cod: codigoProximo,
-        f: fecha, h: hora, s: servicio, mod: modalidad, meet: enlaceMeet
-      });
-      const linkFinal = customLink || `${origin}/login?nuevo=${tokenNuevo}`;
+      const invMeet = document.getElementById('ctInvMeet')?.value?.trim() || '';
       return {
         esInvitado: true,
         codigo: codigoProximo,
         targetDoc: 'invitados',
-        nombre,
-        email,
-        celular,
-        linkPortal: linkFinal,
-        claveTemporal: '',
+        nombre: document.getElementById('ctInvNombre')?.value?.trim() || '',
+        email: document.getElementById('ctInvEmail')?.value?.trim() || '',
+        celular: document.getElementById('ctInvCelular')?.value?.trim() || '',
+        linkPortal: '',
         servicio,
         honorarioPEN,
         fecha,
         hora,
         modalidad,
-        enlaceMeet,
+        enlaceMeet: invMeet || enlaceMeet,
         notas,
         plantillas
       };
@@ -496,8 +487,7 @@ export function inicializarModuloClientes() {
       nombre: p ? `${p.nombre} ${p.apellidos || ''}`.trim() : '',
       email: p?.email || '',
       celular: p?.celular || '',
-      linkPortal: p ? (p.estado === 'sin-password' ? `${origin}/login?nuevo=${tokenPac}` : generarLinkPortal(p.uid, p.email)) : '',
-      claveTemporal: p?.estado === 'sin-password' ? (p?.celular || '') : '',
+      linkPortal: p ? (p.estado === 'sin-password' ? `${origin}/login?nuevo=${tokenPac}` : `${origin}/cliente`) : '',
       servicio,
       honorarioPEN,
       fecha,
@@ -509,25 +499,27 @@ export function inicializarModuloClientes() {
     };
   }
 
-  // Botón Vista Previa del Correo
-  const mailModal = document.getElementById('ctMailPreviewModal');
-  document.getElementById('ctBtnPreviewMail')?.addEventListener('click', () => {
-    const d = obtenerDatosFormularioCita();
-    const res = generarPlantillaCita({
-      cliente: d.nombre || 'Paciente de Prueba',
-      citaId: d.codigo || '200101',
+  function construirCorreoCita(d, citaCodigo) {
+    return generarPlantillaCita({
+      cliente: d.nombre || 'Paciente',
+      citaId: citaCodigo || d.codigo || '200101',
       servicio: d.servicio,
       fechaHora: `${d.fecha} · ${d.hora}`,
       modalidad: d.modalidad,
       enlaceMeet: d.enlaceMeet,
       linkPortal: d.linkPortal,
-      emailPaciente: d.email,
-      claveTemporal: d.claveTemporal,
       precio: d.honorarioPEN > 0 ? d.honorarioPEN.toFixed(2) : '',
       mensajeMarkdown: d.notas,
       plantillaPersonalizada: d.plantillas,
       negocio: datosNegocio
     });
+  }
+
+  // Botón Vista Previa del Correo
+  const mailModal = document.getElementById('ctMailPreviewModal');
+  document.getElementById('ctBtnPreviewMail')?.addEventListener('click', () => {
+    const d = obtenerDatosFormularioCita();
+    const res = construirCorreoCita(d, d.codigo);
     const htmlFinal = typeof res === 'string' ? res : (res?.html || '');
     const asuntoFinal = res?.asunto || `Confirmación de Cita (${d.fecha} · ${d.hora})`;
     document.getElementById('ctMailModalAsunto').textContent = `Asunto: ${asuntoFinal}`;
@@ -583,21 +575,7 @@ export function inicializarModuloClientes() {
 
       let correoError = '';
       if (d.email) {
-        const mailObj = generarPlantillaCita({
-          cliente: d.nombre,
-          citaId: cita.codigo,
-          servicio: d.servicio,
-          fechaHora: `${d.fecha} · ${d.hora}`,
-          modalidad: d.modalidad,
-          enlaceMeet: d.enlaceMeet,
-          linkPortal: d.linkPortal,
-          emailPaciente: d.email,
-          claveTemporal: d.claveTemporal,
-          precio: d.honorarioPEN > 0 ? d.honorarioPEN.toFixed(2) : '',
-          mensajeMarkdown: d.notas,
-          plantillaPersonalizada: d.plantillas,
-          negocio: datosNegocio
-        });
+        const mailObj = construirCorreoCita(d, cita.codigo);
         try {
           await enviarCorreo({
             para: d.email,
@@ -618,8 +596,8 @@ export function inicializarModuloClientes() {
         document.getElementById('ctInvNombre').value = '';
         document.getElementById('ctInvEmail').value = '';
         document.getElementById('ctInvCelular').value = '';
-        const invLinkEl = document.getElementById('ctInvLink');
-        if (invLinkEl) invLinkEl.value = '';
+        const invMeetEl = document.getElementById('ctInvMeet');
+        if (invMeetEl) invMeetEl.value = '';
       }
       renderizarTablaCitas();
       if (correoError) {
@@ -978,7 +956,7 @@ export function inicializarModuloClientes() {
     const ciudad = document.getElementById('regTabCiudad')?.value?.trim() || '';
     const motivoConsulta = document.getElementById('regTabMotivo')?.value || 'Psicoterapia Individual (TCC)';
     const modalidad = document.getElementById('regTabModalidad')?.value || 'Virtual Vía Google Meet';
-    const honorarioPEN = parseFloat(document.getElementById('regTabHonorario')?.value) || 85;
+    const honorarioPEN = parseFloat(document.getElementById('regTabHonorario')?.value) || 0;
     const gustos = document.getElementById('regTabGustos')?.value?.trim() || '';
 
     if (!nombre || !email || !celular || celular.length < 6) {
@@ -1022,14 +1000,20 @@ export function inicializarModuloClientes() {
         gustos
       });
 
-      const linkAcceso = generarLinkPortal(pacGuardado.uid, pacGuardado.email);
-      ultimoPacienteRegistrado = pacGuardado;
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
+      const tokenNuevo = generarTokenNuevo({
+        u: pacGuardado.uid,
+        n: pacGuardado.contacto,
+        e: pacGuardado.email,
+        c: pacGuardado.celular
+      });
+      const linkAcceso = `${origin}/login?nuevo=${tokenNuevo}`;
+      ultimoPacienteRegistrado = { ...pacGuardado, linkActivacion: linkAcceso };
 
       document.getElementById('regResSmileId').textContent = pacGuardado.smileId || '-';
       document.getElementById('regResUsuario').textContent = `@${pacGuardado.usuario}`;
       document.getElementById('regResUid').textContent = pacGuardado.uid;
       document.getElementById('regResEmail').textContent = email;
-      document.getElementById('regResPass').textContent = celular;
       document.getElementById('regResLinkPreview').textContent = linkAcceso;
       if (boxSuccessReg) boxSuccessReg.style.display = 'flex';
 
@@ -1049,9 +1033,9 @@ export function inicializarModuloClientes() {
   document.getElementById('regBtnCopyAcceso')?.addEventListener('click', async () => {
     if (!ultimoPacienteRegistrado) return;
     const p = ultimoPacienteRegistrado;
-    const link = generarLinkPortal(p.uid, p.email);
-    await navigator.clipboard?.writeText(`Portal: ${link}\nCorreo: ${p.email}\nClave inicial: ${p.celular}`).catch(() => {});
-    Notificacion('Link dinámico UID y credenciales copiados.', 'success', 2500);
+    const link = p.linkActivacion || generarLinkPortal(p.uid, p.email);
+    await navigator.clipboard?.writeText(`Activa tu Portal de Paciente aquí:\n${link}`).catch(() => {});
+    Notificacion('Enlace de activación ?nuevo= copiado.', 'success', 2500);
   });
 
   document.getElementById('regBtnWsAcceso')?.addEventListener('click', () => {
@@ -1073,7 +1057,7 @@ export function inicializarModuloClientes() {
     const pl = obtenerPlantillasClientesLocal();
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
 
-    setVal('ajTarifaDefecto', Number(aj.tarifaDefecto || 85).toFixed(2));
+    setVal('ajTarifaDefecto', aj.tarifaDefecto ? Number(aj.tarifaDefecto).toFixed(2) : '');
     setVal('ajDuracionMin', aj.duracionMin || 50);
     setVal('ajHoraDefecto', aj.horaDefecto || '19:30');
     setVal('ajModalidadDefecto', aj.modalidadDefecto || 'Virtual Vía Google Meet');
@@ -1089,7 +1073,7 @@ export function inicializarModuloClientes() {
     const ctHora = document.getElementById('ctProHora');
     const ctMod = document.getElementById('ctProModalidad');
     const ctMeet = document.getElementById('ctProMeet');
-    if (ctMonto && !ctMonto.dataset.edited) ctMonto.value = Number(aj.tarifaDefecto || 85).toFixed(2);
+    if (ctMonto && !ctMonto.dataset.edited && aj.tarifaDefecto) ctMonto.value = Number(aj.tarifaDefecto).toFixed(2);
     if (ctHora && !ctHora.dataset.edited) ctHora.value = aj.horaDefecto || '19:30';
     if (ctMod && aj.modalidadDefecto) ctMod.value = aj.modalidadDefecto;
     if (ctMeet && aj.meetBase && !ctMeet.value) ctMeet.value = aj.meetBase;
@@ -1102,7 +1086,7 @@ export function inicializarModuloClientes() {
     if (btn) btn.disabled = true;
     try {
       await guardarAjustesClientes({
-        tarifaDefecto: parseFloat(document.getElementById('ajTarifaDefecto')?.value) || 85,
+        tarifaDefecto: parseFloat(document.getElementById('ajTarifaDefecto')?.value) || '',
         duracionMin: parseInt(document.getElementById('ajDuracionMin')?.value, 10) || 50,
         horaDefecto: document.getElementById('ajHoraDefecto')?.value || '19:30',
         modalidadDefecto: document.getElementById('ajModalidadDefecto')?.value || 'Virtual Vía Google Meet',

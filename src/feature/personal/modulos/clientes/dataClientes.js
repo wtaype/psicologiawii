@@ -40,7 +40,7 @@ let _memoriaCitas = null;
 let _memoriaCertificados = null;
 
 export const AJUSTES_DEFAULT = {
-  tarifaDefecto: 85.00,
+  tarifaDefecto: '',
   duracionMin: 50,
   horaDefecto: '19:30',
   modalidadDefecto: 'Virtual Vía Google Meet',
@@ -113,7 +113,7 @@ export function normalizarCliente(c = {}) {
     gustos: c.gustos || '',
     categoria: c.categoria || 'individual',
     totalSesiones: typeof c.totalSesiones === 'number' ? c.totalSesiones : (parseInt(c.sesiones, 10) || 1),
-    honorarioPEN: parseFloat(c.honorarioPEN) || 85.00,
+    honorarioPEN: parseFloat(c.honorarioPEN) || 0,
     fechaInicio: c.fechaInicio || new Date().toISOString().slice(0, 10)
   };
 }

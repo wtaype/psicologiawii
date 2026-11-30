@@ -282,12 +282,9 @@ const hoyIso = new Date().toISOString().slice(0, 10);
                 <input type="tel" id="ctInvCelular" class="sn-input" placeholder="999888777" />
               </div>
               <div class="sn-form-group">
-                <label class="sn-label" for="ctInvLink">Enlace de Confirmación (Opcional / Auto ?nuevo=)</label>
-                <input type="url" id="ctInvLink" class="sn-input" placeholder="Se genera automático /login?nuevo=..." />
+                <label class="sn-label" for="ctInvMeet">Enlace Google Meet (Opcional)</label>
+                <input type="url" id="ctInvMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
               </div>
-              <p style="margin:0; font-size:0.75rem; color:var(--tx2);">
-                <i class="fa-solid fa-circle-info"></i> Se guarda en <code>cliente/invitados</code> con código numérico 200101+.
-              </p>
             </div>
           </div>
 
@@ -684,7 +681,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
             </div>
             <div class="sn-form-group">
               <label class="sn-label" for="regTabHonorario">Tarifa Base (S/)</label>
-              <input type="number" step="0.01" id="regTabHonorario" class="sn-input" value="85.00" />
+              <input type="number" step="0.01" id="regTabHonorario" class="sn-input" placeholder="0.00 (Opcional)" />
             </div>
             <div class="sn-form-group">
               <label class="sn-label" for="regTabGustos">Gustos / Notas Clínicas</label>
@@ -708,7 +705,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       </div>
       <div style="font-size:13px; color:var(--tx2);">
         SmileID: <strong id="regResSmileId">70000011</strong> · Usuario: <strong id="regResUsuario">-</strong> · UID: <code id="regResUid">-</code><br/>
-        Correo: <strong id="regResEmail">-</strong> · Contraseña inicial: <strong id="regResPass">-</strong>
+        Correo: <strong id="regResEmail">-</strong> · Enlace directo de activación (<code>?nuevo=</code>):
       </div>
       <div class="cl-link-preview" id="regResLinkPreview"></div>
       <div class="cl-success-actions">
@@ -735,7 +732,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
         <div class="cl-reg-form-grid">
           <div class="sn-form-group">
             <label class="sn-label" for="ajTarifaDefecto">Tarifa por Defecto (S/)</label>
-            <input type="number" step="0.01" id="ajTarifaDefecto" class="sn-input" value="85.00" />
+            <input type="number" step="0.01" id="ajTarifaDefecto" class="sn-input" placeholder="0.00 (Opcional)" />
           </div>
           <div class="sn-form-group">
             <label class="sn-label" for="ajDuracionMin">Duración Sesión (min)</label>
