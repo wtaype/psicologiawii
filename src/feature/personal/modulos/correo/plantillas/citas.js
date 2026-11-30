@@ -15,14 +15,21 @@ export function generarPlantillaCita({
   modalidad = 'Virtual Vía Google Meet',
   enlaceMeet = '',
   linkPortal = '',
+  estadoCita = 'confirmada',
+  esNuevoAcceso = false,
+  usuario = '',
   precio = '',
   mensajeMarkdown = '',
   plantillaPersonalizada = {},
   negocio = {}
 } = {}) {
   const neg = { ...datosNegocio, ...negocio };
-  const nombreEmpresa = neg?.nombreComercial || neg?.nombre || 'Consultorio Psicológico América';
-  const especialista = neg?.especialista || 'Lic. Sofia Reynaga Pachas (C.Ps.P. 49425)';
+  const nombreEmpresa =
+    neg?.nombreComercial ||
+    (typeof neg?.identidad?.nombre === 'object' ? neg.identidad.nombre.es : neg?.identidad?.nombre) ||
+    neg?.nombre ||
+    'Consultorio Psicológico América';
+  const especialista = neg?.especialista || neg?.identidad?.especialista || 'Lic. Sofia Reynaga Pachas (C.Ps.P. 49425)';
   const colorMarca = '#104356';
   const colorSecundario = '#1e5e75';
   const bgSuave = '#f4f8fb';
@@ -31,24 +38,43 @@ export function generarPlantillaCita({
   const esVirtual = modalidad.toLowerCase().includes('virtual') || modalidad.toLowerCase().includes('meet') || modalidad.toLowerCase().includes('online');
   const montoNum = parseFloat(precio);
   const mostrarPrecio = !isNaN(montoNum) && montoNum > 0;
+  const requiereConfirmacionWeb = Boolean(linkPortal) && (estadoCita === 'pendiente' || esNuevoAcceso);
 
-  const saludoIntro = plantillaPersonalizada.correoSaludo || `Confirmamos con éxito tu sesión terapéutica en ${nombreEmpresa} con ${especialista}.`;
+  const saludoDefault = requiereConfirmacionWeb
+    ? `Hemos reservado tu sesión terapéutica en ${nombreEmpresa} con ${especialista}. Para completar tu acceso web y confirmar tu asistencia en el portal, utiliza el botón de acceso al final de este correo.`
+    : `Confirmamos con éxito tu sesión terapéutica en ${nombreEmpresa} con ${especialista}.`;
+  const saludoIntro = plantillaPersonalizada.correoSaludo && !requiereConfirmacionWeb
+    ? plantillaPersonalizada.correoSaludo
+    : saludoDefault;
   const textoRecordatorio = plantillaPersonalizada.correoRecordatorio || 'Tu espacio terapéutico está protegido bajo estricto secreto profesional. Te recomendamos conectarte o presentarte 5 minutos antes.';
-  const asuntoFinal = plantillaPersonalizada.correoAsunto
-    ? `${plantillaPersonalizada.correoAsunto} (#${citaId})`
-    : `Confirmación de Cita #${citaId} (${fechaHora}) · ${nombreEmpresa}`;
+  const tituloCorreo = requiereConfirmacionWeb ? 'Reserva de Cita Psicológica' : 'Confirmación de Cita Psicológica';
+  const asuntoBase = plantillaPersonalizada.correoAsunto || `Confirmación de citas en ${nombreEmpresa}`;
+  const asuntoFinal = `${asuntoBase} (#${citaId})`;
 
   // CTA Principal:
-  // 1) Si tiene linkPortal (Con Registro / ?nuevo=token) -> "Confirmar mi Cita"
-  // 2) Si es Sin Registro y tiene enlaceMeet -> "Ingresar a Google Meet"
+  // 1) Si tiene linkPortal (Con Registro / ?nuevo= o /cliente) -> activar acceso / confirmar cita
+  // 2) Si existe enlaceMeet -> acceso secundario directo a Google Meet (o principal en Sin Registro)
   let ctaHtml = '';
   if (linkPortal) {
+    const ctaTexto = esNuevoAcceso ? 'Activar Cuenta y Confirmar Cita' : 'Confirmar mi Cita en el Portal';
+    const ctaNota = esNuevoAcceso
+      ? `Al ingresar podrás validar tu usuario${usuario ? ` (@${usuario})` : ''}, crear tu contraseña personal y confirmar tu sesión.`
+      : 'Ingresa a tu Portal de Paciente para confirmar tu asistencia y revisar los detalles de tu sesión.';
     ctaHtml = `
-      <p style="margin-top: 24px; text-align: center;">
-        <a href="${linkPortal}" style="display:inline-block; background:${colorMarca}; color:#ffffff; padding:12px 28px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px;">
-          Confirmar mi Cita
+      <div style="margin-top: 24px; text-align: center;">
+        <a href="${linkPortal}" style="display:inline-block; background:${colorMarca}; color:#ffffff; padding:13px 28px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px;">
+          ${ctaTexto}
         </a>
-      </p>`;
+        ${esVirtual && enlaceMeet ? `
+        <div style="margin-top:10px;">
+          <a href="${enlaceMeet}" style="display:inline-block; background:#ffffff; color:${colorMarca}; border:1px solid ${colorMarca}; padding:9px 20px; border-radius:8px; text-decoration:none; font-weight:700; font-size:13px;">
+            Ingresar a Google Meet
+          </a>
+        </div>` : ''}
+        <p style="margin:12px auto 0; max-width:440px; font-size:12px; color:#486576; line-height:1.5;">
+          ${ctaNota}
+        </p>
+      </div>`;
   } else if (esVirtual && enlaceMeet) {
     ctaHtml = `
       <p style="margin-top: 24px; text-align: center;">
@@ -59,7 +85,7 @@ export function generarPlantillaCita({
   }
 
   const contenidoHtml = `
-    <h2 style="color: ${colorMarca}; margin-top: 0; font-size: 20px; font-weight: 800;">Confirmación de Cita Psicológica</h2>
+    <h2 style="color: ${colorMarca}; margin-top: 0; font-size: 20px; font-weight: 800;">${tituloCorreo}</h2>
     <p style="font-size: 15px; color: #0f2735;">Hola <strong>${cliente}</strong>,</p>
     <p style="color: #486576; font-size: 14px; margin-bottom: 18px;">
       ${saludoIntro}

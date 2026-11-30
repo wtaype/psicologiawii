@@ -2,7 +2,7 @@
 // Controlador Real del Portal Principal del Paciente (Citas + Cambio de Clave + Link Meet)
 
 import { Saludar, getls, Notificacion, wiSpin } from '@widev';
-import { cargarPortalCliente, solicitarCitaCliente, actualizarPasswordInicial } from '../../dataCliente.js';
+import { cargarPortalCliente, solicitarCitaCliente, actualizarPasswordInicial, confirmarCitaPaciente } from '../../dataCliente.js';
 
 export async function inicializarCitasCliente(cambiarModuloFn) {
   const modulo = document.getElementById('moduloCitasCliente');
@@ -42,8 +42,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
         Notificacion('Las contraseñas no coinciden.', 'warning', 2500);
         return;
       }
-      const spin = wiSpin ? wiSpin(btn) : null;
-      if (btn) btn.disabled = true;
+      if (wiSpin) wiSpin(btn, true, 'Guardando...');
       try {
         await actualizarPasswordInicial(p1);
         if (bannerPass) bannerPass.style.display = 'none';
@@ -51,8 +50,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       } catch (err) {
         Notificacion(err?.message || 'Error al actualizar contraseña.', 'error', 3500);
       } finally {
-        if (spin) spin.stop();
-        if (btn) btn.disabled = false;
+        if (wiSpin) wiSpin(btn, false);
       }
     });
   }
@@ -77,8 +75,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       e.preventDefault();
       if (!uid) return;
       const btn = document.getElementById('clBtnEnviarCita');
-      const spin = wiSpin ? wiSpin(btn) : null;
-      if (btn) btn.disabled = true;
+      if (wiSpin) wiSpin(btn, true, 'Enviando...');
       try {
         await solicitarCitaCliente(uid, {
           servicio: document.getElementById('clCitaServicio')?.value,
@@ -90,20 +87,24 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
         toggleAgendar(false);
         formCita.reset();
         Notificacion('Solicitud de cita enviada. Queda en espera de confirmación.', 'success', 3500);
-        await renderizarCitasReales();
+        await renderizarCitasReales(true);
       } catch (err) {
         Notificacion(err?.message || 'No se pudo enviar tu solicitud.', 'error', 3000);
       } finally {
-        if (spin) spin.stop();
-        if (btn) btn.disabled = false;
+        if (wiSpin) wiSpin(btn, false);
       }
     });
   }
 
+  let citaEnFocus = null;
+  const codigoConfirmarUrl = typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('confirmar')
+    : '';
+
   // 4. Renderizar Datos Reales desde `cliente/{uid}`
-  async function renderizarCitasReales() {
+  async function renderizarCitasReales(forzar = false) {
     if (!uid) return;
-    const portal = await cargarPortalCliente(uid, false);
+    const portal = await cargarPortalCliente(uid, forzar);
     const citasArr = Object.values(portal.citas || {}).sort((a, b) =>
       String(b.fecha || '').localeCompare(String(a.fecha || ''))
     );
@@ -115,10 +116,18 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
     const citaVacia = document.getElementById('seCitaVacia');
     const resumenCount = document.getElementById('seResumenCount');
     const histLista = document.getElementById('seHistorialLista');
+    const boxConfirmPend = document.getElementById('seBoxConfirmarPendiente');
+    const boxMeetLista = document.getElementById('seBoxMeetConfirmada');
+    const meetUrlTxt = document.getElementById('seMeetUrlTxt');
 
     if (resumenCount) resumenCount.textContent = `${citasArr.length} Cita${citasArr.length === 1 ? '' : 's'}`;
 
-    const proxima = citasArr.find(c => c.estado !== 'cancelada') || citasArr[0];
+    const matchCodigo = codigoConfirmarUrl
+      ? citasArr.find(c => String(c.codigo || '') === String(codigoConfirmarUrl))
+      : null;
+    const proxima = matchCodigo || citasArr.find(c => c.estado !== 'cancelada') || citasArr[0];
+    citaEnFocus = proxima || null;
+
     if (proxima) {
       if (citaContenido) citaContenido.style.display = 'block';
       if (citaVacia) citaVacia.style.display = 'none';
@@ -126,9 +135,15 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       const esPendiente = proxima.estado === 'pendiente';
       if (badge) badge.classList.toggle('is-pendiente', esPendiente);
       if (estadoTxt) {
-        estadoTxt.textContent = esPendiente ? 'EN ESPERA DE CONFIRMACIÓN' : 'PRÓXIMA SESIÓN CONFIRMADA';
+        estadoTxt.textContent = esPendiente ? 'PENDIENTE DE CONFIRMAR' : 'CITA CONFIRMADA';
       }
       if (countdownTxt) countdownTxt.textContent = `#${proxima.codigo || 'CITA'}`;
+
+      if (boxConfirmPend) boxConfirmPend.style.display = esPendiente ? 'flex' : 'none';
+      if (boxMeetLista) {
+        boxMeetLista.style.display = (!esPendiente && proxima.enlaceMeet) ? 'flex' : 'none';
+        if (meetUrlTxt && proxima.enlaceMeet) meetUrlTxt.textContent = proxima.enlaceMeet;
+      }
 
       const parts = String(proxima.fecha || '').split('-');
       const meses = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
@@ -158,6 +173,8 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
     } else {
       if (citaContenido) citaContenido.style.display = 'none';
       if (citaVacia) citaVacia.style.display = 'flex';
+      if (boxConfirmPend) boxConfirmPend.style.display = 'none';
+      if (boxMeetLista) boxMeetLista.style.display = 'none';
       if (estadoTxt) estadoTxt.textContent = 'SIN CITA PROGRAMADA';
     }
 
@@ -168,11 +185,11 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
         histLista.innerHTML = citasArr.map(c => `
           <div class="se-history-item">
             <div>
-              <strong>${c.servicio || 'Sesión'}</strong>
+              <strong>#${c.codigo || 'CITA'} · ${c.servicio || 'Sesión'}</strong>
               <div style="font-size:0.8rem; color:var(--tx2);">${c.fecha} · ${c.hora} · ${c.modalidad}</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
-              ${c.enlaceMeet ? `<a href="${c.enlaceMeet}" target="_blank" style="font-size:0.8rem; color:#2563eb; font-weight:700;">Meet ↗</a>` : ''}
+              ${c.enlaceMeet ? `<a href="${c.enlaceMeet}" target="_blank" style="font-size:0.8rem; color:var(--mco); font-weight:700;">Meet</a>` : ''}
               <span class="se-badge-pulse ${c.estado === 'pendiente' ? 'is-pendiente' : ''}">${(c.estado || 'pendiente').toUpperCase()}</span>
             </div>
           </div>
@@ -181,5 +198,33 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
     }
   }
 
-  await renderizarCitasReales();
+  const btnConfirmar = document.getElementById('seBtnConfirmarCita');
+  if (btnConfirmar && btnConfirmar.dataset.bound !== 'true') {
+    btnConfirmar.dataset.bound = 'true';
+    btnConfirmar.addEventListener('click', async () => {
+      if (!uid || !citaEnFocus?.id) return;
+      if (wiSpin) wiSpin(btnConfirmar, true, 'Confirmando...');
+      try {
+        await confirmarCitaPaciente(uid, citaEnFocus.id, citaEnFocus);
+        Notificacion(`¡Cita #${citaEnFocus.codigo || ''} confirmada con éxito!`, 'success', 3500);
+        await renderizarCitasReales(false);
+      } catch (err) {
+        Notificacion(err?.message || 'No se pudo confirmar la cita.', 'error', 3500);
+      } finally {
+        if (wiSpin) wiSpin(btnConfirmar, false);
+      }
+    });
+  }
+
+  const btnCopyMeet = document.getElementById('seBtnCopyMeet');
+  if (btnCopyMeet && btnCopyMeet.dataset.bound !== 'true') {
+    btnCopyMeet.dataset.bound = 'true';
+    btnCopyMeet.addEventListener('click', async () => {
+      if (!citaEnFocus?.enlaceMeet) return;
+      await navigator.clipboard?.writeText(citaEnFocus.enlaceMeet).catch(() => {});
+      Notificacion('Enlace de Google Meet copiado.', 'success', 2200);
+    });
+  }
+
+  await renderizarCitasReales(Boolean(codigoConfirmarUrl));
 }

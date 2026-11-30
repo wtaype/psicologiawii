@@ -59,7 +59,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
   <div class="cl-tab-panel is-active" id="clTabDirectorio">
     <div class="cl-kpi-grid">
       <div class="cl-kpi-card">
-        <div class="cl-kpi-icon-wrap" style="background: rgba(38,122,87,0.12); color: var(--brand-primary, #267a57);">
+        <div class="cl-kpi-icon-wrap" style="background: var(--mbg); color: var(--mco);">
           <i class="fa-solid fa-users"></i>
         </div>
         <div class="cl-kpi-data">
@@ -89,7 +89,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       </div>
 
       <div class="cl-kpi-card">
-        <div class="cl-kpi-icon-wrap" style="background: rgba(16,185,129,0.12); color: #10b981;">
+        <div class="cl-kpi-icon-wrap" style="background: var(--mbg); color: var(--mco);">
           <i class="fa-solid fa-calendar-check"></i>
         </div>
         <div class="cl-kpi-data">
@@ -163,7 +163,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
 
           <div class="cl-crm-detail-row">
             <span class="cl-crm-detail-lbl">Motivo de Consulta:</span>
-            <span id="clCrmServicio" style="font-weight:600; color:var(--brand-primary, #267a57);">-</span>
+            <span id="clCrmServicio" style="font-weight:600; color:var(--mco);">-</span>
           </div>
           <div class="cl-crm-detail-row">
             <span class="cl-crm-detail-lbl">Usuario Web:</span>
@@ -198,7 +198,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
             <button type="button" class="cl-crm-btn cl-crm-btn-ws" id="btnCrmWs">
               <i class="fa-brands fa-whatsapp"></i> WhatsApp Directo
             </button>
-            <button type="button" class="cl-crm-btn" id="btnCrmCopyLink" style="background: rgba(16,185,129,0.14); color:#10b981; border:1px solid rgba(16,185,129,0.3);">
+            <button type="button" class="cl-crm-btn" id="btnCrmCopyLink" style="background: var(--mbg); color:var(--mco); border:1px solid var(--brd);">
               <i class="fa-solid fa-copy"></i> Copiar Link Acceso (UID)
             </button>
             <button type="button" class="cl-crm-btn cl-crm-btn-sunat" id="btnCrmSunat">
@@ -264,6 +264,29 @@ const hoyIso = new Date().toISOString().slice(0, 10);
                 <button type="button" class="cl-btn-outline" id="ctBtnCambiarPac" style="padding:4px 10px; font-size:11px;">
                   Cambiar
                 </button>
+              </div>
+
+              <!-- LOGIN LINK (TOKEN ?nuevo= O ACCESO /cliente) -->
+              <div id="ctRegLoginBox" style="display:none; margin-top:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; gap:8px;">
+                  <label class="sn-label" for="ctRegLoginLink" style="margin:0;">Login Link (Portal / Confirmación)</label>
+                  <span class="ct-badge-code" id="ctRegLoginTipo" style="font-size:10px; color:var(--mco); background:var(--mbg);">Activación ?nuevo=</span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input
+                    type="url"
+                    id="ctRegLoginLink"
+                    class="sn-input"
+                    placeholder="https://consultorioamerica.com/login?nuevo=..."
+                    style="font-family:monospace; font-size:12px;"
+                  />
+                  <button type="button" class="cl-btn-outline" id="ctBtnCopyLoginLink" title="Copiar Login Link" style="padding:8px 10px; flex-shrink:0;">
+                    <i class="fa-solid fa-copy"></i>
+                  </button>
+                  <button type="button" class="cl-btn-outline" id="ctBtnSyncLoginLink" title="Regenerar enlace automático" style="padding:8px 10px; flex-shrink:0;">
+                    <i class="fa-solid fa-rotate"></i>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -331,6 +354,13 @@ const hoyIso = new Date().toISOString().slice(0, 10);
               <div class="sn-form-group ct-field-full">
                 <label class="sn-label" for="ctProNota">Nota o Recordatorio para el Correo (Opcional)</label>
                 <input type="text" id="ctProNota" class="sn-input" placeholder="Ej. Conectarse 5 minutos antes o escribirnos por WhatsApp..." />
+              </div>
+
+              <div class="sn-form-group ct-field-full" id="ctWrapEsperarConf">
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--tx2); cursor:pointer;">
+                  <input type="checkbox" id="ctProEsperarConfirmacion" checked />
+                  <span>Enviar como <strong>Pendiente</strong> para que el paciente confirme su cita en el portal</span>
+                </label>
               </div>
             </div>
 
@@ -583,7 +613,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
               <div class="ce-sheet-sign-line"></div>
               <strong>Lic. Sofia Reynaga Pachas</strong><br />
               <span style="font-size: 0.75rem; color: #64748b;">Psicóloga Clínica Colegiada</span><br />
-              <span style="font-size: 0.75rem; color: #267a57; font-weight: 700;">C.Ps.P. N° 49425</span>
+              <span style="font-size: 0.75rem; color: var(--brand-blue); font-weight: 700;">C.Ps.P. N° 49425</span>
             </div>
           </div>
         </div>
@@ -597,7 +627,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
   <div class="cl-tab-panel" id="clTabRegistrar">
     <div class="cl-reg-header">
       <div>
-        <h2><i class="fa-solid fa-user-plus" style="color:var(--mco, #10b981);"></i> Registro de Nuevo Paciente & Activación de Portal</h2>
+        <h2><i class="fa-solid fa-user-plus" style="color:var(--mco);"></i> Registro de Nuevo Paciente & Activación de Portal</h2>
         <p>Crea su usuario en <code>smiles</code> (estado: <code>sin-password</code>) y su expediente en <code>cliente/{`{uid}`}</code> sin cerrar tu sesión.</p>
       </div>
       <div class="cl-reg-badge">
@@ -642,7 +672,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
         </div>
 
         <div class="cl-reg-card">
-          <h3 class="cl-reg-card-title"><i class="fa-solid fa-heart-pulse" style="color:var(--brand-primary, #10b981);"></i> Perfil Clínico (cliente/perfil)</h3>
+          <h3 class="cl-reg-card-title"><i class="fa-solid fa-heart-pulse" style="color:var(--mco);"></i> Perfil Clínico (cliente/perfil)</h3>
           <div class="cl-reg-form-grid">
             <div class="sn-form-group">
               <label class="sn-label" for="regTabDocTipo">Tipo Documento</label>
@@ -700,7 +730,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
     </form>
 
     <div class="cl-modal-success-box" id="regTabSuccessBox" style="display:none; margin-top:1.25rem;">
-      <div style="font-weight:800; color:#10b981; font-size:15px;">
+      <div style="font-weight:800; color:var(--mco); font-size:15px;">
         <i class="fa-solid fa-circle-check"></i> Usuario del paciente activado correctamente
       </div>
       <div style="font-size:13px; color:var(--tx2);">
@@ -762,7 +792,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       </form>
 
       <form class="cl-reg-card" id="clFormPlantillasDoc">
-        <h3 class="cl-reg-card-title"><i class="fa-solid fa-envelope-open-text" style="color:var(--brand-primary, #10b981);"></i> Plantillas de Correo & WhatsApp (<code>cliente/plantillas</code>)</h3>
+        <h3 class="cl-reg-card-title"><i class="fa-solid fa-envelope-open-text" style="color:var(--mco);"></i> Plantillas de Correo & WhatsApp (<code>cliente/plantillas</code>)</h3>
         <div class="sn-form-group">
           <label class="sn-label" for="plCorreoAsunto">Asunto Base del Correo de Cita</label>
           <input type="text" id="plCorreoAsunto" class="sn-input" />

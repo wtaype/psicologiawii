@@ -5,5 +5,5 @@
 .dc-sub { margin: 0.2rem 0 0; font-size: 0.88rem; color: var(--tx2); }
 .dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
 .dc-card { background: var(--bg_card, var(--surface)); border: 1px solid var(--border_card, var(--brd)); border-radius: var(--r_l, 14px); padding: 1.25rem; display: flex; flex-direction: column; gap: 0.65rem; }
-.dc-badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(38, 122, 87, 0.14); color: var(--prim, #10b981); align-self: flex-start; }
+.dc-badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: var(--mbg); color: var(--mco); align-self: flex-start; }
 .dc-code { font-family: monospace; font-size: 0.82rem; color: var(--tx2); }

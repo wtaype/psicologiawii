@@ -48,7 +48,7 @@ export const AJUSTES_DEFAULT = {
 };
 
 export const PLANTILLAS_DEFAULT = {
-  correoAsunto: 'Confirmación de Cita Psicológica · Consultorio América',
+  correoAsunto: 'Confirmación de citas en Consultorio Psicológico América',
   correoSaludo: 'Confirmamos con éxito tu sesión terapéutica con la especialista Lic. Sofia Reynaga.',
   correoRecordatorio: 'Tu espacio terapéutico está protegido bajo estricto secreto profesional. Te recomendamos conectarte o presentarte 5 minutos antes.',
   correoFirma: 'Consultorio Psicológico América · C.Ps.P. 49425',
@@ -238,6 +238,8 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
     modalidad: citaData.modalidad || 'Virtual Vía Google Meet',
     enlaceMeet: citaData.enlaceMeet || '',
     estado: citaData.estado || 'confirmada',
+    confirmadaPorPaciente: Boolean(citaData.confirmadaPorPaciente),
+    origen: citaData.origen || 'consultorio',
     honorarioPEN: parseFloat(citaData.honorarioPEN) > 0 ? parseFloat(citaData.honorarioPEN) : 0,
     notas: citaData.notas || '',
     pacienteNombre: pacienteSnapshot.nombre ? `${pacienteSnapshot.nombre} ${pacienteSnapshot.apellidos || ''}`.trim() : (citaData.pacienteNombre || 'Paciente'),

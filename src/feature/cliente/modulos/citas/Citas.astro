@@ -81,8 +81,8 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       <div class="se-field">
         <label>Modalidad</label>
         <select id="clCitaModalidad" class="se-input">
-          <option value="Virtual Vía Google Meet">💻 Virtual Vía Google Meet</option>
-          <option value="Presencial Sede América">📍 Presencial Sede América</option>
+          <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
+          <option value="Presencial Sede América">Presencial Sede América</option>
         </select>
       </div>
       <div class="se-field">
@@ -147,10 +147,33 @@ const hoyIso = new Date().toISOString().slice(0, 10);
           </div>
         </div>
 
+        <!-- BLOQUE DE CONFIRMACIÓN POR EL PACIENTE (Si estado === 'pendiente') -->
+        <div id="seBoxConfirmarPendiente" class="se-confirm-box" style="display:none;">
+          <div class="se-confirm-copy">
+            <strong>Tu cita está esperando tu confirmación</strong>
+            <span>Confirma tu asistencia para notificar a la especialista y dejar tu sesión lista.</span>
+          </div>
+          <button type="button" id="seBtnConfirmarCita" class="se-btn-confirm">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>Confirmar Cita Ahora</span>
+          </button>
+        </div>
+
+        <!-- BLOQUE SALA VIRTUAL LISTA (Si estado === 'confirmada' y tiene enlaceMeet) -->
+        <div id="seBoxMeetConfirmada" class="se-meet-ready-box" style="display:none;">
+          <div class="se-meet-ready-info">
+            <strong>Sala Virtual Lista</strong>
+            <span id="seMeetUrlTxt">-</span>
+          </div>
+          <button type="button" id="seBtnCopyMeet" class="se-btn-copy-meet" title="Copiar enlace de Meet">
+            <i class="fa-solid fa-copy"></i> Copiar Link
+          </button>
+        </div>
+
         <div class="se-card-actions">
-          <a id="seBtnMeet" href="#" target="_blank" rel="noopener" class="se-action-btn secondary" style="display:none; background:#2563eb; color:#fff; border-color:transparent;">
+          <a id="seBtnMeet" href="#" target="_blank" rel="noopener" class="se-action-btn se-btn-meet" style="display:none;">
             <i class="fa-solid fa-video"></i>
-            <span>Ingresar a Videollamada Meet</span>
+            <span>Ingresar a Google Meet</span>
           </a>
           <a id="seBtnWsCita" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener" class="se-action-btn primary">
             <i class="fa-brands fa-whatsapp"></i>

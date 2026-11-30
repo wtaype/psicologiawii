@@ -93,6 +93,65 @@ export async function solicitarCitaCliente(uid, payload = {}) {
   return citaObj;
 }
 
+export async function confirmarCitaPaciente(uid, citaId, citaInfo = {}) {
+  if (!uid || !citaId) throw new Error('Faltan datos de la cita para confirmar.');
+  const ahoraIso = new Date().toISOString();
+
+  const { db } = await import('@core/servicios/firebase.js');
+  if (db) {
+    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
+    await setDoc(doc(db, COLECCION_CLIENTE, uid), {
+      userId: uid,
+      citas: {
+        [citaId]: {
+          estado: 'confirmada',
+          confirmadaPorPaciente: true,
+          confirmadoEn: ahoraIso,
+          actualizado: ahoraIso
+        }
+      },
+      actualizado: serverTimestamp()
+    }, { merge: true });
+  }
+
+  const actual = await cargarPortalCliente(uid, false);
+  if (actual.citas?.[citaId]) {
+    actual.citas[citaId] = {
+      ...actual.citas[citaId],
+      estado: 'confirmada',
+      confirmadaPorPaciente: true,
+      confirmadoEn: ahoraIso,
+      actualizado: ahoraIso
+    };
+    savels(getCacheKey(uid), { timestamp: Date.now(), datos: actual });
+  }
+
+  // Aviso no-bloqueante al consultorio vía Worker Carril 1A
+  try {
+    const userLocal = getls('wiSmile') || {};
+    const paciente = citaInfo.pacienteNombre || `${userLocal.nombre || ''} ${userLocal.apellidos || ''}`.trim() || 'Paciente';
+    const cod = citaInfo.codigo || 'CITA';
+    fetch('https://correo.consultorioamerica.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tipo: 'contacto',
+        app: 'Consultorio Psicológico América',
+        nombre: paciente,
+        correo: userLocal.email || citaInfo.pacienteEmail || '',
+        asunto: `Cita #${cod} confirmada por el paciente`,
+        servicio: citaInfo.servicio || 'Psicoterapia Individual (TCC)',
+        fecha: citaInfo.fecha || '',
+        hora: citaInfo.hora || '',
+        modalidad: citaInfo.modalidad || '',
+        mensaje: `El paciente ${paciente} (${userLocal.smileId || uid}) acaba de confirmar su asistencia a la cita #${cod} programada para el ${citaInfo.fecha || '-'} a las ${citaInfo.hora || '-'}.`
+      })
+    }).catch(() => {});
+  } catch {}
+
+  return actual.citas?.[citaId] || { id: citaId, estado: 'confirmada', confirmadaPorPaciente: true };
+}
+
 export async function actualizarPerfilCliente(uid, perfilPayload = {}) {
   if (!uid) throw new Error('UID requerido');
   const { db } = await import('@core/servicios/firebase.js');

@@ -54,6 +54,8 @@ export function inicializarModuloClientes() {
     ajustes: document.getElementById('clTabAjustes')
   };
 
+  let _ultimaSincFocus = Date.now();
+
   function cambiarTabPrincipal(tabName) {
     tabsBar?.querySelectorAll('.cl-tab-btn').forEach(b => {
       b.classList.toggle('is-active', b.getAttribute('data-cl-tab') === tabName);
@@ -61,11 +63,31 @@ export function inicializarModuloClientes() {
     Object.entries(tabPanels).forEach(([k, el]) => {
       if (el) el.classList.toggle('is-active', k === tabName);
     });
-    if (tabName === 'citas') renderizarTablaCitas();
+    if (tabName === 'citas') {
+      renderizarTablaCitas();
+      if (Date.now() - _ultimaSincFocus > 20000) {
+        _ultimaSincFocus = Date.now();
+        sincronizarClientesDesdeFirestore(true).then(() => {
+          actualizarKpis();
+          renderizarTablaCitas();
+        });
+      }
+    }
     if (tabName === 'certificados') actualizarVistaPreviaCert();
     if (tabName === 'registrar') actualizarPreviewSiguienteSmileId();
     if (tabName === 'ajustes') cargarFormulariosAjustesYPlantillas();
   }
+
+  window.addEventListener('focus', () => {
+    if (Date.now() - _ultimaSincFocus > 25000) {
+      _ultimaSincFocus = Date.now();
+      sincronizarClientesDesdeFirestore(true).then(() => {
+        actualizarKpis();
+        renderizarTabla();
+        renderizarTablaCitas();
+      });
+    }
+  });
 
   tabsBar?.querySelectorAll('.cl-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => cambiarTabPrincipal(btn.getAttribute('data-cl-tab')));
@@ -228,12 +250,12 @@ export function inicializarModuloClientes() {
               ${avatarHtml}
               <div class="cl-user-meta">
                 <span class="cl-user-name">${c.nombre} ${c.apellidos || ''}</span>
-                <span class="cl-user-doc"><i class="fa-solid fa-id-badge" style="font-size:10px; color:var(--brand-primary,#267a57);"></i> ${c.smileId || c.uid.slice(0, 8)} · ${c.motivoConsulta}</span>
+                <span class="cl-user-doc"><i class="fa-solid fa-id-badge" style="font-size:10px; color:var(--mco);"></i> ${c.smileId || c.uid.slice(0, 8)} · ${c.motivoConsulta}</span>
               </div>
             </div>
           </td>
           <td>
-            <div style="font-weight:600; color:var(--brand-primary,#267a57); font-size:12px;">${c.celular || 'S/N'}</div>
+            <div style="font-weight:600; color:var(--mco); font-size:12px;">${c.celular || 'S/N'}</div>
             <div style="font-size:11px; color:var(--tx2);">${c.email || '-'}</div>
           </td>
           <td style="font-size:12px; color:var(--tx);">${c.modalidad}</td>
@@ -398,13 +420,60 @@ export function inicializarModuloClientes() {
     });
     const boxReg = document.getElementById('ctBoxConRegistro');
     const boxInv = document.getElementById('ctBoxSinRegistro');
+    const wrapEsp = document.getElementById('ctWrapEsperarConf');
     if (boxReg) boxReg.style.display = modo === 'registrado' ? 'block' : 'none';
     if (boxInv) boxInv.style.display = modo === 'invitado' ? 'flex' : 'none';
+    if (wrapEsp) wrapEsp.style.display = modo === 'registrado' ? 'block' : 'none';
   }
 
   document.querySelectorAll('#ctModoToggle .ct-mode-btn').forEach(btn => {
     btn.addEventListener('click', () => setModoDestinatario(btn.getAttribute('data-modo')));
   });
+
+  function construirLoginLinkPaciente(p, extras = {}) {
+    if (!p) return '';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
+    const codigo = extras.codigo || generarSiguienteCodigoCita();
+    if (p.estado === 'sin-password') {
+      const tokenPac = generarTokenNuevo({
+        u: p.uid,
+        sid: p.smileId || '',
+        usr: p.usuario || '',
+        n: `${p.nombre} ${p.apellidos || ''}`.trim(),
+        e: p.email || '',
+        c: p.celular || '',
+        cod: codigo,
+        f: extras.fecha ?? (document.getElementById('ctProFecha')?.value || ''),
+        h: extras.hora ?? (document.getElementById('ctProHora')?.value || '19:30'),
+        s: extras.servicio ?? (document.getElementById('ctProServicio')?.value || 'Psicoterapia Individual (TCC)'),
+        mod: extras.modalidad ?? (document.getElementById('ctProModalidad')?.value || 'Virtual Vía Google Meet'),
+        meet: extras.enlaceMeet ?? (document.getElementById('ctProMeet')?.value?.trim() || '')
+      });
+      return `${origin}/login?nuevo=${tokenPac}`;
+    }
+    return `${origin}/cliente?confirmar=${encodeURIComponent(codigo)}`;
+  }
+
+  function actualizarLoginLinkEnCompositor(forzar = false) {
+    const box = document.getElementById('ctRegLoginBox');
+    const inp = document.getElementById('ctRegLoginLink');
+    const badge = document.getElementById('ctRegLoginTipo');
+    if (!box || !inp) return;
+
+    if (!pacienteParaCita || modoDestinatarioCita !== 'registrado') {
+      box.style.display = 'none';
+      return;
+    }
+
+    box.style.display = 'block';
+    if (badge) {
+      badge.textContent = pacienteParaCita.estado === 'sin-password' ? 'Activación ?nuevo=' : 'Portal /cliente';
+    }
+    if (forzar || inp.dataset.manual !== 'true') {
+      inp.value = construirLoginLinkPaciente(pacienteParaCita);
+      if (forzar) inp.dataset.manual = 'false';
+    }
+  }
 
   function seleccionarPacienteParaCita(c) {
     pacienteParaCita = c;
@@ -417,7 +486,7 @@ export function inicializarModuloClientes() {
 
     document.getElementById('ctSelAvatar').textContent = c.iniciales || (c.nombre || 'P').charAt(0).toUpperCase();
     document.getElementById('ctSelNombre').textContent = `${c.nombre} ${c.apellidos || ''} (${c.smileId || '-'})`.trim();
-    document.getElementById('ctSelMeta').textContent = `${c.email || 'Sin correo'} · Cel: ${c.celular || 'S/N'}`;
+    document.getElementById('ctSelMeta').textContent = `${c.email || 'Sin correo'} · @${c.usuario || '-'} · Cel: ${c.celular || 'S/N'}`;
 
     const selServ = document.getElementById('ctProServicio');
     const selMod = document.getElementById('ctProModalidad');
@@ -425,15 +494,38 @@ export function inicializarModuloClientes() {
     if (selServ && c.motivoConsulta) selServ.value = c.motivoConsulta;
     if (selMod && c.modalidad) selMod.value = c.modalidad;
     if (inpMonto && c.honorarioPEN) inpMonto.value = Number(c.honorarioPEN).toFixed(2);
+    actualizarLoginLinkEnCompositor(true);
   }
 
   document.getElementById('ctBtnCambiarPac')?.addEventListener('click', () => {
     pacienteParaCita = null;
     const acWrap = document.getElementById('ctAcWrap');
     const chip = document.getElementById('ctSelectedChip');
+    const loginBox = document.getElementById('ctRegLoginBox');
+    const loginInp = document.getElementById('ctRegLoginLink');
     if (chip) chip.style.display = 'none';
+    if (loginBox) loginBox.style.display = 'none';
+    if (loginInp) { loginInp.value = ''; loginInp.dataset.manual = 'false'; }
     if (acWrap) acWrap.style.display = 'block';
     document.getElementById('ctPacienteSearch')?.focus();
+  });
+
+  document.getElementById('ctRegLoginLink')?.addEventListener('input', (e) => {
+    e.target.dataset.manual = 'true';
+  });
+  document.getElementById('ctBtnCopyLoginLink')?.addEventListener('click', async () => {
+    const val = document.getElementById('ctRegLoginLink')?.value?.trim();
+    if (!val) return;
+    await navigator.clipboard?.writeText(val).catch(() => {});
+    Notificacion('Login Link copiado al portapapeles.', 'success', 2200);
+  });
+  document.getElementById('ctBtnSyncLoginLink')?.addEventListener('click', () => {
+    actualizarLoginLinkEnCompositor(true);
+    Notificacion('Login Link actualizado con los datos actuales de la cita.', 'success', 2000);
+  });
+  ['ctProServicio', 'ctProFecha', 'ctProHora', 'ctProModalidad', 'ctProMeet'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', () => actualizarLoginLinkEnCompositor(false));
+    document.getElementById(id)?.addEventListener('change', () => actualizarLoginLinkEnCompositor(false));
   });
 
   document.getElementById('ctBtnIrNuevoPaciente')?.addEventListener('click', () => cambiarTabPrincipal('registrar'));
@@ -452,15 +544,17 @@ export function inicializarModuloClientes() {
     const notas = document.getElementById('ctProNota')?.value?.trim() || '';
 
     const codigoProximo = generarSiguienteCodigoCita();
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
 
     if (modoDestinatarioCita === 'invitado') {
       const invMeet = document.getElementById('ctInvMeet')?.value?.trim() || '';
       return {
         esInvitado: true,
+        esNuevoAcceso: false,
+        estadoInicial: 'confirmada',
         codigo: codigoProximo,
         targetDoc: 'invitados',
         nombre: document.getElementById('ctInvNombre')?.value?.trim() || '',
+        usuario: '',
         email: document.getElementById('ctInvEmail')?.value?.trim() || '',
         celular: document.getElementById('ctInvCelular')?.value?.trim() || '',
         linkPortal: '',
@@ -476,18 +570,21 @@ export function inicializarModuloClientes() {
     }
 
     const p = pacienteParaCita;
-    const tokenPac = p ? generarTokenNuevo({
-      u: p.uid, n: `${p.nombre} ${p.apellidos || ''}`.trim(), e: p.email, c: p.celular,
-      cod: codigoProximo, f: fecha, h: hora, s: servicio, mod: modalidad, meet: enlaceMeet
-    }) : '';
+    const esperarConfirmacion = document.getElementById('ctProEsperarConfirmacion')?.checked ?? true;
+    const manualLoginLink = document.getElementById('ctRegLoginLink')?.value?.trim() || '';
+    const linkPortal = p ? (manualLoginLink || construirLoginLinkPaciente(p, { codigo: codigoProximo, fecha, hora, servicio, modalidad, enlaceMeet })) : '';
+
     return {
       esInvitado: false,
+      esNuevoAcceso: p?.estado === 'sin-password',
+      estadoInicial: esperarConfirmacion ? 'pendiente' : 'confirmada',
       codigo: codigoProximo,
       targetDoc: p?.uid || '',
       nombre: p ? `${p.nombre} ${p.apellidos || ''}`.trim() : '',
+      usuario: p?.usuario || '',
       email: p?.email || '',
       celular: p?.celular || '',
-      linkPortal: p ? (p.estado === 'sin-password' ? `${origin}/login?nuevo=${tokenPac}` : `${origin}/cliente`) : '',
+      linkPortal,
       servicio,
       honorarioPEN,
       fecha,
@@ -499,20 +596,38 @@ export function inicializarModuloClientes() {
     };
   }
 
+  function resolverNombreNegocio() {
+    return (
+      datosNegocio?.nombreComercial ||
+      (typeof datosNegocio?.identidad?.nombre === 'object' ? datosNegocio.identidad.nombre.es : datosNegocio?.identidad?.nombre) ||
+      datosNegocio?.nombre ||
+      'Consultorio Psicológico América'
+    );
+  }
+
   function construirCorreoCita(d, citaCodigo) {
-    return generarPlantillaCita({
+    const nombreNegocio = resolverNombreNegocio();
+    const codigoFinal = citaCodigo || d.codigo || '200101';
+    const asuntoBase = d.plantillas?.correoAsunto?.trim() || `Confirmación de citas en ${nombreNegocio}`;
+    const asunto = `${asuntoBase} (#${codigoFinal})`;
+    const res = generarPlantillaCita({
       cliente: d.nombre || 'Paciente',
-      citaId: citaCodigo || d.codigo || '200101',
+      citaId: codigoFinal,
       servicio: d.servicio,
       fechaHora: `${d.fecha} · ${d.hora}`,
       modalidad: d.modalidad,
       enlaceMeet: d.enlaceMeet,
       linkPortal: d.linkPortal,
+      estadoCita: d.estadoInicial || 'confirmada',
+      esNuevoAcceso: Boolean(d.esNuevoAcceso),
+      usuario: d.usuario || '',
       precio: d.honorarioPEN > 0 ? d.honorarioPEN.toFixed(2) : '',
       mensajeMarkdown: d.notas,
       plantillaPersonalizada: d.plantillas,
       negocio: datosNegocio
     });
+    const html = typeof res === 'string' ? res : (res?.html || '');
+    return { html, asunto };
   }
 
   // Botón Vista Previa del Correo
@@ -554,11 +669,11 @@ export function inicializarModuloClientes() {
     }
 
     const btn = document.getElementById('ctBtnGuardarPro');
-    const spin = wiSpin ? wiSpin(btn) : null;
-    if (btn) btn.disabled = true;
+    if (wiSpin) wiSpin(btn, true, 'Guardando...');
 
     try {
       const cita = await guardarCitaEnCliente(d.targetDoc, {
+        codigo: d.codigo,
         tipoRegistro: d.esInvitado ? 'invitado' : 'registrado',
         servicio: d.servicio,
         honorarioPEN: d.honorarioPEN,
@@ -567,7 +682,9 @@ export function inicializarModuloClientes() {
         modalidad: d.modalidad,
         enlaceMeet: d.enlaceMeet,
         notas: d.notas,
-        estado: 'confirmada',
+        estado: d.estadoInicial || 'confirmada',
+        confirmadaPorPaciente: false,
+        origen: 'consultorio',
         pacienteNombre: d.nombre,
         pacienteEmail: d.email,
         pacienteCelular: d.celular
@@ -592,6 +709,9 @@ export function inicializarModuloClientes() {
       document.getElementById('ctProNota').value = '';
       const montoInp = document.getElementById('ctProMonto');
       if (montoInp) montoInp.value = '';
+      const regLoginInp = document.getElementById('ctRegLoginLink');
+      if (regLoginInp) regLoginInp.dataset.manual = 'false';
+      actualizarLoginLinkEnCompositor(true);
       if (d.esInvitado) {
         document.getElementById('ctInvNombre').value = '';
         document.getElementById('ctInvEmail').value = '';
@@ -614,8 +734,7 @@ export function inicializarModuloClientes() {
     } catch (err) {
       Notificacion('Error al programar cita: ' + (err?.message || err), 'error', 3500);
     } finally {
-      if (spin) spin.stop();
-      if (btn) btn.disabled = false;
+      if (wiSpin) wiSpin(btn, false);
     }
   });
 
@@ -694,10 +813,13 @@ export function inicializarModuloClientes() {
           <div style="font-size:0.78rem; color:var(--tx2);">${c.pacienteCelular || '-'} · ${c.pacienteEmail || ''}</div>
         </td>
         <td>
-          <div style="font-weight:600; color:var(--prim);">${c.servicio || 'Sesión'}</div>
+          <div style="font-weight:600; color:var(--mco);">${c.servicio || 'Sesión'}</div>
           <div style="font-size:0.78rem; color:var(--tx2);">${c.modalidad || 'Virtual'} ${c.enlaceMeet ? `· <a href="${c.enlaceMeet}" target="_blank" style="color:#2563eb;">Meet</a>` : ''}</div>
         </td>
-        <td><span class="ct-badge-status ${c.estado || 'pendiente'}">${c.estado || 'pendiente'}</span></td>
+        <td>
+          <span class="ct-badge-status ${c.estado || 'pendiente'}">${c.estado || 'pendiente'}</span>
+          ${c.confirmadaPorPaciente ? '<div style="font-size:10px; color:var(--mco); font-weight:700; margin-top:3px;">Confirmada por paciente</div>' : ''}
+        </td>
         <td style="font-weight:700;">${Number(c.honorarioPEN) > 0 ? `S/ ${Number(c.honorarioPEN).toFixed(2)}` : '<span style="color:var(--tx2);font-weight:500;">Por WhatsApp</span>'}</td>
         <td>
           <div class="ct-row-actions">
@@ -721,19 +843,22 @@ export function inicializarModuloClientes() {
         if (cita && cita.pacienteEmail) {
           const esInv = uid === 'invitados';
           const montoCita = Number(cita.honorarioPEN || 0);
-          const mailObj = generarPlantillaCita({
-            cliente: cita.pacienteNombre,
-            citaId: cita.codigo,
+          const pacObj = esInv ? null : obtenerClientes().find(x => x.uid === uid);
+          const mailObj = construirCorreoCita({
+            nombre: cita.pacienteNombre,
             servicio: cita.servicio,
-            fechaHora: `${cita.fecha} · ${cita.hora}`,
+            fecha: cita.fecha,
+            hora: cita.hora,
             modalidad: cita.modalidad,
             enlaceMeet: cita.enlaceMeet,
-            linkPortal: esInv ? '' : generarLinkPortal(uid, cita.pacienteEmail),
-            emailPaciente: cita.pacienteEmail,
-            claveTemporal: esInv ? '' : cita.pacienteCelular,
-            precio: montoCita > 0 ? montoCita.toFixed(2) : '',
-            plantillaPersonalizada: obtenerPlantillasClientesLocal()
-          });
+            linkPortal: esInv ? '' : construirLoginLinkPaciente(pacObj || { uid, email: cita.pacienteEmail, celular: cita.pacienteCelular, nombre: cita.pacienteNombre, estado: 'activo' }, { codigo: cita.codigo, fecha: cita.fecha, hora: cita.hora, servicio: cita.servicio, modalidad: cita.modalidad, enlaceMeet: cita.enlaceMeet }),
+            estadoInicial: 'confirmada',
+            esNuevoAcceso: pacObj?.estado === 'sin-password',
+            usuario: pacObj?.usuario || '',
+            honorarioPEN: montoCita,
+            notas: '',
+            plantillas: obtenerPlantillasClientesLocal()
+          }, cita.codigo);
           try {
             await enviarCorreo({
               para: cita.pacienteEmail,
@@ -965,8 +1090,7 @@ export function inicializarModuloClientes() {
     }
 
     const btn = document.getElementById('regTabBtnSubmit');
-    const spin = wiSpin ? wiSpin(btn) : null;
-    if (btn) btn.disabled = true;
+    if (wiSpin) wiSpin(btn, true, 'Registrando...');
 
     try {
       const existente = obtenerClientes().find(x => x.email && x.email.toLowerCase() === email.toLowerCase());
@@ -1003,6 +1127,8 @@ export function inicializarModuloClientes() {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
       const tokenNuevo = generarTokenNuevo({
         u: pacGuardado.uid,
+        sid: pacGuardado.smileId || '',
+        usr: pacGuardado.usuario || '',
         n: pacGuardado.contacto,
         e: pacGuardado.email,
         c: pacGuardado.celular
@@ -1025,8 +1151,7 @@ export function inicializarModuloClientes() {
     } catch (err) {
       Notificacion('Error al crear usuario: ' + (err?.message || err), 'error', 3500);
     } finally {
-      if (spin) spin.stop();
-      if (btn) btn.disabled = false;
+      if (wiSpin) wiSpin(btn, false);
     }
   });
 
@@ -1082,8 +1207,7 @@ export function inicializarModuloClientes() {
   document.getElementById('clFormAjustesDoc')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('ajBtnGuardar');
-    const spin = wiSpin ? wiSpin(btn) : null;
-    if (btn) btn.disabled = true;
+    if (wiSpin) wiSpin(btn, true, 'Guardando...');
     try {
       await guardarAjustesClientes({
         tarifaDefecto: parseFloat(document.getElementById('ajTarifaDefecto')?.value) || '',
@@ -1094,16 +1218,14 @@ export function inicializarModuloClientes() {
       });
       Notificacion('Ajustes guardados en cliente/ajustes.', 'success', 2500);
     } finally {
-      if (spin) spin.stop();
-      if (btn) btn.disabled = false;
+      if (wiSpin) wiSpin(btn, false);
     }
   });
 
   document.getElementById('clFormPlantillasDoc')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('plBtnGuardar');
-    const spin = wiSpin ? wiSpin(btn) : null;
-    if (btn) btn.disabled = true;
+    if (wiSpin) wiSpin(btn, true, 'Guardando...');
     try {
       await guardarPlantillasClientes({
         correoAsunto: document.getElementById('plCorreoAsunto')?.value?.trim() || '',
@@ -1113,8 +1235,7 @@ export function inicializarModuloClientes() {
       });
       Notificacion('Plantillas guardadas en cliente/plantillas.', 'success', 2500);
     } finally {
-      if (spin) spin.stop();
-      if (btn) btn.disabled = false;
+      if (wiSpin) wiSpin(btn, false);
     }
   });
 

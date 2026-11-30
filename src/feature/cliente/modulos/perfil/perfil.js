@@ -42,8 +42,7 @@ export async function inicializarPerfilCliente() {
       e.preventDefault();
       if (!uid) return;
       const btn = document.getElementById('clBtnGuardarPerfil');
-      const spin = wiSpin ? wiSpin(btn) : null;
-      if (btn) btn.disabled = true;
+      if (wiSpin) wiSpin(btn, true, 'Guardando...');
 
       try {
         const actualizado = await actualizarPerfilCliente(uid, {
@@ -66,8 +65,7 @@ export async function inicializarPerfilCliente() {
       } catch (err) {
         Notificacion(err?.message || 'Error al guardar perfil.', 'error', 3000);
       } finally {
-        if (spin) spin.stop();
-        if (btn) btn.disabled = false;
+        if (wiSpin) wiSpin(btn, false);
       }
     });
   }
@@ -84,8 +82,7 @@ export async function inicializarPerfilCliente() {
         return;
       }
       const btn = document.getElementById('pfBtnPass');
-      const spin = wiSpin ? wiSpin(btn) : null;
-      if (btn) btn.disabled = true;
+      if (wiSpin) wiSpin(btn, true, 'Actualizando...');
       try {
         await actualizarPasswordInicial(n1);
         formPass.reset();
@@ -95,8 +92,7 @@ export async function inicializarPerfilCliente() {
       } catch (err) {
         Notificacion(err?.message || 'Error al cambiar contraseña.', 'error', 3000);
       } finally {
-        if (spin) spin.stop();
-        if (btn) btn.disabled = false;
+        if (wiSpin) wiSpin(btn, false);
       }
     });
   }

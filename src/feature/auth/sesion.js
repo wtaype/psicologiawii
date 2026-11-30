@@ -65,7 +65,7 @@ const _actualizarTimestamp = (uid) => {
 };
 
 // Redirección y bienvenida al ingresar — soporta recordar sesión (infinito vs 144h)
-export const entrar = (wi, recordar = true) => {
+export const entrar = (wi, recordar = true, customDest = '') => {
   // recordar = true -> null (sesión permanente/infinita en LocalStorage)
   // recordar = false -> 144 (expiración estricta de 6 días)
   const horas = (recordar === true || recordar === 'true') ? null : 144;
@@ -79,7 +79,7 @@ export const entrar = (wi, recordar = true) => {
   _actualizarTimestamp(wi?.uid);
 
   setTimeout(() => {
-    const dest = new URLSearchParams(window.location.search).get('redirect') || ROL_PATH[wi?.rol] || '/';
+    const dest = customDest || new URLSearchParams(window.location.search).get('redirect') || ROL_PATH[wi?.rol] || '/';
     window.location.href = dest;
   }, 150);
 };
