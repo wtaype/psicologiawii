@@ -14,7 +14,7 @@ service cloud.firestore {
     // 1. Usuarios y Perfiles de Acceso (smiles)
     match /smiles/{uid} {
       allow get: if esDueno(uid) || esPersonal();
-      allow list: if esPersonal() || (request.auth != null && request.query.limit == 1);
+      allow list: if esPersonal() || request.query.limit == 1;
       allow create: if (esDueno(uid) && request.resource.data.rol == 'cliente') || esPersonal();
       allow update: if esPersonal() || (
         esDueno(uid) &&

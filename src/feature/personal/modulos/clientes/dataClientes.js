@@ -74,7 +74,10 @@ export function normalizarCliente(c = {}) {
   const nombre = (c.nombre || c.razonSocial || '').trim();
   const apellidos = (c.apellidos || '').trim();
   const nombreCompleto = `${nombre} ${apellidos}`.trim() || nombre;
-  const usuario = c.usuario || generarUsername(nombre, apellidos, c.email);
+  const usuario = (c.usuario || generarUsername(nombre, apellidos, c.email))
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/[^a-z0-9._-]/g, '') || 'paciente';
   const iniciales = c.iniciales || (calcIniciales ? calcIniciales(nombreCompleto || usuario) : (nombre.charAt(0) || 'P').toUpperCase());
 
   let avatarUrl = c.avatar || '';

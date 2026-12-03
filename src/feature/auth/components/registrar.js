@@ -255,10 +255,11 @@ export const registrarUsuario = async (btn) => {
       terminosFecha: serverTimestamp()
     };
 
-    // updateProfile y setDoc en paralelo
+    // updateProfile y setDoc en paralelo (smiles + cliente/{uid})
     await Promise.all([
       updateProfile(user, { displayName: nombreCompleto }),
-      setDoc(doc(db, getColeccionUsuarios(), user.uid), { ...profile, creado: serverTimestamp(), actualizado: serverTimestamp() })
+      setDoc(doc(db, getColeccionUsuarios(), user.uid), { ...profile, creado: serverTimestamp(), actualizado: serverTimestamp() }),
+      setDoc(doc(db, 'cliente', user.uid), { userId: user.uid, smileId, actualizado: serverTimestamp() }, { merge: true })
     ]);
 
     entrar(profile);

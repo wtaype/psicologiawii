@@ -37,12 +37,15 @@ export const enviarEnlaceRecuperacion = async (btn) => {
   try {
     let email = input;
 
-    if (!input.includes('@')) {
+    if (!input.includes('@') || input.startsWith('@')) {
       const coleccionUsuarios = configurarSistema?.colecciones?.usuarios || 'smiles';
       const { db, collection, query, where, getDocs, limit } = await loadFirebaseDb();
-      const snap = await getDocs(query(collection(db, coleccionUsuarios), where('usuario', '==', input.toLowerCase()), limit(1)));
+      const usuarioClean = input.replace(/^@+/, '').toLowerCase();
+      if (!usuarioClean) throw { code: 'auth/user-not-found' };
+      const snap = await getDocs(query(collection(db, coleccionUsuarios), where('usuario', '==', usuarioClean), limit(1)));
       if (snap.empty) throw { code: 'auth/user-not-found' };
-      email = snap.docs[0].data().email;
+      email = snap.docs[0].data().email || '';
+      if (!email) throw { code: 'auth/user-not-found' };
     }
 
     const { auth, sendPasswordResetEmail } = await loadFirebaseAuth();

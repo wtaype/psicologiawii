@@ -325,13 +325,16 @@ export const iniciarSesionOrdinaria = async (btn) => {
   try {
     let email = input;
 
-    // Resolver username → email solo si no contiene '@'
-    if (!input.includes('@')) {
+    // Resolver username → email cuando no es correo (soporta "wilder" y "@wilder")
+    if (!input.includes('@') || input.startsWith('@')) {
       const { db, query, collection, where, limit, getDocs } = await loadFirebaseDb();
-      const q = query(collection(db, getColeccionUsuarios()), where('usuario', '==', input.toLowerCase()), limit(1));
+      const usuarioClean = input.replace(/^@+/, '').toLowerCase();
+      if (!usuarioClean) throw { code: 'auth/user-not-found' };
+      const q = query(collection(db, getColeccionUsuarios()), where('usuario', '==', usuarioClean), limit(1));
       const snap = await getDocs(q);
       if (snap.empty) throw { code: 'auth/user-not-found' };
-      email = snap.docs[0].data().email;
+      email = snap.docs[0].data().email || '';
+      if (!email) throw { code: 'auth/user-not-found' };
     }
 
     const { auth, signInWithEmailAndPassword } = await loadFirebaseAuth();
@@ -340,6 +343,10 @@ export const iniciarSesionOrdinaria = async (btn) => {
     // Leer perfil de Firestore
     const { db, doc, getDoc, setDoc, serverTimestamp } = await loadFirebaseDb();
     const docSnap = await getDoc(doc(db, getColeccionUsuarios(), user.uid));
+    if (docSnap.exists() && docSnap.data()?.estado === 'suspendido') {
+      Mensaje('Tu cuenta se encuentra suspendida. Comunícate con el consultorio.', 'error');
+      return;
+    }
     const imgEmail = getAvatarDefault();
     const { avatar: calcIniciales } = await import('../../../core/widev/nombre.js');
     const profile = docSnap.exists()
