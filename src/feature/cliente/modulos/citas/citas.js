@@ -18,7 +18,12 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
     saluteElem.textContent = `¡${Saludar(nombre.trim().split(/\s+/)[0], 'es')}!`;
   }
   const smileBadge = document.getElementById('seSmileIdBadge');
-  if (smileBadge) smileBadge.textContent = user?.smileId || '-';
+  const smileWrap = document.getElementById('seSmileIdWrap');
+  const aplicarSmileBadge = (sid = '') => {
+    if (smileWrap) smileWrap.style.display = sid ? 'inline' : 'none';
+    if (smileBadge && sid) smileBadge.textContent = sid;
+  };
+  aplicarSmileBadge(user?.smileId || '');
 
   // 2. Banner de Actualización de Contraseña Obligatoria en 1er Ingreso (estado === 'sin-password')
   const bannerPass = document.getElementById('clBannerPassword');
@@ -105,6 +110,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
   async function renderizarCitasReales(forzar = false) {
     if (!uid) return;
     const portal = await cargarPortalCliente(uid, forzar);
+    if (portal?.smileId) aplicarSmileBadge(portal.smileId);
     const citasArr = Object.values(portal.citas || {}).sort((a, b) =>
       String(b.fecha || '').localeCompare(String(a.fecha || ''))
     );

@@ -56,17 +56,29 @@ function inicializarSesionUI() {
   }
 
   const nameElem = document.getElementById('topbarUserName');
+  const avatarImgElem = document.getElementById('topbarAvatarImg');
   const avatarElem = document.getElementById('topbarAvatarLetter');
-  const planElem = document.getElementById('topbarUserPlan');
   const ddName = document.getElementById('dropdownUserFullName');
-  const ddMail = document.getElementById('dropdownUserEmail');
+  const ddHandle = document.getElementById('dropdownUserHandle');
 
   const nombreMostrar = user.nombre || user.usuario || 'Paciente';
-  if (nameElem) nameElem.textContent = nombreMostrar;
-  if (avatarElem) avatarElem.textContent = avatar(nombreMostrar);
-  if (planElem) planElem.textContent = user.smileId ? `SmileID: ${user.smileId}` : 'Paciente Activo';
-  if (ddName) ddName.textContent = user.nombreCompleto || user.nombre || user.usuario || 'Mi Perfil';
-  if (ddMail) ddMail.textContent = user.email || user.celular || '';
+  const primerNombre = nombreMostrar.trim().split(/\s+/)[0] || 'Paciente';
+  const avatarSrc = (!user.avatar || String(user.avatar).includes('smile.webp') || String(user.avatar).includes('dicebear'))
+    ? '/smile.avif'
+    : user.avatar;
+  const inicialesText = user.iniciales || avatar(nombreMostrar);
+
+  if (nameElem) nameElem.textContent = primerNombre;
+  if (avatarElem) {
+    avatarElem.textContent = inicialesText;
+    avatarElem.style.display = 'none';
+  }
+  if (avatarImgElem) {
+    avatarImgElem.src = avatarSrc;
+    avatarImgElem.style.display = 'block';
+  }
+  if (ddName) ddName.textContent = `${user.nombre || ''} ${user.apellidos || ''}`.trim() || user.nombreCompleto || nombreMostrar;
+  if (ddHandle) ddHandle.textContent = `@${user.usuario || 'paciente'}${user.smileId ? ` · ${user.smileId}` : ''}`;
 
   document.getElementById('btnLogoutSession')?.addEventListener('click', async () => {
     await salir();
@@ -105,7 +117,15 @@ function inicializarDropdowns() {
 }
 
 function inicializarTemaYSidebar() {
-  document.getElementById('btnThemeToggle')?.addEventListener('click', () => wiTema.toggle());
+  const syncThemeIcon = () => {
+    const ic = document.getElementById('clThemeIcon');
+    if (ic) ic.className = document.documentElement.dataset.theme === 'luz' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  };
+  syncThemeIcon();
+  document.getElementById('btnThemeToggle')?.addEventListener('click', () => {
+    wiTema.toggle();
+    setTimeout(syncThemeIcon, 10);
+  });
 
   const btnCollapse = document.getElementById('btnCollapseSidebar');
   const iconCollapse = document.getElementById('iconCollapse');

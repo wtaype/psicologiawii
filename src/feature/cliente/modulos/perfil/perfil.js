@@ -1,5 +1,5 @@
 // src/feature/cliente/modulos/perfil/perfil.js
-import { getls, Notificacion, wiSpin } from '@widev';
+import { getls, Notificacion, wiSpin, avatar as calcIniciales } from '@widev';
 import { cargarPortalCliente, actualizarPerfilCliente, actualizarPasswordInicial } from '../../dataCliente.js';
 
 export async function inicializarPerfilCliente() {
@@ -28,7 +28,19 @@ export async function inicializarPerfilCliente() {
   setVal('pfHorario', p.horarioFavorito);
   setVal('pfGustos', p.gustos);
 
-  setTxt('pfAvatarLetter', (p.nombre || 'P').charAt(0).toUpperCase());
+  const avatarSrc = (!p.avatar || String(p.avatar).includes('smile.webp') || String(p.avatar).includes('dicebear'))
+    ? '/smile.avif'
+    : p.avatar;
+  const imgAv = document.getElementById('pfAvatarImg');
+  const fbAv = document.getElementById('pfAvatarLetter');
+  if (fbAv) {
+    fbAv.textContent = p.iniciales || calcIniciales(`${p.nombre || ''} ${p.apellidos || ''}`.trim() || 'P');
+    fbAv.style.display = 'none';
+  }
+  if (imgAv) {
+    imgAv.src = avatarSrc;
+    imgAv.style.display = 'block';
+  }
   setTxt('pfSummaryNombre', `${p.nombre || ''} ${p.apellidos || ''}`.trim() || 'Paciente');
   setTxt('pfSummaryEmail', p.email);
   setTxt('pfMetaSmileId', p.smileId || portal.smileId || '-');

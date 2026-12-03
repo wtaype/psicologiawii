@@ -1,9 +1,9 @@
 /* src/feature/cliente/modulos/documentos/documentos.css */
-.cl-docs-wrap { display: flex; flex-direction: column; gap: 1.25rem; width: 100%; padding-bottom: 4rem; }
-.dc-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
-.dc-title { margin: 0; font-size: 1.4rem; font-weight: 800; color: var(--tx); }
-.dc-sub { margin: 0.2rem 0 0; font-size: 0.88rem; color: var(--tx2); }
-.dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
-.dc-card { background: var(--bg_card, var(--surface)); border: 1px solid var(--border_card, var(--brd)); border-radius: var(--r_l, 14px); padding: 1.25rem; display: flex; flex-direction: column; gap: 0.65rem; }
-.dc-badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: var(--mbg); color: var(--mco); align-self: flex-start; }
-.dc-code { font-family: monospace; font-size: 0.82rem; color: var(--tx2); }
+.cl-docs-wrap { display: flex; flex-direction: column; gap: 1.15rem; width: 100%; padding-bottom: 2.5rem; }
+.dc-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.85rem; }
+.dc-title { margin: 0; font-size: var(--fz_m5); font-weight: 800; color: var(--tx); }
+.dc-sub { margin: 0.2rem 0 0; font-size: var(--fz_s4); color: var(--tx2); }
+.dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.dc-card { background: var(--bg_card, var(--surface)); border: 1px solid var(--border_card, var(--brd)); border-radius: var(--r_l, 14px); padding: 1.1rem; display: flex; flex-direction: column; gap: 0.65rem; font-size: var(--fz_s4); }
+.dc-badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: var(--fz_s2); font-weight: 700; background: var(--mbg); color: var(--mco); align-self: flex-start; }
+.dc-code { font-family: monospace; font-size: var(--fz_s3); color: var(--tx2); }

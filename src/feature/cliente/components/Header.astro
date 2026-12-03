@@ -21,17 +21,15 @@ const placeholderBuscador = configSemilla?.terminologia?.buscadorPlaceholder || 
 
 <header class="cl-topbar">
   <!-- Identidad de la Marca -->
-  <a href="/" class="cl-brand" title="Ir a la Tienda / Inicio">
-    <picture class="cl-brand-picture">
-      <source media="(max-width: 900px)" srcset={datosNegocio.logoFull} />
-      <img src={datosNegocio.logo} alt={datosNegocio.nombre} class="cl-logo" />
-    </picture>
+  <a href="/" class="cl-brand" title="Ir a la Web Principal">
+    <img src={datosNegocio.logo || '/imgwii/logo.webp'} alt={datosNegocio.nombre} class="cl-logo" />
     <div class="cl-brand-info">
       <span class="cl-brand-title">
         {datosNegocio.nombre.split(' ')[0]} <span>{datosNegocio.nombre.split(' ').slice(1).join(' ')}</span>
       </span>
       <span class="cl-brand-sub">
-        <span class="cl-live-dot"></span> Sede {datosNegocio.distritoSede} · Portal de Clientes
+        <span class="cl-live-dot"></span>
+        <span class="cl-brand-sede">Sede {datosNegocio.distritoSede} · </span>Portal del Paciente
       </span>
     </div>
   </a>
@@ -50,26 +48,28 @@ const placeholderBuscador = configSemilla?.terminologia?.buscadorPlaceholder || 
     />
   </div>
 
-  <!-- Acciones Superiores -->
+  <!-- Acciones Superiores (Solo Tema + Avatar Sonrisa) -->
   <div class="cl-topbar-right">
-    <!-- Alternar Tema -->
     <button type="button" class="cl-btn-icon" id="btnThemeToggle" title="Alternar tema" aria-label="Alternar tema">
-      <i class="fa-solid fa-moon"></i>
+      <i class="fa-solid fa-moon" id="clThemeIcon"></i>
     </button>
-
-    <!-- Ver Tienda Pública -->
-    <a href="/" target="_blank" class="cl-btn-icon" title="Ver Tienda / Web Pública" aria-label="Ver Tienda / Web Pública">
-      <i class="fa-solid fa-store"></i>
-    </a>
 
     <!-- Dropdown de Usuario Autenticado -->
     <div class="cl-user-dropdown-container">
-      <button type="button" class="cl-user-chip-btn" id="btnUserChip" aria-expanded="false" aria-haspopup="true">
-        <div class="cl-avatar-sm" id="topbarAvatarLetter">{cliente.avatar ? cliente.nombre?.charAt(0).toUpperCase() : 'C'}</div>
-        <div class="cl-user-meta">
-          <span class="cl-user-name" id="topbarUserName">{cliente.nombre || rolClienteNombre}</span>
-          <span class="cl-user-badge" id="topbarUserPlan">{rolClienteNombre}</span>
-        </div>
+      <button type="button" class="cl-user-chip-btn" id="btnUserChip" aria-expanded="false" aria-haspopup="true" title="Mi Cuenta">
+        <span class="cl-avatar-smile-wrap">
+          <img
+            src={cliente.avatar || '/smile.avif'}
+            alt="Avatar"
+            id="topbarAvatarImg"
+            class="cl-avatar-smile-img"
+            onerror="this.style.display='none'; var fb=this.nextElementSibling; if(fb) fb.style.display='grid';"
+          />
+          <span class="cl-avatar-fallback" id="topbarAvatarLetter" style="display:none;">
+            {cliente.nombre ? cliente.nombre.charAt(0).toUpperCase() : 'P'}
+          </span>
+        </span>
+        <span class="cl-user-name" id="topbarUserName">{cliente.nombre || rolClienteNombre}</span>
         <i class="fa-solid fa-chevron-down cl-chevron"></i>
       </button>
 
@@ -77,16 +77,16 @@ const placeholderBuscador = configSemilla?.terminologia?.buscadorPlaceholder || 
       <div class="cl-dropdown-menu" id="menuUserDropdown">
         <div class="cl-dd-header">
           <div class="cl-dd-user" id="dropdownUserFullName">{cliente.nombreCompleto || cliente.nombre || 'Mi Perfil'}</div>
-          <div class="cl-dd-mail" id="dropdownUserEmail">{cliente.email || ''}</div>
+          <div class="cl-dd-handle" id="dropdownUserHandle">@paciente</div>
         </div>
-        <a href="/" target="_blank" class="cl-dd-item destacado">
-          <i class="fa-solid fa-house"></i> <span>Ver Web Principal</span>
-        </a>
         {listaModulos.map((m) => (
           <button type="button" class="cl-dd-item" data-jump-to={m.id}>
             <i class={m.icono}></i> <span>{m.nombre}</span>
           </button>
         ))}
+        <a href="/" class="cl-dd-item destacado">
+          <i class="fa-solid fa-globe"></i> <span>Ir a la Web Principal</span>
+        </a>
         <div class="cl-dd-divider"></div>
         <button type="button" class="cl-dd-item danger" id="btnLogoutSession">
           <i class="fa-solid fa-arrow-right-from-bracket"></i> <span>Cerrar Sesión</span>
@@ -94,4 +94,26 @@ const placeholderBuscador = configSemilla?.terminologia?.buscadorPlaceholder || 
       </div>
     </div>
   </div>
+  <script is:inline>
+    try {
+      var tm = document.documentElement.dataset.theme;
+      var ti = document.getElementById('clThemeIcon');
+      if (ti && tm) ti.className = tm === 'luz' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+      var rawU = localStorage.getItem('wiSmile');
+      if (rawU) {
+        var pU = JSON.parse(rawU);
+        var u = (pU && pU.value) ? pU.value : pU;
+        if (u) {
+          var nom = u.nombre || u.usuario || 'Paciente';
+          var topN = document.getElementById('topbarUserName');
+          if (topN) topN.textContent = nom.trim().split(/\s+/)[0];
+          var imgEl = document.getElementById('topbarAvatarImg');
+          var fbEl = document.getElementById('topbarAvatarLetter');
+          var av = (!u.avatar || String(u.avatar).includes('smile.webp') || String(u.avatar).includes('dicebear')) ? '/smile.avif' : u.avatar;
+          if (imgEl) { imgEl.src = av; imgEl.style.display = 'block'; }
+          if (fbEl) { fbEl.textContent = u.iniciales || nom.charAt(0).toUpperCase(); fbEl.style.display = 'none'; }
+        }
+      }
+    } catch (e) {}
+  </script>
 </header>

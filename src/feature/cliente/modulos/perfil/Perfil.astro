@@ -114,8 +114,17 @@ const { cliente = {} } = Astro.props;
     </div>
 
     <aside class="pf-card pf-summary">
-      <div class="pf-avatar-lg" id="pfAvatarLetter">P</div>
-      <h2 id="pfSummaryNombre" style="margin:0.5rem 0 0.2rem;">Paciente</h2>
+      <div class="pf-avatar-lg">
+        <img
+          src="/smile.avif"
+          alt="Avatar del Paciente"
+          id="pfAvatarImg"
+          class="pf-avatar-img"
+          onerror="this.style.display='none'; var fb=this.nextElementSibling; if(fb) fb.style.display='flex';"
+        />
+        <span id="pfAvatarLetter" class="pf-avatar-fallback" style="display:none;">P</span>
+      </div>
+      <h2 id="pfSummaryNombre" style="margin:0.65rem 0 0.2rem;">Paciente</h2>
       <p id="pfSummaryEmail" style="margin:0; font-size:0.84rem; color:var(--tx2);">-</p>
       <div class="pf-meta-list">
         <div class="pf-meta-row"><span>SmileID</span><strong id="pfMetaSmileId">-</strong></div>
