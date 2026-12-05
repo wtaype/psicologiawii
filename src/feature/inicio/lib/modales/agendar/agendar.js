@@ -2,20 +2,18 @@
 // 🎯 Hijo 1: Modal Interactivo de Agendamiento por WhatsApp - Consultorio Psicológico América
 // Con wiSelect, selector interactivo de horas con slots, validación wiTip y soporte i18n federado.
 
-import { datosNegocio } from '../../../../../negocio.js';
-import { wiSelect } from '../../../../../core/widev/wiselect.js';
-import { wiTip } from '../../../../../core/widev/witip.js';
-import { resolverTextos } from '../idioma/idioma.js';
+import { datosNegocio } from '@/negocio.js';
+import { wiSelect } from '@widev/wiselect.js';
+import { wiTip } from '@widev/witip.js';
+import { getFeatureLang, getIdiomaActivo } from '@idioma';
+const agendarLocales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 import agendarCss from './agendar.css?inline';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
-
 let modalEl = null;
 let wiSelectMotivoInst = null;
 let wiSelectModalidadInst = null;
 
 function obtenerTextos() {
-  return resolverTextos({ es, en });
+  return getFeatureLang(agendarLocales, getIdiomaActivo());
 }
 
 function obtenerTemasSincronizados() {

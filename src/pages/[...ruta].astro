@@ -3,25 +3,26 @@
 // ⭐ Enrutador Único Multilingüe (Estilo tourswii-web / dev-seowii)
 // Reemplaza decenas de archivos sueltos en src/pages/ con 1 sola fuente de verdad.
 
-import Principal from '../core/layouts/Principal.astro';
-import InicioPage from '../feature/inicio/inicioPage.astro';
-import LoginPage from '../feature/auth/LoginPage.astro';
-import RedesPage from '../feature/redes/RedesPage.astro';
-import CatalogoNoticias from '../feature/noticias/secciones/CatalogoNoticias.astro';
-import BlogCatalog from '../feature/blog/components/BlogCatalog.astro';
-import PostPage from '../feature/blog/components/PostPage.astro';
-import PostSidebar from '../feature/blog/components/PostSidebar.astro';
+import Principal from '@core/layouts/Principal.astro';
+import InicioPage from '@feature/inicio/inicioPage.astro';
+import LoginPage from '@auth/LoginPage.astro';
+import RedesPage from '@redes/RedesPage.astro';
+import CatalogoNoticias from '@feature/noticias/secciones/CatalogoNoticias.astro';
+import BlogCatalog from '@feature/blogs/components/BlogCatalog.astro';
+import PostPage from '@feature/blogs/components/PostPage.astro';
+import PostSidebar from '@feature/blogs/components/PostSidebar.astro';
 
-import Acerca from '../feature/acercas/secciones/01-acerca/Acerca.astro';
-import Terminos from '../feature/acercas/secciones/02-terminos/Terminos.astro';
-import Privacidad from '../feature/acercas/secciones/03-privacidad/Privacidad.astro';
-import Cookies from '../feature/acercas/secciones/04-cookies/Cookies.astro';
-import LibroReclamaciones from '../feature/acercas/secciones/05-libro-reclamaciones/LibroReclamaciones.astro';
-import Contacto from '../feature/acercas/secciones/06-contacto/Contacto.astro';
-import Feedback from '../feature/acercas/secciones/08-feedback/Feedback.astro';
+import Acerca from '@feature/acercas/secciones/01-acerca/Acerca.astro';
+import Terminos from '@feature/acercas/secciones/02-terminos/Terminos.astro';
+import Privacidad from '@feature/acercas/secciones/03-privacidad/Privacidad.astro';
+import Cookies from '@feature/acercas/secciones/04-cookies/Cookies.astro';
+import LibroReclamaciones from '@feature/acercas/secciones/05-libro-reclamaciones/LibroReclamaciones.astro';
+import Contacto from '@feature/acercas/secciones/06-contacto/Contacto.astro';
+import Feedback from '@feature/acercas/secciones/08-feedback/Feedback.astro';
+import CitasPage from '@feature/citas/CitasPage.astro';
 
-import { consultarBlogsFirestoreFresco, datosNegocio } from '../negocio.js';
-import { IDIOMAS, buildRuta, DEFAULT_LANG, type Idioma } from '../core/idioma/idioma';
+import { consultarBlogsFirestoreFresco, datosNegocio } from '@/negocio.js';
+import { IDIOMAS, buildRuta, DEFAULT_LANG, type Idioma } from '@idioma';
 
 export async function getStaticPaths() {
   const idiomasList = Object.keys(IDIOMAS) as Idioma[];
@@ -39,6 +40,7 @@ export async function getStaticPaths() {
     { id: 'libro-reclamaciones', href: '/libro-reclamaciones' },
     { id: 'contacto', href: '/contacto' },
     { id: 'feedback', href: '/feedback' },
+    { id: 'citas', href: '/citas' },
     { id: 'blog', href: '/blog' }
   ];
 
@@ -130,6 +132,7 @@ const rutaMap: Record<string, string> = {
   'libro-reclamaciones': '/libro-reclamaciones',
   contacto: '/contacto',
   feedback: '/feedback',
+  citas: '/citas',
   blog: '/blog'
 };
 
@@ -142,6 +145,7 @@ const titlesMap: Record<string, string> = {
   'libro-reclamaciones': esEn ? `Complaints Book · ${nombreNegocio}` : `Libro de Reclamaciones · ${nombreNegocio}`,
   contacto: esEn ? `Contact & Office · ${nombreNegocio}` : `Contacto y Sede · ${nombreNegocio}`,
   feedback: esEn ? `Feedback & Reviews · ${nombreNegocio}` : `Opiniones y Feedback · ${nombreNegocio}`,
+  citas: esEn ? `Schedule Appointment · ${nombreNegocio}` : `Agendar Cita · ${nombreNegocio}`,
   blog: esEn ? `Mental Health Blog · ${nombreNegocio}` : `Guías Clínicas & Blog · ${nombreNegocio}`
 };
 
@@ -196,5 +200,6 @@ const rutaActual = modulo === 'post' && postProps?.post
     {modulo === 'libro-reclamaciones' && <LibroReclamaciones idioma={idioma} />}
     {modulo === 'contacto' && <Contacto idioma={idioma} />}
     {modulo === 'feedback' && <Feedback idioma={idioma} />}
+    {modulo === 'citas' && <CitasPage idioma={idioma} />}
   </Principal>
 )}

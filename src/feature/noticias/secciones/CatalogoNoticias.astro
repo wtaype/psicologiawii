@@ -3,11 +3,10 @@
 // Componente de Catálogo Público Completo de Noticias y Convocatorias
 // 100% Reactivo · Local-First (0ms) · Sincronizado con Firestore y Cloudflare
 // Imagen al 100% estilo Producto / Servicio · SEO Google Optimizado
-import { datosNegocio, resolverTexto } from '../../../negocio.js';
-import { resolverIdioma } from '../../inicio/idioma/idioma.js';
+import { datosNegocio, resolverTexto } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
 import { imgwii } from '@widev';
-import es from '../idioma/es.json';
-import en from '../idioma/en.json';
+const locales = import.meta.glob('../idioma/*.json', { eager: true, import: 'default' });
 import catalogoNoticiasCss from '../catalogoNoticias.css?inline';
 
 interface Props {
@@ -15,7 +14,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdioma({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma);
 
 const listaNoticias = datosNegocio.noticias || [];
 const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
@@ -159,7 +158,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 </div>
 
 <script>
-  import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '../../../negocio.js';
+  import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '@/negocio.js';
 
   (function initCatalogoNoticiasReactivo() {
     const root = document.getElementById('catalogoNoticiasRoot');

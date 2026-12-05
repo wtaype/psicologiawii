@@ -3,17 +3,11 @@
 // Integración con @widev (wiTema, Notificacion)
 
 import { wiTema, Notificacion } from '@widev';
-import { iniciarSincronizacionNegocio } from '../../core/servicios/hidratarNegocio.js';
 
 export function initRedes() {
   // 1. Reactividad de Tema Luz / Futuro
   try {
     wiTema.listen();
-  } catch (e) {}
-
-  // 2. Hidratación y Sincronización en Vivo de Redes y Negocio
-  try {
-    iniciarSincronizacionNegocio();
   } catch (e) {}
 
   // 2. Botón Copiar Enlace

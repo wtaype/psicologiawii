@@ -3,12 +3,11 @@
 // 10. SECCIÓN ARTÍCULOS CLÍNICOS & BLOG DE PSICOLOGÍA (GRILLA 4x2)
 // Psicoeducación, guías prácticas y SEO de salud mental con carga diferida imgwii
 // 100% Reactivo · Local-First (0ms) · Sincronizado con Firestore y Cloudflare
-import { resolverTexto, consultarBlogsFirestoreFresco } from '../../../../negocio.js';
-import { resolverIdioma, buildRuta } from '../../idioma/idioma.js';
+import { resolverTexto, consultarBlogsFirestoreFresco } from '@/negocio.js';
+import { getFeatureLang, buildRuta } from '@idioma';
 import { imgwii } from '@widev';
-import blogsSemilla from '../../../../semillas/blogs.json';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+import blogsSemilla from '@semillas/blogs.js';
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 import blogInicioCss from './blogInicio.css?inline';
 
 interface Props {
@@ -16,7 +15,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdioma({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma);
 
 // Consultar datos frescos desde Firestore en compilación (0ms SSR) con fallback a semillas locales
 const blogsData = await consultarBlogsFirestoreFresco();
@@ -128,7 +127,7 @@ const rutaBlog = buildRuta('/blog', idioma);
 </section>
 
 <script>
-  import { consultarBlogsFirestoreFresco, STORAGE_KEY_BLOGS } from '../../../../negocio.js';
+  import { consultarBlogsFirestoreFresco, STORAGE_KEY_BLOGS } from '@/negocio.js';
 
   (function initBlogInicioReactivo() {
     const sec = document.getElementById('blog');

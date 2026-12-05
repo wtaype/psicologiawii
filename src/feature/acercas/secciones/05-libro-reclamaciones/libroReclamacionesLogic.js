@@ -1,15 +1,13 @@
 // src/feature/acercas/secciones/05-libro-reclamaciones/libroReclamacionesLogic.js
-// Lógica de Persistencia y Despacho Legal para el Libro de Reclamaciones
-import { datosNegocio } from '../../../../negocio.js';
+// Lógica de Persistencia Blindada en D1 (/api/public/formularios) y Despacho Legal INDECOPI
+import { datosNegocio } from '@/negocio.js';
 
 const CLOUDFLARE_CORREO_ENDPOINT = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com')
   .trim()
   .replace(/\/+$/, '');
-const FIREBASE_PROJECT_ID = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || import.meta.env.FIREBASE_PROJECT_ID || 'psicologiawii';
-const FIRESTORE_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
 /**
- * Guarda la reclamación en Firestore (colección 'reclamaciones') y en caché local
+ * Guarda la reclamación en Cloudflare D1 (/api/public/formularios) y en caché local
  */
 export async function guardarReclamoFirestore(reclamo) {
   try {
@@ -20,38 +18,22 @@ export async function guardarReclamoFirestore(reclamo) {
   } catch {}
 
   try {
-    const docId = reclamo.codigoHR.replace(/[^a-zA-Z0-9_-]/g, '_');
-    const fields = {
-      codigoHR: { stringValue: String(reclamo.codigoHR || '') },
-      fecha: { stringValue: String(reclamo.fecha || '') },
-      fechaTexto: { stringValue: String(reclamo.fechaTexto || '') },
-      nombre: { stringValue: String(reclamo.nombre || '') },
-      tipoDoc: { stringValue: String(reclamo.tipoDoc || 'DNI') },
-      numDoc: { stringValue: String(reclamo.numDoc || '') },
-      telefono: { stringValue: String(reclamo.telefono || '') },
-      email: { stringValue: String(reclamo.email || '') },
-      direccion: { stringValue: String(reclamo.direccion || '') },
-      apoderado: { stringValue: String(reclamo.apoderado || '') },
-      tipoBien: { stringValue: String(reclamo.tipoBien || 'Servicio') },
-      monto: { stringValue: String(reclamo.monto || '0.00') },
-      descBien: { stringValue: String(reclamo.descBien || '') },
-      tipoReclamacion: { stringValue: String(reclamo.tipoReclamacion || 'Reclamo') },
-      detalle: { stringValue: String(reclamo.detalle || '') },
-      pedido: { stringValue: String(reclamo.pedido || '') },
-      estado: { stringValue: 'pendiente' },
-      proveedorRuc: { stringValue: String(datosNegocio.ruc || '') },
-      proveedorRazon: { stringValue: String(datosNegocio.razonSocial || '') }
-    };
-
-    const res = await fetch(`${FIRESTORE_BASE}/reclamaciones?documentId=${docId}`, {
+    const res = await fetch('/api/public/formularios', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields })
+      body: JSON.stringify({
+        tipo: 'reclamacion',
+        website: reclamo.website || '',
+        datos: {
+          ...reclamo,
+          proveedorRuc: String(datosNegocio.ruc || ''),
+          proveedorRazon: String(datosNegocio.razonSocial || '')
+        }
+      })
     });
-
     return res.ok;
   } catch (err) {
-    console.warn('[LibroReclamaciones] Firestore write fallback:', err);
+    console.warn('[LibroReclamaciones] D1 write fallback:', err);
     return false;
   }
 }

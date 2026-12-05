@@ -2,7 +2,7 @@
 // 🎯 Padre Orquestador de Modales Interactivos del Hero (Agendar y Test)
 // Coordina el estado compartido del motivo activo, transiciones fluidas y eventos globales.
 
-import { obtenerIdiomaActivo } from './idioma/idioma.js';
+import { getIdiomaActivo } from '@idioma';
 
 let motivoActivo = '';
 
@@ -88,7 +88,7 @@ if (typeof window !== 'undefined') {
     abrirModalTest,
     cerrarModalTest,
     transferirTestAAgendar,
-    obtenerIdiomaActivo
+    obtenerIdiomaActivo: getIdiomaActivo
   };
 }
 

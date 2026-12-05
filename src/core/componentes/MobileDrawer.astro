@@ -1,8 +1,8 @@
 ---
 // src/core/componentes/MobileDrawer.astro
 // Drawer móvil interactivo · Consultorio Psicológico América
-import app from '../../app.js';
-import { datosNegocio } from '../../negocio.js';
+import app from '@/app.js';
+import { datosNegocio } from '@/negocio.js';
 import { getI18n, IDIOMAS, buildRuta, type Idioma } from '../idioma/idioma';
 
 interface Props {
@@ -106,9 +106,14 @@ const whatsappDirectLink = `https://wa.me/${wsNumeroDrawer}?text=${wsMsgDrawer}`
       </button>
     </div>
 
-    <!-- Botón Agendar Cita Móvil -->
+    <!-- Botón Agendar Cita Móvil (/citas) -->
+    <a href={buildRuta('/citas', idioma)} onclick="window.cerrarDrawer && window.cerrarDrawer()" class="btn-whatsapp w-full justify-center" style="background: linear-gradient(135deg, var(--mco, #104356) 0%, #0f6b54 100%);">
+      <i class="fa-solid fa-calendar-check"></i> <span>{t.pedir}</span>
+    </a>
+
+    <!-- WhatsApp Rápido -->
     <a href={whatsappDirectLink} data-negocio-ws-link target="_blank" rel="noopener noreferrer" onclick="window.cerrarDrawer && window.cerrarDrawer()" class="btn-whatsapp w-full justify-center">
-      <i class="fa-brands fa-whatsapp"></i> <span>{t.pedir}</span>
+      <i class="fa-brands fa-whatsapp"></i> <span>WhatsApp</span>
     </a>
 
     <!-- Enlace Telefónico Rápido -->

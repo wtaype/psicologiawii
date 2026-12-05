@@ -1,10 +1,11 @@
 ---
 // src/feature/inicio/secciones/09-faq/Faq.astro
 // 9. SECCIÓN PREGUNTAS FRECUENTES CRO CLÍNICA
-import { datosNegocio } from '../../../../negocio.js';
-import { resolverIdioma } from '../../idioma/idioma.js';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+import { datosNegocio } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
+
+
 import faqCss from './faq.css?inline';
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdioma({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma);
 
 const telefonoLimpio = datosNegocio.telefonoLimpio;
 const telefonoMostrado = datosNegocio.telefonoMostrado || datosNegocio.telefono;

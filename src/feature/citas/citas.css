@@ -1,0 +1,606 @@
+/* src/feature/citas/citas.css — Diseño Full Width (.conwii 85vw) en 2 Columnas Sin Tabs (witema.css) */
+.conwii.citas-conwii {
+  width: 100%;
+  max-width: 85vw;
+  margin: 0 auto;
+  padding: 1.5rem 0 3.5rem;
+}
+
+.citas-top-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.35rem;
+}
+
+.citas-title-wrap h1 {
+  font-family: var(--ff_O);
+  font-size: clamp(1.45rem, 2.2vw, 2rem);
+  font-weight: 800;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.2rem;
+  line-height: 1.15;
+}
+
+.citas-title-wrap p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--tx2);
+}
+
+.citas-top-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  background: var(--mbg);
+  border: 1px solid var(--border-card, var(--brd));
+  color: var(--mco);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Grid Principal 2 Columnas (Izquierda Formulario | Derecha Avance en Vivo) */
+.citas-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 0.85fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.citas-card {
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
+  border-radius: var(--r_l, 1.15rem);
+  padding: 1.75rem 2rem;
+  box-shadow: 0 8px 26px -8px rgba(16, 67, 86, 0.1);
+  overflow: visible;
+}
+
+.citas-block-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--ff_O);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.95rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--brd);
+}
+
+.citas-block-title i {
+  color: var(--mco);
+}
+
+.citas-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.citas-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  position: relative;
+}
+
+.citas-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.citas-field label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-bright, var(--tx));
+}
+
+.citas-input,
+.citas-select,
+.citas-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.76rem 0.95rem;
+  border-radius: 1vh;
+  border: 1px solid var(--brd);
+  background: var(--inp, var(--bg3));
+  color: var(--tx);
+  font-family: var(--ff_P);
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.citas-input:focus,
+.citas-select:focus,
+.citas-textarea:focus {
+  border-color: var(--mco);
+  box-shadow: 0 0 0 3px var(--mbg);
+}
+
+/* Fix visible de icono calendario en modo noche y día */
+.citas-input[type="date"] {
+  color-scheme: light;
+}
+
+:root[data-theme="futuro"] .citas-input[type="date"],
+:root[data-theme="dark"] .citas-input[type="date"] {
+  color-scheme: dark;
+}
+
+.citas-input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+:root[data-theme="futuro"] .citas-input[type="date"]::-webkit-calendar-picker-indicator,
+:root[data-theme="dark"] .citas-input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: brightness(1.4) contrast(1.1);
+}
+
+/* Ajuste fino wiSelect dentro de /citas */
+.citas-field .wi-select-trigger {
+  min-height: 46px;
+  padding: 0.72rem 0.95rem;
+  border-radius: 1vh;
+  background: var(--inp, var(--bg3));
+  border: 1px solid var(--brd);
+  font-size: 0.92rem;
+  font-family: var(--ff_P);
+  position: relative;
+}
+
+.citas-field .wi-select-panel {
+  z-index: 60;
+  border-radius: 1vh;
+}
+
+/* Modalidad Pills */
+.citas-mod-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.citas-mod-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.72rem 0.95rem;
+  border-radius: 1vh;
+  border: 1.5px solid var(--brd);
+  background: var(--inp, var(--bg3));
+  color: var(--tx);
+  font-family: var(--ff_P);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.citas-mod-btn i {
+  font-size: 1.1rem;
+  color: var(--mco);
+}
+
+.citas-mod-btn strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--text-bright, var(--tx));
+}
+
+.citas-mod-btn span {
+  font-size: 0.74rem;
+  color: var(--tx2);
+}
+
+.citas-mod-btn.is-selected {
+  border-color: var(--mco);
+  background: var(--mbg);
+  box-shadow: 0 4px 14px -4px rgba(16, 67, 86, 0.22);
+}
+
+/* Chips Fecha Rápida & Horas */
+.citas-quick-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.citas-day-chip {
+  padding: 0.38rem 0.75rem;
+  border-radius: 1vh;
+  border: 1px solid var(--brd);
+  background: var(--bg3);
+  color: var(--tx2);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--ff_P);
+  transition: all 0.15s ease;
+}
+
+.citas-day-chip.is-weekend {
+  border-style: dashed;
+}
+
+.citas-day-chip.is-active,
+.citas-day-chip:hover {
+  border-color: var(--mco);
+  border-style: solid;
+  background: var(--mbg);
+  color: var(--mco);
+}
+
+.citas-hours-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.citas-hour-btn {
+  padding: 0.55rem 0.4rem;
+  border-radius: 1vh;
+  border: 1.5px solid var(--brd);
+  background: var(--inp, var(--bg3));
+  color: var(--text-bright, var(--tx));
+  font-family: var(--ff_O);
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.citas-hour-btn:hover:not(:disabled) {
+  border-color: var(--mco);
+}
+
+.citas-hour-btn.is-selected {
+  background: var(--mco);
+  border-color: var(--mco);
+  color: #ffffff;
+}
+
+.citas-hour-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.citas-auth-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 1vh;
+  background: rgba(22, 163, 74, 0.1);
+  border: 1px solid rgba(22, 163, 74, 0.32);
+  color: #15803d;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.citas-submit-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.92rem 1.5rem;
+  border-radius: 1vh;
+  border: none;
+  background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+  color: #ffffff;
+  font-family: var(--ff_P);
+  font-weight: 700;
+  font-size: 0.96rem;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(13, 148, 136, 0.28);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.citas-submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 26px rgba(13, 148, 136, 0.4);
+}
+
+.citas-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Columna Derecha Sticky: Avance en Vivo + Tarjeta Especialista */
+.citas-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  position: sticky;
+  top: 84px;
+}
+
+.citas-progress-card {
+  position: static;
+}
+
+.citas-prog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.citas-prog-pct {
+  font-family: var(--ff_O);
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--mco);
+}
+
+.citas-prog-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg3);
+  overflow: hidden;
+  margin-bottom: 1.25rem;
+}
+
+.citas-prog-fill {
+  height: 100%;
+  width: 25%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0284c7, #10b981);
+  transition: width 0.28s ease;
+}
+
+.citas-steps-live {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-bottom: 1.35rem;
+}
+
+.citas-live-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 1vh;
+  background: var(--bg3);
+  border: 1px solid var(--brd);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.citas-live-row.is-ok {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: var(--mbg);
+}
+
+.citas-live-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--wb);
+  border: 1.5px solid var(--brd);
+  color: var(--tx2);
+}
+
+.citas-live-row.is-ok .citas-live-dot {
+  background: #10b981;
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.citas-live-info small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tx2);
+}
+
+.citas-live-info strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--text-bright, var(--tx));
+  word-break: break-word;
+}
+
+.citas-trust-box {
+  padding: 0.9rem 1rem;
+  border-radius: 1vh;
+  background: var(--bg3);
+  border: 1px dashed var(--brd);
+  font-size: 0.8rem;
+  color: var(--tx2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.citas-trust-box strong {
+  color: var(--text-bright, var(--tx));
+}
+
+/* Tarjeta Compacta de la Psicóloga dentro de Columna Derecha (Primera Vista) */
+.citas-specialist-card {
+  margin-top: 0;
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
+  border-radius: var(--r_l, 1.15rem);
+  padding: 1.25rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  box-shadow: 0 8px 26px -8px rgba(16, 67, 86, 0.1);
+}
+
+.citas-esp-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.citas-esp-photo-wrap {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 1.1vh;
+  overflow: hidden;
+  border: 2px solid var(--mco);
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(16, 67, 86, 0.18);
+}
+
+.citas-esp-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.citas-esp-online {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #34d399;
+  font-size: 0.62rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.citas-esp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.68rem;
+  border-radius: 999px;
+  background: var(--mbg);
+  color: var(--mco);
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-bottom: 0.3rem;
+}
+
+.citas-esp-name {
+  font-family: var(--ff_O);
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.15rem;
+  line-height: 1.2;
+}
+
+.citas-esp-role {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--mco);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.citas-esp-bio {
+  font-size: 0.81rem;
+  color: var(--tx2);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.citas-esp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.citas-esp-chip {
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--bg3);
+  border: 1px solid var(--brd);
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--tx);
+}
+
+.citas-success-card {
+  display: none;
+  text-align: center;
+  padding: 1.25rem 0.5rem;
+}
+
+.citas-success-card.is-visible {
+  display: block;
+}
+
+.citas-code-badge {
+  display: inline-block;
+  padding: 0.5rem 1.4rem;
+  border-radius: 1vh;
+  background: var(--mbg);
+  color: var(--mco);
+  font-family: var(--ff_O);
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  margin: 0.75rem 0 1.15rem;
+}
+
+@media (max-width: 1024px) {
+  .conwii.citas-conwii {
+    max-width: 92vw;
+  }
+
+  .citas-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .citas-right-col,
+  .citas-progress-card {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .conwii.citas-conwii {
+    max-width: min(92vw, calc(100% - 20px));
+  }
+
+  .citas-card {
+    padding: 1.25rem 1rem;
+  }
+
+  .citas-form-grid,
+  .citas-mod-row {
+    grid-template-columns: 1fr;
+  }
+
+  .citas-hours-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .citas-specialist-card {
+    padding: 1.15rem 1rem;
+  }
+}

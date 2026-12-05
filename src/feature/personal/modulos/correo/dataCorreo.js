@@ -6,7 +6,7 @@ import { savels, getls } from '@widev';
 import { auth, db } from '@core/servicios/firebase.js';
 import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { getUsuarioActivo } from '../negocio/dataNegocio.js';
-import { datosNegocio } from '../../../../negocio.js';
+import { datosNegocio } from '@/negocio.js';
 const correosSemilla = {
   titulo: 'Centro de Correo & Notificaciones',
   subtitulo: 'Envío directo vía Resend API sin consumo extra de Firestore.',

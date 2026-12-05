@@ -10,7 +10,7 @@ import { obtenerDatosNegocio } from '../negocio/dataNegocio.js';
 const comprobantesSemilla = [];
 const smilesSemilla = [];
 
-import serviciosSemilla from '../../../../semillas/servicios.json';
+import serviciosSemilla from '@semillas/servicios.js';
 
 export const STORAGE_KEY_COMPROBANTES = 'wi_sunat_comprobantes';
 export const STORAGE_KEY_CLIENTES_CACHE = 'wi_crm_clientes';

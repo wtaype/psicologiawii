@@ -6,6 +6,8 @@
       "@core/*": ["./src/core/*"],
       "@servicios/*": ["./src/core/servicios/*"],
       "@semillas/*": ["./src/semillas/*"],
+      "@idioma": ["./src/core/idioma/idioma.ts"],
+      "@idioma/*": ["./src/core/idioma/*"],
       "@widev": ["./src/core/widev/widev.js"],
       "@widev/*": ["./src/core/widev/*"],
       "@wii": ["./src/wii.js"],

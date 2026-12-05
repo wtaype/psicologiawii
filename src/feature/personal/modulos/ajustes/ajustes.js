@@ -203,7 +203,7 @@ export function inicializarModuloAjustes() {
   });
 
   // ════════════════════════════════════════════════════════════
-  // 6. AUDITORÍA DE SEGURIDAD & SESIÓN IP (PUBLIC_IP_TOKEN)
+  // 6. AUDITORÍA DE SEGURIDAD & SESIÓN IP
   // ════════════════════════════════════════════════════════════
   async function actualizarSeguridadSesion() {
     // 1. Datos del usuario en sesión desde wiSmile
@@ -221,7 +221,7 @@ export function inicializarModuloAjustes() {
       });
     }
 
-    // 2. Telemetría de IP y geolocalización usando wiIp (con PUBLIC_IP_TOKEN)
+    // 2. Telemetría de IP y geolocalización usando wiIp
     try {
       const ipData = await wiIp();
       if (ipData) {

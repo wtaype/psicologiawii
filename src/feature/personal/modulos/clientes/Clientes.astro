@@ -379,6 +379,20 @@ const hoyIso = new Date().toISOString().slice(0, 10);
         </div>
       </div>
 
+      <!-- BANDEJA EN VIVO DE SOLICITUDES WEB /citas (D1) -->
+      <div class="ct-composer-card" id="ctSolicitudesWebBox" style="display:none; border-left:4px solid #f59e0b; margin-bottom:16px;">
+        <div class="ct-composer-head" style="margin-bottom:10px;">
+          <h3 style="margin:0; font-size:1rem;">
+            <i class="fa-solid fa-inbox" style="color:#f59e0b;"></i> Solicitudes Web Pendientes (<code>/citas</code> · D1)
+            <span class="ct-badge-code" id="ctSolBadgeCount" style="margin-left:8px;">0</span>
+          </h3>
+          <button type="button" class="cl-btn-outline" id="ctBtnRefrescarSol" style="padding:5px 10px; font-size:12px;">
+            <i class="fa-solid fa-arrows-rotate"></i> Actualizar Cola
+          </button>
+        </div>
+        <div id="ctSolicitudesWebList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
       <!-- KPIS -->
       <div class="ct-kpis-grid">
         <div class="ct-kpi-card">

@@ -6,7 +6,7 @@ export const wiIp = async (geo) => {
   const ua = navigator.userAgent;
   let data = {};
 
-  const token = import.meta.env.VITE_WIIP || '';
+  const token = import.meta.env.PUBLIC_IP_TOKEN;
   const url = token ? `https://ipinfo.io/json?token=${token}` : 'https://ipinfo.io/json';
 
   try {

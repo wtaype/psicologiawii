@@ -4,8 +4,8 @@
 
 import { getls, savels } from '@widev';
 import { datosNegocio } from '@/negocio.js';
-import negocioSemilla from '../../../../semillas/negocio.json';
-import serviciosSemilla from '../../../../semillas/servicios.json';
+import negocioSemilla from '@semillas/negocio.js';
+import serviciosSemilla from '@semillas/servicios.js';
 
 export const STORAGE_KEY = 'wi_ajustes_sistema';
 

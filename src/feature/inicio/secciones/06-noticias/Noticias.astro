@@ -3,11 +3,10 @@
 // 📢 SECCIÓN ANUNCIOS & CAMPAÑAS ACTIVAS (ESTILO META ADS MANAGER)
 // Muestra split: Flyer activo a la izquierda + Feed de campañas a la derecha
 // 100% Reactivo · Local-First (0ms) · Sincronizado con Firestore y Cloudflare
-import { datosNegocio, resolverTexto } from '../../../../negocio.js';
-import { resolverIdioma, buildRuta } from '../../idioma/idioma.js';
+import { datosNegocio, resolverTexto } from '@/negocio.js';
+import { getFeatureLang, buildRuta } from '@idioma';
 import { imgwii } from '@widev';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 import noticiasCss from './noticias.css?inline';
 
 interface Props {
@@ -15,7 +14,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdioma({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma);
 
 const listaNoticias = datosNegocio.noticias || [];
 const noticiaDestacada = listaNoticias.find(a => a.pin && a.activo) || listaNoticias.find(a => a.activo) || listaNoticias[0] || null;
@@ -215,7 +214,7 @@ const rutaAdmin = buildRuta('/personal/noticias', idioma);
 </section>
 
 <script>
-  import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '../../../../negocio.js';
+  import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '@/negocio.js';
 
   (function initNoticiasShowcase() {
     const sec = document.getElementById('noticias');

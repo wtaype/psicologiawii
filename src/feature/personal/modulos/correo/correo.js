@@ -18,7 +18,7 @@ import {
   eliminarCorreoPorCarpeta,
   limpiarEmail
 } from './dataCorreo.js';
-import { datosNegocio, configSemilla } from '../../../../negocio.js';
+import { datosNegocio, configSemilla } from '@/negocio.js';
 import {
   generarPlantillaCita,
   generarPlantillaTaller,

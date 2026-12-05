@@ -1,9 +1,9 @@
 // src/feature/personal/modulos/blogs/dataBlogs.js
 // 🎯 Gestor Canónico Local-First para Módulo Blogs
-// Fuente Canónica: Semilla src/semillas/blogs.json · Local-First (0ms)
+// Fuente Canónica: Semilla src/semillas/blogs.js · Local-First (0ms)
 import { getls, savels } from '@widev';
-import blogsSemilla from '../../../../semillas/blogs.json';
-import { slugify, countWords, mdToHtml } from '../../../blog/lib/procesarmd.js';
+import blogsSemilla from '@semillas/blogs.js';
+import { slugify, countWords, mdToHtml } from '../../../blogs/lib/procesarmd.js';
 import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
 import { datosNegocio } from '@/negocio.js';
 

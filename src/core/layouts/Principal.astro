@@ -6,6 +6,7 @@ import Header from '../componentes/Header.astro';
 import MobileDrawer from '../componentes/MobileDrawer.astro';
 import Footer from '../componentes/Footer.astro';
 import StickyBar from '../componentes/StickyBar.astro';
+import Whatsapp from '../componentes/Whatsapp.astro';
 
 import { getMeta, getJsonLd } from '../seo.js';
 import type { Idioma } from '../idioma/idioma';
@@ -224,8 +225,11 @@ const breadcrumbSchema = articleData ? {
   <!-- 5. Footer Institucional -->
   <Footer idioma={idioma} />
 
-  <!-- 6. Barra Sticky Móvil -->
+  <!-- 6. Barra Sticky Móvil + Flotante WhatsApp Desktop -->
   <StickyBar idioma={idioma} />
+  {!ruta.startsWith('/personal') && !ruta.startsWith('/cliente') && (
+    <Whatsapp idioma={idioma} />
+  )}
 
   <!-- Despachador Global On-Demand Unificado con wiSmart() -->
   <script>
@@ -237,7 +241,7 @@ const breadcrumbSchema = articleData ? {
     // Puente de compatibilidad global ultra-ligero para interacción
     (window as any).toggleTema = () => wiTema.toggle();
     (window as any).abrirModalLogin = (vista = 'login') => {
-      import('../../feature/auth/visualLogin.js').then((m) => {
+      import('@auth/visualLogin.js').then((m) => {
         m.initListeners();
         m.abrirLogin(vista);
       });
@@ -252,12 +256,12 @@ const breadcrumbSchema = articleData ? {
 
     // Modales Interactivos del Hero On-Demand (0 KiB en carga inicial)
     (window as any).abrirModalAgendar = (servicioId?: string) => {
-      import('../../feature/inicio/lib/modales/modalHero.js').then((m) => {
+      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
         m.abrirModalAgendar(servicioId);
       });
     };
     (window as any).cerrarModalAgendar = () => {
-      import('../../feature/inicio/lib/modales/modalHero.js').then((m) => {
+      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
         m.cerrarModalAgendar();
       });
     };
@@ -266,12 +270,12 @@ const breadcrumbSchema = articleData ? {
 
     // Test de Orientación Psicológica Empático (ChatWii AI) On-Demand (0 KiB en carga inicial)
     (window as any).abrirModalTest = (motivoId?: string) => {
-      import('../../feature/inicio/lib/modales/modalHero.js').then((m) => {
+      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
         m.abrirModalTest(motivoId);
       });
     };
     (window as any).cerrarModalTest = () => {
-      import('../../feature/inicio/lib/modales/modalHero.js').then((m) => {
+      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
         m.cerrarModalTest();
       });
     };
@@ -289,28 +293,18 @@ const breadcrumbSchema = articleData ? {
     wiSmart({
       js: [
         async () => {
-          const { initInicioInteractivo } = await import('../../feature/inicio/lib/inicioInteractivo.js');
+          const { initInicioInteractivo } = await import('@feature/inicio/lib/inicioInteractivo.js');
           initInicioInteractivo();
-        },
-        async () => {
-          // Inicializar Smart Dock si hay sesión de administración (wiSmile) o despliegue en curso
-          try {
-            const hasAuth = localStorage.getItem('wiSmile');
-            const hasDockState = sessionStorage.getItem('cf_smart_dock_state');
-            if (hasAuth || hasDockState) {
-              const { inicializarProgresoDeploy } = await import('../servicios/actualizar.js');
-              inicializarProgresoDeploy();
-            }
-          } catch (e) {}
         },
         () => {
           // Cloudflare Web Analytics Inteligente (Diferido bajo primera interacción y solo en producción)
-          if (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+          const cfToken = (import.meta.env.PUBLIC_CLOUDFLARE_BEACON || '').trim();
+          if (cfToken && typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
             if (!document.querySelector('script[src*="cloudflareinsights"]')) {
               const s = document.createElement('script');
               s.type = 'module';
               s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-              s.setAttribute('data-cf-beacon', '{"token": "11bd3bc6de9e41459a38550fcd97e522"}');
+              s.setAttribute('data-cf-beacon', JSON.stringify({ token: cfToken }));
               document.body.appendChild(s);
             }
           }

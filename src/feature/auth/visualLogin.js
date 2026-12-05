@@ -3,7 +3,7 @@
 // Capa de Autenticación Universal
 
 import './login.css';
-import { wiTip } from '../../core/widev/widev.js';
+import { wiTip } from '@widev';
 import { wiAuth, entrar, ROL_PATH, salir } from './sesion.js';
 import { tplLogin, tplUsername, tplActivarCuenta, checkLoginBtn, checkGoogleBtn, checkActivarBtn, iniciarGoogleSSO, iniciarSesionOrdinaria, completarRegistroGoogle, activarCuentaDesdeToken } from './components/ingresar.js';
 import { tplRegistrar, checkRegisterBtn, checkField, registrarUsuario, reglas } from './components/registrar.js';

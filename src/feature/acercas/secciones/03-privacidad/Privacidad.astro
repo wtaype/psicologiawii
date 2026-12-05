@@ -1,12 +1,12 @@
 ---
 // src/feature/acercas/secciones/03-privacidad/Privacidad.astro
 // Sección 03: Política de Privacidad y Derechos ARCO (Ley N° 29733 Perú)
-import { datosNegocio } from '../../../../negocio.js';
-import { resolverIdiomaSeccion } from '../../idioma/idioma';
+import { datosNegocio } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
 import AcercasHeader from '../../componentes/AcercasHeader.astro';
 import AcercasNav from '../../componentes/AcercasNav.astro';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+const localesPadre = import.meta.glob('../../idioma/*.json', { eager: true, import: 'default' });
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 
 import acercasMadreCss from '../../acercas.css?inline';
 import privacidadHijoCss from './privacidad.css?inline';
@@ -16,7 +16,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdiomaSeccion({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma, localesPadre);
 
 const emailLegal = datosNegocio.email;
 const emailSubject = encodeURIComponent(

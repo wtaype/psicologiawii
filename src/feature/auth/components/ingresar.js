@@ -2,9 +2,11 @@
 // Formulario de inicio de sesión, plantillas localizadas y llamadas de autenticación bajo demanda
 // Capa de Autenticación Universal
 
-import { wiSpin, Mensaje } from '../../../core/widev/widev.js';
+import { wiSpin, Mensaje } from '@widev';
 import { entrar } from '../sesion.js';
-import { t } from '../idioma/idioma.js';
+import { getFeatureLang, getIdiomaActivo } from '@idioma';
+const authLocales = import.meta.glob('../idioma/*.json', { eager: true, import: 'default' });
+const t = () => getFeatureLang(authLocales, getIdiomaActivo());
 import { loadFirebaseAuth, loadFirebaseDb } from '../firebaseAuthLoader.js';
 import { datosNegocio, configurarSistema } from '@/negocio.js';
 
@@ -195,7 +197,7 @@ export const activarCuentaDesdeToken = async (btn) => {
   try {
     const { auth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, updateProfile } = await loadFirebaseAuth();
     const { db, doc, getDoc, setDoc, serverTimestamp } = await loadFirebaseDb();
-    const { avatar: calcIniciales } = await import('../../../core/widev/nombre.js');
+    const { avatar: calcIniciales } = await import('@widev/nombre.js');
     const { generarSiguienteSmileId } = await import('../lib/smileId.js');
 
     let user = null;
@@ -348,7 +350,7 @@ export const iniciarSesionOrdinaria = async (btn) => {
       return;
     }
     const imgEmail = getAvatarDefault();
-    const { avatar: calcIniciales } = await import('../../../core/widev/nombre.js');
+    const { avatar: calcIniciales } = await import('@widev/nombre.js');
     const profile = docSnap.exists()
       ? docSnap.data()
       : {
@@ -451,7 +453,7 @@ export const completarRegistroGoogle = async (btn) => {
 
     const docRef = doc(db, getColeccionUsuarios(), user.uid);
     const imgEmail = getAvatarDefault();
-    const { avatar: calcIniciales } = await import('../../../core/widev/nombre.js');
+    const { avatar: calcIniciales } = await import('@widev/nombre.js');
     const iniciales = calcIniciales(user.displayName || usernameLimpio);
 
     const partes = (user.displayName || '').trim().split(/\s+/);

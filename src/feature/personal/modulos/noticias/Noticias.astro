@@ -12,7 +12,7 @@ interface Props {
 
 const { esActivo = true } = Astro.props;
 
-import galeriaSemilla from '../../../../semillas/galeria.json';
+import galeriaSemilla from '@semillas/galeria.js';
 
 const listaNoticias = datosNegocio.noticias || [];
 const activosCount = listaNoticias.filter(a => a.activo).length;

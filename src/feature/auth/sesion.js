@@ -2,10 +2,10 @@
 // Gestor unificado del ciclo de vida de la sesión, bus de eventos reactivo y guards de seguridad
 // Local-First con TTL de 144 horas y carga diferida de Firebase Auth
 
-import { getls, savels, removels } from '../../core/widev/storage.js';
-import { Mensaje, cerrarTodos } from '../../core/widev/widev.js';
-import { ROL_PATH } from '../../core/rutas.js';
-import { configurarSistema } from '../../negocio.js';
+import { getls, savels, removels } from '@widev/storage.js';
+import { Mensaje, cerrarTodos } from '@widev';
+import { ROL_PATH } from '@core/rutas.js';
+import { configurarSistema } from '@/negocio.js';
 
 const COLECCION_USUARIOS = configurarSistema?.colecciones?.usuarios || 'smiles';
 const bus = new Set();
@@ -57,7 +57,7 @@ export const wiAuth = {
 const _actualizarTimestamp = (uid) => {
   if (!uid) return;
   Promise.all([
-    import('../../core/servicios/firebase.js'),
+    import('@servicios/firebase.js'),
     import('firebase/firestore')
   ]).then(([{ db }, { doc, updateDoc, serverTimestamp }]) =>
     updateDoc(doc(db, COLECCION_USUARIOS, uid), { actualizado: serverTimestamp() }).catch(() => {})
@@ -87,7 +87,7 @@ export const entrar = (wi, recordar = true, customDest = '') => {
 // Cierre de sesión seguro
 export const salir = async (keep = []) => {
   try {
-    const { auth } = await import('../../core/servicios/firebase.js');
+    const { auth } = await import('@servicios/firebase.js');
     const { signOut } = await import('firebase/auth');
     await signOut(auth);
   } catch (e) {
@@ -122,7 +122,7 @@ export const getSmileLocal = () => wiAuth.user;
 // Usada por feature/cliente para mantener el perfil al día
 export const sincronizarSmile = async (user, extraData = {}) => {
   if (!user?.uid) return null;
-  const { db } = await import('../../core/servicios/firebase.js');
+  const { db } = await import('@servicios/firebase.js');
   const { doc, getDoc, setDoc, updateDoc, serverTimestamp } = await import('firebase/firestore');
 
   const docRef = doc(db, COLECCION_USUARIOS, user.uid);
@@ -130,7 +130,7 @@ export const sincronizarSmile = async (user, extraData = {}) => {
   try { docSnap = await getDoc(docRef); } catch (e) { console.warn('Firestore offline:', e); }
 
   const imgEmail = '/smile.avif';
-  const { avatar: calcIniciales } = await import('../../core/widev/nombre.js');
+  const { avatar: calcIniciales } = await import('@widev/nombre.js');
 
   let smileData;
   if (docSnap?.exists()) {

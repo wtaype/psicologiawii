@@ -1791,3 +1791,99 @@ img {
 .border-accent { border-color: var(--border-accent); }
 .bg-surface { background: var(--bg-surface); }
 .bg-surface-elevated { background: var(--bg-surface-elevated); }
+
+
+/* Botón Header Agendar -> /citas + StickyBar Móvil Agendar (alto contraste día/noche) */
+.header-btn-order.header-btn-agendar,
+.sticky-btn-agendar {
+  background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+  color: #ffffff !important;
+  font-family: var(--ff_P, 'Poppins', sans-serif);
+  font-weight: 700;
+  border-radius: 1vh;
+  border: none;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-shadow: 0 4px 14px rgba(13, 148, 136, 0.3);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.sticky-btn-agendar {
+  flex: 1;
+  padding: 1.25vh 1.5vw;
+  font-size: var(--fz_m2, 0.95rem);
+}
+
+.header-btn-order.header-btn-agendar:hover,
+.sticky-btn-agendar:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #0f766e 100%);
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(13, 148, 136, 0.42);
+}
+
+.sb-floats {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.sb-top-float {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--bg-surface-elevated, #ffffff);
+  border: 1px solid var(--border-card, rgba(148, 163, 184, 0.35));
+  color: var(--text-bright, #0f172a);
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.sb-top-float.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sb-top-float:hover {
+  border-color: var(--mco, #104356);
+  color: var(--mco, #104356);
+  transform: translateY(-2px);
+}
+
+.sb-wa-float {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--wa-green, #25d366);
+  color: #ffffff !important;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(37, 211, 102, 0.45);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.sb-wa-float:hover {
+  background: var(--wa-hover, #16a34a);
+  transform: scale(1.07);
+}
+
+@media (max-width: 1100px) {
+  .sb-floats {
+    display: none !important;
+  }
+}

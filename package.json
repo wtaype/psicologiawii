@@ -8,10 +8,10 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "worker": "npx wrangler dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro",
-    "firebase": "firebase deploy --only hosting"
+    "astro": "astro"
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.6",

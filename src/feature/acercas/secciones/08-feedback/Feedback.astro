@@ -1,12 +1,12 @@
 ---
 // src/feature/acercas/secciones/08-feedback/Feedback.astro
 // Sección 08: Calificación de Experiencia y Feedback (Guardado en Firestore 'feedbacks' + Worker correo)
-import { datosNegocio } from '../../../../negocio.js';
-import { resolverIdiomaSeccion } from '../../idioma/idioma';
+import { datosNegocio } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
 import AcercasHeader from '../../componentes/AcercasHeader.astro';
 import AcercasNav from '../../componentes/AcercasNav.astro';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+const localesPadre = import.meta.glob('../../idioma/*.json', { eager: true, import: 'default' });
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 
 import acercasMadreCss from '../../acercas.css?inline';
 import feedbackHijoCss from './feedback.css?inline';
@@ -16,7 +16,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdiomaSeccion({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma, localesPadre);
 const firebaseProjectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'psicologiawii';
 const workerCorreoUrl = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com').trim().replace(/\/+$/, '');
 
@@ -225,24 +225,18 @@ const motivos = [
       };
 
       try {
-        const fields = {
-          rating: { integerValue: String(payload.rating) },
-          comentario: { stringValue: payload.comentario },
-          nombre: { stringValue: payload.nombre },
-          contacto: { stringValue: payload.contacto },
-          motivos: { arrayValue: { values: payload.motivos.map(m => ({ stringValue: m })) } },
-          fecha: { stringValue: payload.fecha }
-        };
-
         const cont = document.querySelector('.feedback-container');
-        const pId = cont?.getAttribute('data-project-id') || 'psicologiawii';
         const workerUrl = cont?.getAttribute('data-worker') || 'https://correo.consultorioamerica.com';
 
         await Promise.all([
-          fetch(`https://firestore.googleapis.com/v1/projects/${pId}/databases/(default)/documents/feedbacks`, {
+          fetch('/api/public/formularios', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fields })
+            body: JSON.stringify({
+              tipo: 'feedback',
+              website: String(formData.get('website') || '').trim(),
+              datos: payload
+            })
           }),
           fetch(workerUrl, {
             method: 'POST',

@@ -1,21 +1,7 @@
 // src/feature/inicio/lib/inicioInteractivo.js
-// 🌟 Módulo de Interactividad Smart Unificado de Gaswii (Diferido vía wiSmart)
-// Cero Bloqueo de Primer Render (TBT = 0ms) · Se activa al interactuar (touch, scroll, click, mousemove)
+// Módulo de Interactividad Smart Unificado (Diferido vía wiSmart, TBT = 0ms)
 import { imgwii } from '@widev';
-import { ROL_PATH } from '@core/rutas.js';
-import { obtenerSaludoHora } from './whatsapp.js';
-
-/**
- * Resuelve el destino del panel administrativo o de cliente
- */
-function resolverDestinoDashboard(smile) {
-  if (!smile) return '/login';
-  const isEn = window.location.pathname.startsWith('/en');
-  const rol = smile.rol || 'cliente';
-  const esStaff = rol === 'personal' || rol === 'gestor' || rol === 'admin';
-  const base = ROL_PATH[rol] || (esStaff ? '/personal' : '/cliente');
-  return isEn ? `/en${base}` : base;
-}
+import { resolverRutaIdioma } from '@idioma';
 
 /**
  * Actualiza la UI de autenticación en Header y MobileDrawer
@@ -161,17 +147,9 @@ function initLanguageSwitcher() {
         return;
       }
 
-      // 3. Fallback estándar para páginas generales con preservación de anclas
+      // 3. Fallback estándar para páginas generales con preservación de anclas vía @idioma
       e.preventDefault();
-      const pathActual = window.location.pathname.replace(/\/$/, '') || '/';
-      let limpia = pathActual;
-      if (limpia === '/en') limpia = '/';
-      else if (limpia.startsWith('/en/')) limpia = limpia.slice(3) || '/';
-
-      const dest = targetLang === 'es' 
-        ? limpia 
-        : (limpia === '/' ? `/${targetLang}` : `/${targetLang}${limpia}`);
-      window.location.href = dest + hash;
+      window.location.href = resolverRutaIdioma(window.location.pathname, targetLang) + hash;
     });
   });
 }
@@ -247,67 +225,13 @@ function initSelectorTemas() {
 }
 
 /**
- * Cotizador Interactivo de Sesiones Terapéuticas (Psicología América)
- */
-function initCalculadora() {
-  const sServicio = document.getElementById('calcServicio');
-  const sModalidad = document.getElementById('calcModalidad');
-  const sSesiones = document.getElementById('calcSesiones');
-  const dSesiones = document.getElementById('sesionesDisplay');
-  const dTotal = document.getElementById('calcTotalResult');
-  const gSesiones = document.getElementById('groupSesiones');
-  const btnWs = document.getElementById('btnCalcWs');
-
-  if (!sServicio || !sModalidad || !sSesiones || !dTotal || !btnWs) return;
-
-  function recalcular() {
-    const selectedOpt = sServicio.options[sServicio.selectedIndex];
-    if (!selectedOpt) return;
-
-    const precioBase = parseFloat(selectedOpt.value || '85');
-    const esFijo = selectedOpt.getAttribute('data-fijo') === 'true';
-    const nombreServicio = selectedOpt.getAttribute('data-nombre') || selectedOpt.text;
-    const modalidad = sModalidad.options[sModalidad.selectedIndex]?.text || '';
-    const numSesiones = parseInt(sSesiones.value || '1', 10);
-
-    let total = 0;
-    if (esFijo) {
-      total = precioBase;
-      if (gSesiones) gSesiones.style.opacity = '0.35';
-    } else {
-      if (gSesiones) gSesiones.style.opacity = '1';
-      total = precioBase * numSesiones;
-      if (numSesiones >= 10 && precioBase === 85) {
-        total = 600.00; // Tarifa especial paquete 10 sesiones
-      }
-    }
-
-    if (dSesiones) {
-      dSesiones.textContent = `${numSesiones} ${numSesiones === 1 ? 'sesión' : 'sesiones'}`;
-    }
-
-    dTotal.textContent = `S/ ${total.toFixed(2)}`;
-
-    const wsNum = btnWs.getAttribute('data-ws-num') || '51960332958';
-    const detalleSesiones = esFijo ? 'programa integral' : `${numSesiones} sesión(es)`;
-    const msg = `Hola Lic. Sofía, coticé en su web: ${nombreServicio} (${modalidad}) por ${detalleSesiones}. Total: S/ ${total.toFixed(2)}. Deseo agendar mi cita.`;
-    btnWs.href = `https://wa.me/${wsNum}?text=${encodeURIComponent(msg)}`;
-  }
-
-  sServicio.addEventListener('change', recalcular);
-  sModalidad.addEventListener('change', recalcular);
-  sSesiones.addEventListener('input', recalcular);
-  recalcular();
-}
-
-/**
- * Reconciliación Reactiva Local-First de servicios con Firestore y localStorage (0ms latencia)
+ * Reconciliación Reactiva Local-First de precios de servicios (0ms latencia)
  */
 export function reconciliarServiciosUI(lista = null) {
   try {
     let prods = lista;
     if (!Array.isArray(prods) || prods.length === 0) {
-      const local = localStorage.getItem('wi_servicios') || localStorage.getItem('wi_productos') || localStorage.getItem('gaswii_productos');
+      const local = localStorage.getItem('wi_servicios') || localStorage.getItem('wi_productos');
       if (!local) return;
       const parsed = JSON.parse(local);
       prods = Array.isArray(parsed) ? parsed : (parsed?.value || []);
@@ -320,26 +244,10 @@ export function reconciliarServiciosUI(lista = null) {
       const precioNum = Number(p.precioPEN ?? p.precio ?? 0);
       if (precioNum <= 0) return;
 
-      // 1. Tarjetas de Servicios y Talleres (span[data-price-id])
-      const priceEls = document.querySelectorAll(`[data-price-id="${id}"]`);
-      priceEls.forEach(el => {
+      document.querySelectorAll(`[data-price-id="${id}"]`).forEach(el => {
         el.textContent = precioNum.toFixed(2);
       });
-
-      // 2. Opciones de Calculadora
-      const calcOpt = document.querySelector(`#calcServicio option[data-prod-id="${id}"], #calcServicio option[value="${id}"]`);
-      if (calcOpt) {
-        calcOpt.value = precioNum;
-        const nombre = calcOpt.getAttribute('data-nombre') || p.nombre?.es || p.nombre || '';
-        calcOpt.textContent = `${nombre} (S/ ${precioNum.toFixed(2)})`;
-      }
     });
-
-    // Si la calculadora está presente, recalcular en vivo
-    const sServicio = document.getElementById('calcServicio');
-    if (sServicio) {
-      sServicio.dispatchEvent(new Event('change'));
-    }
   } catch (e) {}
 }
 
@@ -394,11 +302,33 @@ export function initInicioInteractivo() {
   // 4. Selector interactivo de temas clínicos en Hero
   initSelectorTemas();
 
-  // 5. Calculadora de duración de gas
-  initCalculadora();
-
-  // 6. Sincronización Local-First de productos
+  // 5. Sincronización Local-First de servicios + refresco silencioso Edge D1 en idle (0ms bloqueo)
   initReconciliacionProductos();
+  const syncIdle = () => {
+    try {
+      const last = Number(sessionStorage.getItem('wi_sync_bootstrap_ts') || 0);
+      if (Date.now() - last < 180000) return;
+      fetch('/api/public/psicologiawii', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d?.ok) return;
+          sessionStorage.setItem('wi_sync_bootstrap_ts', String(Date.now()));
+          if (Array.isArray(d.servicios) && d.servicios.length) {
+            localStorage.setItem('wi_servicios', JSON.stringify(d.servicios));
+            reconciliarServiciosUI(d.servicios);
+          }
+          if (Array.isArray(d.blogs) && d.blogs.length) {
+            localStorage.setItem('wi_blogs_data_v8', JSON.stringify(d.blogs));
+          }
+        })
+        .catch(() => {});
+    } catch {}
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(syncIdle, { timeout: 3000 });
+  } else {
+    setTimeout(syncIdle, 1500);
+  }
 
   // 7. Accesibilidad: Cerrar Drawer con tecla Escape
   window.addEventListener('keydown', (e) => {

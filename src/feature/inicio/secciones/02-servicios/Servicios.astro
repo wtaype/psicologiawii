@@ -2,11 +2,11 @@
 // src/feature/inicio/secciones/02-servicios/Servicios.astro
 // 2. SECCIÓN ESPECIALIDADES CLÍNICAS (6 SERVICIOS EN GRILLA 3x2)
 // Consultorio Psicológico América - Lic. Sofía Reynaga
-import { datosNegocio, consultarProductosFirestoreFresco } from '../../../../negocio.js';
-import { resolverIdioma } from '../../idioma/idioma.js';
+import { datosNegocio, consultarProductosFirestoreFresco } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
 import { imgwii } from '@widev';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
+
 import serviciosCss from './servicios.css?inline';
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdioma({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma);
 
 // Consulta fresca directa de servicios (Firestore o Fallback Canónico infoServicios.json)
 const todos = await consultarProductosFirestoreFresco();

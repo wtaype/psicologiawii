@@ -4,9 +4,9 @@
 import { initializeApp, getApps, deleteApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
-import { id as wiiId } from '../../wii.js';
-import { configurarSistema } from '../../semillas/configurar.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'firebase/app-check';
+import { id as wiiId } from '@wii';
+import { configurarSistema } from '@semillas/configurar.js';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.PUBLIC_FIREBASE_API_KEY,
@@ -24,7 +24,7 @@ export let appCheck = null;
 export function initAppCheck() {
   if (appCheck) return appCheck;
   if (typeof window !== 'undefined' && import.meta.env.PUBLIC_RECAPTCHA_WEB) {
-    if (['localhost'].includes(location.hostname)) {
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
       self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.PUBLIC_APPCHECK_DEBUG_TOKEN || true;
     }
     try {
@@ -39,9 +39,31 @@ export function initAppCheck() {
   return appCheck;
 }
 
+if (typeof window !== 'undefined') {
+  initAppCheck();
+}
+
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 export const db = getFirestore(app);
+
+/**
+ * Obtiene cabeceras autenticadas para /api/gestor/* (Bearer ID Token + X-Firebase-AppCheck)
+ */
+export async function obtenerHeadersGestor(conJson = false) {
+  const token = await auth?.currentUser?.getIdToken?.();
+  if (!token) return null;
+  const headers = { Authorization: `Bearer ${token}` };
+  if (conJson) headers['Content-Type'] = 'application/json';
+  const instanciaAc = appCheck || initAppCheck();
+  if (instanciaAc) {
+    try {
+      const ac = await getToken(instanciaAc, false);
+      if (ac?.token) headers['X-Firebase-AppCheck'] = ac.token;
+    } catch {}
+  }
+  return headers;
+}
 
 /**
  * Crea un usuario paciente en Firebase Auth usando una instancia secundaria

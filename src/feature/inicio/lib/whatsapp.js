@@ -3,7 +3,7 @@
 // Funciona de forma isomórfica (Build-time SSR en Astro + Runtime en Cliente)
 // Genera mensajes naturales, directos y amigables según la hora del día sin tecnicismos.
 
-import { datosNegocio } from '../../../negocio.js';
+import { datosNegocio } from '@/negocio.js';
 
 /**
  * Obtiene el saludo dinámico según la hora del día en Perú

@@ -1,9 +1,9 @@
 // src/feature/inicio/lib/modales/test/chatwii.js
 // 🎯 ChatWii: Asistente Clínico Inteligente con Gemini 2.5 Flash y Fallback Empático Inmediato
 
-import { consultarGemini } from '../../../../../core/servicios/gemini.js';
+import { consultarGemini } from '@servicios/gemini.js';
 import { generarDevolucionEmpatica, obtenerPlantillaDerivacion } from './plantillas.js';
-import { datosNegocio } from '../../../../../negocio.js';
+import { datosNegocio } from '@/negocio.js';
 
 /**
  * Genera la respuesta empática en vivo (Preview) cuando el paciente elige una emoción o escribe en el textarea

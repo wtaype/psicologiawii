@@ -2,10 +2,10 @@
 // src/feature/auth/LoginPage.astro
 // Plantilla maestra de pagina de inicio de sesion dedicada (Bilingue, Anti-FOUC y con Layout Oficial #wimain)
 
-import Principal from '../../core/layouts/Principal.astro';
-import { buildRuta, type Idioma } from '../../core/idioma/idioma';
+import Principal from '@core/layouts/Principal.astro';
+import { buildRuta, type Idioma } from '@idioma';
 import loginCss from './login.css?inline';
-import { ROL_PATH } from '../../core/rutas.js';
+import { ROL_PATH } from '@core/rutas.js';
 
 interface Props {
   idioma?: Idioma;

@@ -3,8 +3,8 @@
 // 100% Dinámico: Consume exclusivamente de datosNegocio (que ya resuelve Firestore -> único fallback infoNegocio / infoProductos)
 // Cero datos quemados: Cero strings hardcodeados. Todo se actualiza en cascada desde infoNegocio / infoProductos.
 
-import app from '../app.js';
-import { datosNegocio } from '../negocio.js';
+import app from '@/app.js';
+import { datosNegocio } from '@/negocio.js';
 
 // ==========================================
 // 1. ASSET CANÓNICO DE IMAGEN PARA GOOGLE SERP Y REDES SOCIALES

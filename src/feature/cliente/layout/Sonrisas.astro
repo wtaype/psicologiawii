@@ -6,10 +6,10 @@ import Header from '../components/Header.astro';
 import Sidebar from '../components/Sidebar.astro';
 import { getModulosActivos } from '../modulos.js';
 
-import witemaCss from '../../../core/wicss/witema.css?inline';
+import witemaCss from '@core/wicss/witema.css?inline';
 import clienteCss from '../cliente.css?inline';
 
-import { datosNegocio } from '../../../negocio.js';
+import { datosNegocio } from '@/negocio.js';
 
 interface Props {
   titulo?: string;

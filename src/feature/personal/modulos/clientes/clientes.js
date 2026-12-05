@@ -3,7 +3,7 @@
 // Soporta modo Con Registro (cliente/{uid}) y Sin Registro (cliente/invitados)
 
 import { Notificacion, wiSpin, wiConfirmar, wiTip } from '@widev';
-import { crearUsuarioPacienteSilencioso } from '@core/servicios/firebase.js';
+import { auth, crearUsuarioPacienteSilencioso, obtenerHeadersGestor } from '@core/servicios/firebase.js';
 import { enviarCorreo } from '../correo/dataCorreo.js';
 import { generarPlantillaCita } from '../correo/plantillas/citas.js';
 import { datosNegocio } from '@/negocio.js';
@@ -1239,6 +1239,159 @@ export function inicializarModuloClientes() {
     }
   });
 
+  // ── BANDEJA D1 /api/gestor/citas-solicitudes ──
+  const ctSolBox = document.getElementById('ctSolicitudesWebBox');
+  const ctSolList = document.getElementById('ctSolicitudesWebList');
+  const ctSolBadge = document.getElementById('ctSolBadgeCount');
+
+  async function cargarSolicitudesWebD1() {
+    if (!ctSolBox || !ctSolList) return;
+    try {
+      const hdrs = await obtenerHeadersGestor(false);
+      if (!hdrs) return;
+      const res = await fetch('/api/gestor/citas?estado=pendiente', {
+        headers: hdrs
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const sols = Array.isArray(data?.solicitudes) ? data.solicitudes : [];
+      if (ctSolBadge) ctSolBadge.textContent = String(sols.length);
+      if (!sols.length) {
+        ctSolBox.style.display = 'none';
+        ctSolList.innerHTML = '';
+        return;
+      }
+      ctSolBox.style.display = 'block';
+      ctSolList.innerHTML = sols.map((s) => `
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--brd);border-radius:10px;background:var(--bg3, rgba(0,0,0,0.02));">
+          <div style="min-width:220px;">
+            <div style="font-weight:700;font-size:0.9rem;color:var(--tx);">
+              <span class="ct-badge-code" style="margin-right:6px;">${s.codigo || 'CITA'}</span>
+              ${s.nombre} <span style="font-weight:500;color:var(--tx2);font-size:0.8rem;">· ${s.telefono || ''} ${s.email ? `· ${s.email}` : ''}</span>
+            </div>
+            <div style="font-size:0.8rem;color:var(--tx2);margin-top:3px;">
+              <strong>${s.fecha_cita} ${s.hora_cita}</strong> · ${s.servicio_nombre || 'Consulta'} · ${s.modalidad || ''}
+              ${s.motivo ? `<div style="font-style:italic;margin-top:2px;">"${s.motivo}"</div>` : ''}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="ps-btn ps-btn-primary ct-sol-aprobar" data-sol-id="${s.id}" style="padding:6px 12px;font-size:12px;">
+              <i class="fa-solid fa-check"></i> Aprobar Cita
+            </button>
+            <button type="button" class="cl-btn-outline ct-sol-editar" data-sol-id="${s.id}" style="padding:6px 10px;font-size:12px;">
+              <i class="fa-solid fa-pen"></i> Cargar al Formulario
+            </button>
+            <button type="button" class="cl-btn-outline ct-sol-descartar" data-sol-id="${s.id}" style="padding:6px 10px;font-size:12px;color:#ef4444;">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      ctSolList.querySelectorAll('.ct-sol-editar').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const s = sols.find((x) => x.id === btn.getAttribute('data-sol-id'));
+          if (!s) return;
+          const invBtn = document.querySelector('#ctModoToggle [data-modo="invitado"]');
+          invBtn?.click();
+          const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+          setV('ctInvNombre', s.nombre);
+          setV('ctInvEmail', s.email);
+          setV('ctInvCelular', s.telefono);
+          setV('ctProServicio', s.servicio_nombre);
+          setV('ctProFecha', s.fecha_cita);
+          setV('ctProHora', s.hora_cita);
+          setV('ctProModalidad', s.modalidad);
+          setV('ctProNota', s.motivo);
+          Notificacion(`Solicitud ${s.codigo} cargada en el compositor. Añade el Meet si deseas y guarda.`, 'info', 3000);
+        });
+      });
+
+      ctSolList.querySelectorAll('.ct-sol-aprobar').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const s = sols.find((x) => x.id === btn.getAttribute('data-sol-id'));
+          if (!s) return;
+          const targetDoc = s.cliente_uid || 'invitados';
+          const codigoOficial = generarSiguienteCodigoCita();
+          const citaGuardada = await guardarCitaEnCliente(targetDoc, {
+            codigo: codigoOficial,
+            tipoRegistro: s.cliente_uid ? 'registrado' : 'invitado',
+            servicio: s.servicio_nombre || 'Psicoterapia Individual (TCC)',
+            honorarioPEN: 0,
+            fecha: s.fecha_cita,
+            hora: s.hora_cita,
+            modalidad: s.modalidad || 'Virtual Vía Google Meet',
+            enlaceMeet: '',
+            notas: s.motivo || '',
+            estado: 'confirmada',
+            confirmadaPorPaciente: false,
+            origen: 'web-cita-d1',
+            pacienteNombre: s.nombre,
+            pacienteEmail: s.email,
+            pacienteCelular: s.telefono
+          }, { nombre: s.nombre, email: s.email, celular: s.telefono });
+
+          const postHdrs = await obtenerHeadersGestor(true);
+          if (postHdrs) {
+            await fetch('/api/gestor/citas', {
+              method: 'POST',
+              headers: postHdrs,
+              body: JSON.stringify({ id: s.id, estado: 'confirmada', cita_oficial_id: citaGuardada?.id || codigoOficial })
+            });
+          }
+
+          if (s.email) {
+            const mailObj = construirCorreoCita({
+              nombre: s.nombre,
+              servicio: s.servicio_nombre,
+              fecha: s.fecha_cita,
+              hora: s.hora_cita,
+              modalidad: s.modalidad,
+              enlaceMeet: '',
+              linkPortal: '',
+              estadoInicial: 'confirmada',
+              esNuevoAcceso: false,
+              usuario: '',
+              honorarioPEN: 0,
+              notas: s.motivo || '',
+              plantillas: obtenerPlantillasClientesLocal()
+            }, codigoOficial);
+            await enviarCorreo({
+              para: s.email,
+              asunto: mailObj.asunto,
+              html: mailObj.html,
+              nombre: s.nombre,
+              tipo: 'citas'
+            }).catch(() => {});
+          }
+
+          Notificacion(`Solicitud aprobada -> Cita oficial #${codigoOficial}`, 'success', 3000);
+          renderizarTablaCitas();
+          cargarSolicitudesWebD1();
+        });
+      });
+
+      ctSolList.querySelectorAll('.ct-sol-descartar').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-sol-id');
+          if (!id) return;
+          const delHdrs = await obtenerHeadersGestor(true);
+          if (delHdrs) {
+            await fetch('/api/gestor/citas', {
+              method: 'POST',
+              headers: delHdrs,
+              body: JSON.stringify({ id, estado: 'descartada' })
+            });
+          }
+          Notificacion('Solicitud descartada.', 'info', 2000);
+          cargarSolicitudesWebD1();
+        });
+      });
+    } catch {}
+  }
+
+  document.getElementById('ctBtnRefrescarSol')?.addEventListener('click', cargarSolicitudesWebD1);
+
   // ── INICIALIZACIÓN ──
   actualizarKpis();
   renderizarTabla();
@@ -1246,6 +1399,7 @@ export function inicializarModuloClientes() {
   actualizarVistaPreviaCert();
   actualizarPreviewSiguienteSmileId();
   cargarFormulariosAjustesYPlantillas();
+  cargarSolicitudesWebD1();
 
   sincronizarClientesDesdeFirestore().then(() => {
     actualizarKpis();
@@ -1253,5 +1407,6 @@ export function inicializarModuloClientes() {
     renderizarTablaCitas();
     actualizarPreviewSiguienteSmileId();
     cargarFormulariosAjustesYPlantillas();
+    cargarSolicitudesWebD1();
   });
 }

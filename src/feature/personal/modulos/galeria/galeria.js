@@ -488,7 +488,7 @@ export function inicializarModuloGaleria() {
       await sincronizarGaleriaConFirestore(true);
       sincronizarControlesCategorias();
       renderizarGrid();
-      Notificacion('Galería sincronizada con la nube (Cloudflare R2 & Firestore).', 'success', 2500);
+      Notificacion('Galería sincronizada con Cloudflare R2 & D1.', 'success', 2500);
     } catch (e) {
       Notificacion('Error al sincronizar con la nube.', 'warning', 2500);
     } finally {

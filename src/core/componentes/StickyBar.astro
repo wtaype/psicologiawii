@@ -1,8 +1,8 @@
 ---
 // src/core/componentes/StickyBar.astro
-// 11. BARRA FLOTANTE STICKY PARA SMARTPHONES - Consultorio Psicológico América
-import { datosNegocio } from '../../negocio.js';
-import { getI18n, type Idioma } from '../idioma/idioma';
+// BARRA FLOTANTE STICKY PARA SMARTPHONES - Consultorio Psicológico América
+import { datosNegocio } from '@/negocio.js';
+import { getI18n, buildRuta, type Idioma } from '../idioma/idioma';
 
 interface Props {
   idioma?: Idioma;
@@ -20,14 +20,13 @@ const wsLink = `https://wa.me/${wsNumero}?text=${wsMensaje}`;
 ---
 
 <div class="mobile-sticky-bar">
-  <button 
-    type="button" 
-    onclick="window.abrirModalTest && window.abrirModalTest()" 
-    class="btn-test sticky-btn-test" 
-    title="Hacer un test"
+  <a
+    href={buildRuta('/citas', idioma)}
+    class="sticky-btn-agendar"
+    title={t.pedir}
   >
-    <i class="fa-solid fa-heart-pulse"></i> <span>Test</span>
-  </button>
+    <i class="fa-solid fa-calendar-check"></i> <span>{t.pedir}</span>
+  </a>
   <a 
     href={wsLink}
     target="_blank"

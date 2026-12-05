@@ -1,10 +1,11 @@
 ---
 // src/feature/inicio/secciones/01-hero/Hero.astro
 // 1. HERO CRO AUTÓNOMO: CONSULTORIO PSICOLÓGICO AMÉRICA (LIC. SOFÍA REYNAGA)
-import { datosNegocio } from '../../../../negocio.js';
-import { resolverIdioma } from '../../idioma/idioma.js';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+import { datosNegocio } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
+
+
 import heroCss from './hero.css?inline';
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdioma({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma);
 
 const primerServicio = datosNegocio.servicios[0];
 const precioBase = datosNegocio.hero?.driverPrecio ? datosNegocio.hero.driverPrecio.toFixed(2) : (primerServicio ? primerServicio.precioPEN.toFixed(2) : '85.00');
@@ -24,7 +25,7 @@ if (typeof imagenHero === 'string' && (imagenHero.includes('Psychologist_listeni
   imagenHero = '/imgwii/hero.webp';
 }
 
-// Datos reactivos del Hero con cascada: Firestore/Local -> semillas/negocio.json -> traducción i18n
+// Datos reactivos del Hero con cascada: Firestore/Local -> semillas/negocio.js -> traducción i18n
 const heroTitulo = (typeof datosNegocio.hero?.titulo === 'object' ? datosNegocio.hero.titulo[idioma] : datosNegocio.hero?.titulo) || `${t.titulo_1} ${t.titulo_resaltado}`;
 const heroSubtitulo = (typeof datosNegocio.hero?.subtitulo === 'object' ? datosNegocio.hero.subtitulo[idioma] : datosNegocio.hero?.subtitulo) || t.subtitulo;
 const heroBadge = (typeof datosNegocio.hero?.badge === 'object' ? datosNegocio.hero.badge[idioma] : datosNegocio.hero?.badge) || datosNegocio.registroColegio;

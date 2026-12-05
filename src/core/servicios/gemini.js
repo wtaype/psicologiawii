@@ -1,18 +1,11 @@
 // src/core/servicios/gemini.js
-// Cliente general de Inteligencia Artificial con Google Gemini 2.5 Flash
-
-const GEMINI_KEY = import.meta.env.PUBLIC_GEMINI_KEY;
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
+// Cliente general de Inteligencia Artificial con Google Gemini 2.5 Flash (vía proxy seguro /api/ai en Worker)
 
 /**
- * Consulta general a Gemini 2.5 Flash
- * Soporta tanto objeto ({ prompt, systemInstruction }) como string directo (prompt)
+ * Consulta general a Gemini 2.5 Flash a través del Worker (sin exponer API key en el navegador)
+ * Soporta tanto objeto ({ prompt, systemInstruction, responseMimeType }) como string directo (prompt)
  */
 export async function consultarGemini(arg) {
-  if (!GEMINI_KEY) {
-    throw new Error('No se encontró la variable PUBLIC_GEMINI_KEY en el entorno (.env)');
-  }
-
   const options = typeof arg === 'string' ? { prompt: arg } : (arg || {});
   const { prompt = '', systemInstruction = '', responseMimeType = 'text/plain' } = options;
 
@@ -21,43 +14,27 @@ export async function consultarGemini(arg) {
     throw new Error('El prompt enviado a Gemini no puede estar vacío');
   }
 
-  const payload = {
-    contents: [
-      {
-        parts: [{ text: textoPrompt }]
-      }
-    ],
-    generationConfig: {
-      temperature: 0.2,
-      responseMimeType: responseMimeType
-    }
-  };
-
-  if (systemInstruction && String(systemInstruction).trim()) {
-    payload.systemInstruction = {
-      parts: [{ text: String(systemInstruction).trim() }]
-    };
-  }
-
-  const response = await fetch(API_URL, {
+  const response = await fetch('/api/ai', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      prompt: textoPrompt,
+      systemInstruction: String(systemInstruction || '').trim(),
+      responseMimeType
+    })
   });
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const mensaje = errorData?.error?.message || response.statusText;
-    throw new Error(`Error en API Gemini (${response.status}): ${mensaje}`);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data?.ok) {
+    throw new Error(data?.error || `Error en API Gemini (${response.status})`);
   }
 
-  const data = await response.json();
-  const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+  const rawText = String(data.text || '').trim();
   if (!rawText) {
     throw new Error('Gemini no devolvió ninguna respuesta válida');
   }
 
-  return rawText.trim();
+  return rawText;
 }
 
 /**
@@ -76,8 +53,7 @@ export async function consultarJsonGemini(arg) {
 
   try {
     return JSON.parse(rawJsonText);
-  } catch (err) {
-    // Limpieza por si contiene bloques markdown ```json ... ```
+  } catch {
     const cleaned = rawJsonText
       .replace(/```json/gi, '')
       .replace(/```/g, '')

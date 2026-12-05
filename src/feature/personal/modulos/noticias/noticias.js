@@ -9,7 +9,7 @@ import {
   actualizarNoticia,
   eliminarNoticia
 } from './dataNoticias.js';
-import { consultarJsonGemini } from '../../../../core/servicios/gemini.js';
+import { consultarJsonGemini } from '@servicios/gemini.js';
 import { wiTip } from '@widev';
 
 export function initNoticiasAdmin() {

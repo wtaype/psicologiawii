@@ -1,0 +1,617 @@
+// worker.js — Cloudflare Worker Edge Router (Auto-Migración D1 + Edge Cache + R2 MEDIA + Deploy Hook Selectivo)
+import {
+  prepararBaseD1,
+  FORM_TIPOS,
+  armarNegocioDesdeFilas,
+  guardarNegocioD1,
+  armarServiciosDesdeFilas,
+  guardarServicioD1,
+  filaBlogAPost,
+  armarNoticiasDesdeFilas,
+  guardarBlogD1,
+  guardarNoticiaD1,
+  crearSolicitudCitaD1,
+  crearFormularioD1,
+  normalizarFilaForm
+} from './src/semillas/tablas/tablas.js';
+
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
+const ESTADOS_GESTION = new Set(['pendiente', 'confirmada', 'atendido', 'resuelto', 'descartada']);
+const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms', 'citas', 'citas-solicitudes', 'redeploy']);
+const RECURSOS_REDEPLOY_SEO = new Set(['negocio', 'servicios', 'blogs', 'noticias']);
+const PUB_CACHE_CC = 'public, max-age=300, stale-while-revalidate=600';
+const MEDIA_CACHE_CC = 'public, max-age=31536000, immutable';
+const MIME_MEDIA_OK = new Set(['image/webp', 'image/jpeg', 'image/png', 'image/avif', 'image/gif', 'image/svg+xml']);
+const MAX_MEDIA_BYTES = 6 * 1024 * 1024;
+const GALERIA_META_KEY = '_meta/galeria.json';
+
+let _jwksCache = { exp: 0, keys: [] };
+let _ultimoRedeployTs = 0;
+const _cryptoKeyCache = new Map();
+const _rolCache = new Map();
+
+const cleanMediaKey = (raw = '') =>
+  String(raw || '').replace(/^\/+/, '').replace(/\.\.+/g, '').replace(/[^a-zA-Z0-9/_.-]/g, '-').slice(0, 140);
+
+const json = (data, status = 200, extraHeaders = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders }
+  });
+
+const esHostLocal = (h = '') => /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(h);
+
+function esMismoOrigen(request, url) {
+  const origin = request.headers.get('Origin');
+  if (origin) {
+    try {
+      const origHost = new URL(origin).host;
+      return origHost === url.host || (esHostLocal(origHost) && esHostLocal(url.host));
+    } catch {
+      return false;
+    }
+  }
+  const secSite = request.headers.get('Sec-Fetch-Site');
+  return !secSite || secSite === 'same-origin' || secSite === 'none';
+}
+
+const getEdgeCache = () => (typeof caches !== 'undefined' && caches?.default ? caches.default : null);
+const buildPublicCacheReq = (origin) => new Request(`${origin}/api/public/psicologiawii`, { method: 'GET' });
+
+async function safeCacheMatch(req) {
+  try { return await getEdgeCache()?.match(req); } catch { return null; }
+}
+async function safeCachePut(req, res) {
+  try { await getEdgeCache()?.put(req, res); } catch {}
+}
+async function purgePublicCache(origin) {
+  try { if (origin) await getEdgeCache()?.delete(buildPublicCacheReq(origin)); } catch {}
+}
+
+// Dispara Redeploy SEO en Cloudflare Workers Builds en 2do plano (solo para contenido estático/SEO, cooldown 60s)
+function dispararRedeploySelectivo(env, ctx, recurso, forzar = false) {
+  const hookUrl = String(env.DEPLOY_HOOK_URL || env.CF_DEPLOY_HOOK || '').trim();
+  if (!hookUrl || (!forzar && !RECURSOS_REDEPLOY_SEO.has(recurso))) return false;
+  const now = Date.now();
+  if (!forzar && now - _ultimoRedeployTs < 60_000) return false;
+  _ultimoRedeployTs = now;
+  const tarea = fetch(hookUrl, { method: 'POST' }).catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(tarea);
+  return true;
+}
+
+const b64uToBytes = (str = '') => {
+  const pad = str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (str.length % 4)) % 4);
+  return Uint8Array.from(atob(pad), (c) => c.charCodeAt(0));
+};
+
+async function getGoogleCryptoKey(kid) {
+  const now = Date.now();
+  const cached = _cryptoKeyCache.get(kid);
+  if (cached && now < cached.exp) return cached.key;
+
+  if (!_jwksCache.keys.length || now >= _jwksCache.exp) {
+    const res = await fetch(JWKS_URL);
+    if (!res.ok) throw new Error('No se pudo obtener JWKS de Google');
+    const maxAge = Number(res.headers.get('cache-control')?.match(/max-age=(\d+)/)?.[1] || 300);
+    const body = await res.json();
+    _jwksCache = { keys: body.keys || [], exp: now + maxAge * 1000 };
+  }
+
+  const jwk = _jwksCache.keys.find((k) => k.kid === kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  _cryptoKeyCache.set(kid, { key, exp: _jwksCache.exp });
+  return key;
+}
+
+async function verificarGestorFirebase(request, projectId) {
+  const authHdr = request.headers.get('Authorization') || '';
+  const token = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
+  if (!token) return null;
+
+  const partes = token.split('.');
+  if (partes.length !== 3) return null;
+  let header, payload;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64uToBytes(partes[0])));
+    payload = JSON.parse(new TextDecoder().decode(b64uToBytes(partes[1])));
+  } catch {
+    return null;
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    header.alg !== 'RS256' ||
+    !header.kid ||
+    payload.aud !== projectId ||
+    payload.iss !== `https://securetoken.google.com/${projectId}` ||
+    !payload.sub ||
+    Number(payload.exp || 0) <= nowSec
+  ) {
+    return null;
+  }
+
+  const pubKey = await getGoogleCryptoKey(header.kid);
+  if (!pubKey) return null;
+
+  const okSig = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pubKey, b64uToBytes(partes[2]), new TextEncoder().encode(`${partes[0]}.${partes[1]}`));
+  if (!okSig) return null;
+
+  const now = Date.now();
+  const rolHit = _rolCache.get(payload.sub);
+  if (rolHit && now < rolHit.exp) {
+    return ROLES_VALIDOS.has(rolHit.rol) ? { uid: payload.sub, rol: rolHit.rol, email: payload.email || '' } : null;
+  }
+
+  const appCheckToken = (request.headers.get('X-Firebase-AppCheck') || '').trim();
+  const fsHeaders = { Authorization: `Bearer ${token}` };
+  if (appCheckToken) fsHeaders['X-Firebase-AppCheck'] = appCheckToken;
+
+  const fsUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/smiles/${encodeURIComponent(payload.sub)}`;
+  const fsRes = await fetch(fsUrl, { headers: fsHeaders });
+  if (!fsRes.ok) return null;
+  const doc = await fsRes.json();
+  const rol = String(doc?.fields?.rol?.stringValue || '').toLowerCase();
+  if (_rolCache.size > 50) _rolCache.clear();
+  _rolCache.set(payload.sub, { rol, exp: now + 300_000 });
+  return ROLES_VALIDOS.has(rol) ? { uid: payload.sub, rol, email: payload.email || '' } : null;
+}
+
+// =============================================================================
+// GALERÍA NATIVA EN R2 (0 Tabla en D1)
+// =============================================================================
+async function leerGaleriaR2(env) {
+  if (!env?.MEDIA) return [];
+  try {
+    const metaObj = await env.MEDIA.get(GALERIA_META_KEY);
+    if (metaObj) {
+      const lista = await metaObj.json().catch(() => []);
+      if (Array.isArray(lista)) return lista;
+    }
+    const list = await env.MEDIA.list({ limit: 200, include: ['customMetadata'] });
+    return (list.objects || [])
+      .filter((o) => !o.key.startsWith('_meta/'))
+      .map((o) => ({
+        id: o.customMetadata?.id || o.key,
+        nombre: o.key.split('/').pop() || o.key,
+        titulo: o.customMetadata?.titulo || o.key.split('/').pop() || 'Fotografía',
+        alt: o.customMetadata?.alt || '',
+        url: `/media/${o.key}`,
+        categoria: o.customMetadata?.categoria || 'otros',
+        pesoKb: Math.max(1, Math.round((o.size || 38000) / 1024)),
+        dimensiones: o.customMetadata?.dimensiones || 'Optimizado WebP',
+        pin: o.customMetadata?.pin === '1',
+        estado: 'activo',
+        fechaSubida: o.uploaded ? new Date(o.uploaded).toISOString().slice(0, 10) : '',
+        actualizado: o.uploaded ? new Date(o.uploaded).toISOString() : ''
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function guardarGaleriaR2(env, items = []) {
+  if (!env?.MEDIA) return [];
+  await env.MEDIA.put(GALERIA_META_KEY, JSON.stringify(items), {
+    httpMetadata: { contentType: 'application/json; charset=utf-8' }
+  });
+  return items;
+}
+
+// =============================================================================
+// 1. ENDPOINTS PÚBLICOS (/api/public/*)
+// =============================================================================
+async function leerBootstrapD1(env) {
+  let negBatch, srvBatch, blgBatch;
+  try {
+    [negBatch, srvBatch, blgBatch] = await env.DB.batch([
+      env.DB.prepare(`SELECT * FROM negocio`),
+      env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`),
+      env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`)
+    ]);
+  } catch (err) {
+    if (String(err?.message || err).includes('no such table')) {
+      await prepararBaseD1(env.DB, true);
+    }
+  }
+
+  const galeriaAll = await leerGaleriaR2(env);
+  const allPubs = blgBatch?.results || [];
+  return {
+    ok: true,
+    negocio: armarNegocioDesdeFilas(negBatch?.results || []),
+    servicios: armarServiciosDesdeFilas(srvBatch?.results || []),
+    blogs: allPubs.filter((r) => (r.tipo || 'blog') === 'blog').map(filaBlogAPost),
+    noticias: armarNoticiasDesdeFilas(allPubs.filter((r) => r.tipo === 'noticia')),
+    galeria: (galeriaAll || []).filter((g) => g && g.estado !== 'eliminado'),
+    ts: Date.now()
+  };
+}
+
+async function handlePublicBootstrap(request, env, url, ctx) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+
+  const cacheKey = buildPublicCacheReq(url.origin);
+  const freshParam = url.searchParams.get('fresh') === '1';
+
+  if (!freshParam) {
+    const hit = await safeCacheMatch(cacheKey);
+    if (hit) {
+      const res = new Response(hit.body, hit);
+      res.headers.set('X-Psi-Cache', 'HIT');
+      return res;
+    }
+  }
+
+  const payload = await leerBootstrapD1(env);
+  const response = json(payload, 200, { 'Cache-Control': freshParam ? 'no-store' : PUB_CACHE_CC, 'X-Psi-Cache': 'MISS' });
+
+  if (!freshParam) {
+    const saveTask = safeCachePut(cacheKey, response.clone());
+    if (ctx?.waitUntil) ctx.waitUntil(saveTask);
+    else await saveTask;
+  }
+  return response;
+}
+
+async function handlePublicBlogStats(request, env, url, ctx) {
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+  await prepararBaseD1(env.DB);
+
+  if (request.method === 'GET') {
+    const id = String(url.searchParams.get('id') || '').trim().slice(0, 80);
+    if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+    const row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(id, id, id).first();
+    if (!row) return json({ ok: false, error: 'Artículo no encontrado' }, 404);
+    return json({ ok: true, id: row.id, vistas: Number(row.vistas || 0), likes: Number(row.likes || 0) });
+  }
+
+  if (request.method === 'POST') {
+    if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+    const body = await request.json().catch(() => null);
+    const rawId = String(body?.id || '').trim().slice(0, 80);
+    const accion = String(body?.accion || '').trim().toLowerCase();
+    if (!rawId || !['vista', 'like', 'unlike'].includes(accion)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
+
+    const row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(rawId, rawId, rawId).first();
+    if (!row) return json({ ok: false, error: 'Artículo no encontrado' }, 404);
+
+    const sql = accion === 'vista'
+      ? `UPDATE blogs SET vistas = COALESCE(vistas, 0) + 1 WHERE id = ? RETURNING id, vistas, likes`
+      : accion === 'like'
+      ? `UPDATE blogs SET likes = COALESCE(likes, 0) + 1 WHERE id = ? RETURNING id, vistas, likes`
+      : `UPDATE blogs SET likes = MAX(0, COALESCE(likes, 0) - 1) WHERE id = ? RETURNING id, vistas, likes`;
+    const upd = await env.DB.prepare(sql).bind(row.id).first();
+    if (ctx?.waitUntil) ctx.waitUntil(purgePublicCache(url.origin));
+    return json({ ok: true, id: row.id, vistas: Number(upd?.vistas ?? row.vistas), likes: Number(upd?.likes ?? row.likes) });
+  }
+  return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
+async function handlePublicFormularios(request, env, url) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
+  if (String(body.website || '').trim()) return json({ ok: true, id: 'ok', codigo: 'OK' }, 201);
+
+  await prepararBaseD1(env.DB);
+  const res = await crearFormularioD1(env.DB, body);
+  return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo } : { ok: false, error: res.error }, res.status);
+}
+
+async function handlePublicCitaSolicitud(request, env, url) {
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+  await prepararBaseD1(env.DB);
+
+  if (request.method === 'GET') {
+    const fecha = String(url.searchParams.get('fecha') || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ ok: false, error: 'Fecha inválida (YYYY-MM-DD)' }, 400);
+    const { results } = await env.DB.prepare(`SELECT hora_cita FROM citas WHERE fecha_cita = ? AND estado != 'descartada'`).bind(fecha).all();
+    return json({ ok: true, fecha, ocupadas: [...new Set((results || []).map((r) => r.hora_cita).filter(Boolean))] });
+  }
+
+  if (request.method === 'POST') {
+    if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
+    if (String(body.website || '').trim()) return json({ ok: true, id: 'ok', codigo: 'CITA-OK' }, 201);
+
+    const res = await crearSolicitudCitaD1(env.DB, body);
+    return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo, fecha_cita: res.fecha_cita, hora_cita: res.hora_cita } : { ok: false, error: res.error }, res.status);
+  }
+  return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
+// =============================================================================
+// 2. ENDPOINTS DE GESTIÓN PRIVADA (/api/gestor/*)
+// =============================================================================
+async function handleGestorRecurso(request, env, url, ctx, recurso) {
+  if (request.method !== 'GET' && !esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+  const projectId = env.FIREBASE_PROJECT_ID || 'psicologiawii';
+  const gestor = await verificarGestorFirebase(request, projectId).catch(() => null);
+  if (!gestor) return json({ ok: false, error: 'No autorizado' }, 401);
+
+  if (recurso === 'redeploy' && request.method === 'POST') {
+    const disparado = dispararRedeploySelectivo(env, ctx, 'redeploy', true);
+    return json({ ok: true, disparado });
+  }
+
+  if (recurso === 'galeria') {
+    if (request.method === 'GET') return json({ ok: true, items: await leerGaleriaR2(env) });
+    if (request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
+      if (Array.isArray(body.items)) {
+        await guardarGaleriaR2(env, body.items);
+        await purgePublicCache(url.origin);
+        return json({ ok: true, total: body.items.length });
+      }
+      const actual = await leerGaleriaR2(env);
+      const item = body.datos || body;
+      const idx = actual.findIndex((x) => x.id === item.id);
+      if (idx >= 0) actual[idx] = { ...actual[idx], ...item };
+      else actual.unshift(item);
+      await guardarGaleriaR2(env, actual);
+      await purgePublicCache(url.origin);
+      return json({ ok: true, datos: item, total: actual.length });
+    }
+    if (request.method === 'DELETE') {
+      const id = String(url.searchParams.get('id') || '').trim();
+      if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+      const actual = await leerGaleriaR2(env);
+      const target = actual.find((x) => x.id === id);
+      if (target?.url?.startsWith('/media/') && env.MEDIA) {
+        const key = cleanMediaKey(target.url.slice('/media/'.length));
+        if (key) await env.MEDIA.delete(key).catch(() => {});
+      }
+      await guardarGaleriaR2(env, actual.filter((x) => x.id !== id));
+      await purgePublicCache(url.origin);
+      return json({ ok: true, id });
+    }
+    return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  }
+
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+  await prepararBaseD1(env.DB);
+
+  if (recurso === 'formularios' || recurso === 'forms') {
+    if (request.method === 'GET') {
+      const tipo = String(url.searchParams.get('tipo') || '').trim().toLowerCase();
+      const stmt = FORM_TIPOS.has(tipo)
+        ? env.DB.prepare(`SELECT * FROM forms WHERE tipo = ? ORDER BY creado DESC LIMIT 200`).bind(tipo)
+        : env.DB.prepare(`SELECT * FROM forms ORDER BY creado DESC LIMIT 200`);
+      const { results } = await stmt.all();
+      return json({ ok: true, items: (results || []).map(normalizarFilaForm) });
+    }
+    if (request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const id = String(body?.id || '').trim();
+      const estado = String(body?.estado || '').trim().toLowerCase();
+      if (!id || !ESTADOS_GESTION.has(estado)) return json({ ok: false, error: 'Datos inválidos' }, 400);
+      await env.DB.prepare(`UPDATE forms SET estado = ?, actualizado = ? WHERE id = ?`).bind(estado, Date.now(), id).run();
+      return json({ ok: true, id, estado });
+    }
+    if (request.method === 'DELETE') {
+      const id = String(url.searchParams.get('id') || '').trim();
+      if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+      await env.DB.prepare(`DELETE FROM forms WHERE id = ?`).bind(id).run();
+      return json({ ok: true, id });
+    }
+  }
+
+  if (recurso === 'citas-solicitudes' || recurso === 'citas') {
+    if (request.method === 'GET') {
+      const estado = String(url.searchParams.get('estado') || '').trim().toLowerCase();
+      const stmt = ESTADOS_GESTION.has(estado)
+        ? env.DB.prepare(`SELECT * FROM citas WHERE estado = ? ORDER BY creado DESC LIMIT 200`).bind(estado)
+        : env.DB.prepare(`SELECT * FROM citas ORDER BY CASE estado WHEN 'pendiente' THEN 0 WHEN 'confirmada' THEN 1 ELSE 2 END, creado DESC LIMIT 200`);
+      const { results } = await stmt.all();
+      return json({ ok: true, solicitudes: results || [] });
+    }
+    if (request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const id = String(body?.id || '').trim();
+      const estado = String(body?.estado || 'confirmada').trim().toLowerCase();
+      if (!id || !ESTADOS_GESTION.has(estado)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
+      await env.DB.prepare(
+        `UPDATE citas SET estado = ?, cliente_uid = COALESCE(NULLIF(?, ''), cliente_uid), cita_oficial_id = COALESCE(NULLIF(?, ''), cita_oficial_id), actualizado = ? WHERE id = ?`
+      ).bind(estado, String(body?.cliente_uid || ''), String(body?.cita_oficial_id || ''), Date.now(), id).run();
+      return json({ ok: true, id, estado });
+    }
+    if (request.method === 'DELETE') {
+      const id = String(url.searchParams.get('id') || '').trim();
+      if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+      await env.DB.prepare(`DELETE FROM citas WHERE id = ?`).bind(id).run();
+      return json({ ok: true, id });
+    }
+  }
+
+  if (request.method === 'GET') {
+    if (recurso === 'negocio') {
+      const { results } = await env.DB.prepare(`SELECT * FROM negocio`).all();
+      return json({ ok: true, datos: armarNegocioDesdeFilas(results || []) });
+    }
+    if (recurso === 'servicios') {
+      const { results } = await env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`).all();
+      return json({ ok: true, items: armarServiciosDesdeFilas(results || []) });
+    }
+    if (recurso === 'blogs') {
+      const { results } = await env.DB.prepare(`SELECT * FROM blogs WHERE tipo = 'blog' ORDER BY pin DESC, creado DESC`).all();
+      return json({ ok: true, items: (results || []).map(filaBlogAPost) });
+    }
+    if (recurso === 'noticias') {
+      const { results } = await env.DB.prepare(`SELECT * FROM blogs WHERE tipo = 'noticia' ORDER BY pin DESC, actualizado DESC`).all();
+      return json({ ok: true, items: armarNoticiasDesdeFilas(results || []) });
+    }
+  }
+
+  if (request.method === 'POST') {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
+    const guardarFn = { negocio: guardarNegocioD1, servicios: guardarServicioD1, blogs: guardarBlogD1, noticias: guardarNoticiaD1 }[recurso];
+    if (!guardarFn) return json({ ok: false, error: 'Recurso no soportado' }, 400);
+
+    const lista = Array.isArray(body.items) ? body.items : [body.datos || body];
+    const resultados = [];
+    for (const item of lista) {
+      if (item && typeof item === 'object') resultados.push(await guardarFn(env.DB, item, gestor.uid));
+    }
+    await purgePublicCache(url.origin);
+    const redeploy = dispararRedeploySelectivo(env, ctx, recurso);
+    return json({ ok: true, datos: resultados[0] || null, total: resultados.length, redeploy });
+  }
+
+  if (request.method === 'DELETE') {
+    const id = String(url.searchParams.get('id') || '').trim();
+    if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+    if (recurso === 'negocio') return json({ ok: false, error: 'No se puede eliminar negocio principal' }, 400);
+    if (recurso === 'servicios') await env.DB.prepare(`DELETE FROM servicios WHERE id = ?`).bind(id).run();
+    else if (recurso === 'noticias') await env.DB.prepare(`DELETE FROM blogs WHERE tipo = 'noticia' AND (id = ? OR lang_id = ?)`).bind(id, id).run();
+    else if (recurso === 'blogs') await env.DB.prepare(`DELETE FROM blogs WHERE id = ?`).bind(id).run();
+    await purgePublicCache(url.origin);
+    const redeploy = dispararRedeploySelectivo(env, ctx, recurso);
+    return json({ ok: true, id, redeploy });
+  }
+
+  return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
+// =============================================================================
+// 3. R2 MEDIA PÚBLICO & PRIVADO (/media/* y /api/gestor/media)
+// =============================================================================
+async function handlePublicMedia(request, env, url, ctx) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 });
+  const key = cleanMediaKey(url.pathname.slice('/media/'.length));
+  if (!key || key.startsWith('_meta/') || !env.MEDIA) return new Response('Not Found', { status: 404 });
+
+  const cacheReq = new Request(`${url.origin}/media/${key}`, { method: 'GET' });
+  const hit = await safeCacheMatch(cacheReq);
+  if (hit) return request.method === 'HEAD' ? new Response(null, { status: hit.status, headers: hit.headers }) : hit;
+
+  const obj = await env.MEDIA.get(key);
+  if (!obj) return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  if (!headers.get('content-type')) headers.set('content-type', 'image/webp');
+  headers.set('etag', obj.httpEtag);
+  headers.set('cache-control', MEDIA_CACHE_CC);
+
+  const res = new Response(request.method === 'HEAD' ? null : obj.body, { status: 200, headers });
+  if (request.method === 'GET') {
+    const saveTask = safeCachePut(cacheReq, res.clone());
+    if (ctx?.waitUntil) ctx.waitUntil(saveTask);
+    else await saveTask;
+  }
+  return res;
+}
+
+async function handleGestorMedia(request, env, url) {
+  if (request.method !== 'GET' && !esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+  if (!env.MEDIA) return json({ ok: false, error: 'Bucket R2 MEDIA no configurado' }, 500);
+  const gestor = await verificarGestorFirebase(request, env.FIREBASE_PROJECT_ID || 'psicologiawii').catch(() => null);
+  if (!gestor) return json({ ok: false, error: 'No autorizado' }, 401);
+
+  if (request.method === 'GET') {
+    const prefix = cleanMediaKey(url.searchParams.get('prefix') || '');
+    const list = await env.MEDIA.list({ prefix, limit: 200 });
+    return json({
+      ok: true,
+      objetos: (list.objects || []).filter((o) => !o.key.startsWith('_meta/')).map((o) => ({ key: o.key, url: `/media/${o.key}`, size: o.size, uploaded: o.uploaded }))
+    });
+  }
+
+  if (request.method === 'POST') {
+    const form = await request.formData().catch(() => null);
+    const file = form?.get('file');
+    if (!(file instanceof Blob)) return json({ ok: false, error: 'Archivo requerido (campo file)' }, 400);
+    if (file.size <= 0 || file.size > MAX_MEDIA_BYTES) return json({ ok: false, error: 'Tamaño máximo permitido: 6 MB' }, 400);
+    const mime = String(file.type || 'image/webp').toLowerCase();
+    if (!MIME_MEDIA_OK.has(mime)) return json({ ok: false, error: 'Solo se permiten imágenes (WebP/PNG/JPG/AVIF)' }, 400);
+
+    const ext = mime.includes('svg') ? 'svg' : mime.includes('png') ? 'png' : mime.includes('jpeg') ? 'jpg' : mime.includes('avif') ? 'avif' : 'webp';
+    const rawKey = String(form?.get('key') || '').trim();
+    const carpeta = cleanMediaKey(String(form?.get('carpeta') || 'general')) || 'general';
+    const baseName = cleanMediaKey(String(form?.get('nombre') || '')).replace(/\//g, '-').slice(0, 48);
+    const uid = `${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 6)}`;
+    const key = rawKey ? cleanMediaKey(rawKey) : `${carpeta}/${baseName ? `${baseName}-` : ''}${uid}.${ext}`;
+
+    await env.MEDIA.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: mime, cacheControl: MEDIA_CACHE_CC } });
+    try { await getEdgeCache()?.delete(new Request(`${url.origin}/media/${key}`, { method: 'GET' })); } catch {}
+    return json({ ok: true, key, url: `/media/${key}`, size: file.size });
+  }
+
+  if (request.method === 'DELETE') {
+    const key = cleanMediaKey(url.searchParams.get('key') || '');
+    if (!key || key.startsWith('_meta/')) return json({ ok: false, error: 'Parámetro key requerido' }, 400);
+    await env.MEDIA.delete(key);
+    try { await getEdgeCache()?.delete(new Request(`${url.origin}/media/${key}`, { method: 'GET' })); } catch {}
+    return json({ ok: true, key });
+  }
+
+  return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
+async function handlePublicAi(request, env, url) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+  const apiKey = String(env?.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return json({ ok: false, error: 'GEMINI_API_KEY no configurada en el Worker' }, 503);
+
+  const body = await request.json().catch(() => null);
+  const prompt = String(body?.prompt || '').trim();
+  if (!prompt || prompt.length > 24000) return json({ ok: false, error: 'Prompt inválido o demasiado extenso' }, 400);
+
+  const systemInstruction = String(body?.systemInstruction || '').trim();
+  const responseMimeType = body?.responseMimeType === 'application/json' ? 'application/json' : 'text/plain';
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.2, responseMimeType }
+  };
+  if (systemInstruction) payload.systemInstruction = { parts: [{ text: systemInstruction.slice(0, 8000) }] };
+
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return json({ ok: false, error: data?.error?.message || `Error Gemini (${res.status})` }, res.status);
+  const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+  if (!text) return json({ ok: false, error: 'Gemini no devolvió ninguna respuesta válida' }, 502);
+  return json({ ok: true, text });
+}
+
+// =============================================================================
+// 4. ROUTER PRINCIPAL WORKER
+// =============================================================================
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (path.startsWith('/media/')) return handlePublicMedia(request, env, url, ctx);
+
+    if (path === '/api/ai') return handlePublicAi(request, env, url);
+    if (path === '/api/public/psicologiawii') return handlePublicBootstrap(request, env, url, ctx);
+    if (path === '/api/public/blogs/stats') return handlePublicBlogStats(request, env, url, ctx);
+    if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
+    if (path === '/api/public/citas' || path === '/api/public/cita-solicitud') return handlePublicCitaSolicitud(request, env, url);
+
+    if (path === '/api/gestor/media') return handleGestorMedia(request, env, url);
+    if (path.startsWith('/api/gestor/')) {
+      const recurso = path.slice('/api/gestor/'.length).replace(/\/+$/, '');
+      if (RECURSOS_GESTOR.has(recurso)) return handleGestorRecurso(request, env, url, ctx, recurso);
+    }
+
+    if (path.startsWith('/api/')) return json({ ok: false, error: 'Not found' }, 404);
+    return env.ASSETS.fetch(request);
+  }
+};

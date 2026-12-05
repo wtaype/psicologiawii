@@ -2,10 +2,12 @@
 // Plantilla de registro, sanitizacion, validaciones y creacion de cuenta bajo demanda
 // Capa de Autenticación Universal
 
-import { wiSpin, Mensaje, wiTip, wiRateLimit } from '../../../core/widev/widev.js';
+import { wiSpin, Mensaje, wiTip, wiRateLimit } from '@widev';
 import { entrar } from '../sesion.js';
 import { campo, mapearErrorAuth } from './ingresar.js';
-import { t } from '../idioma/idioma.js';
+import { getFeatureLang, getIdiomaActivo } from '@idioma';
+const authLocales = import.meta.glob('../idioma/*.json', { eager: true, import: 'default' });
+const t = () => getFeatureLang(authLocales, getIdiomaActivo());
 import { camposRegistro } from '../data/campos.js';
 import { loadFirebaseAuth, loadFirebaseDb } from '../firebaseAuthLoader.js';
 import { datosNegocio, configurarSistema } from '@/negocio.js';
@@ -229,7 +231,7 @@ export const registrarUsuario = async (btn) => {
     const { user } = await createUserWithEmailAndPassword(auth, datos.regEmail, datos.regPassword);
 
     const imgEmail = getAvatarDefault();
-    const { avatar: calcIniciales } = await import('../../../core/widev/nombre.js');
+    const { avatar: calcIniciales } = await import('@widev/nombre.js');
     const nombreCompleto = `${datos.regNombre} ${datos.regApellidos}`.trim();
     const iniciales = calcIniciales(nombreCompleto || datos.regUsuario);
     const { generarSiguienteSmileId } = await import('../lib/smileId.js');

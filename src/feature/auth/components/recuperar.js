@@ -2,9 +2,11 @@
 // Vistas y llamadas para recuperacion de contrasenas olvidadas bajo demanda
 // Capa de Autenticación Universal
 
-import { wiSpin, Mensaje } from '../../../core/widev/widev.js';
+import { wiSpin, Mensaje } from '@widev';
 import { campo, mapearErrorAuth } from './ingresar.js';
-import { t } from '../idioma/idioma.js';
+import { getFeatureLang, getIdiomaActivo } from '@idioma';
+const authLocales = import.meta.glob('../idioma/*.json', { eager: true, import: 'default' });
+const t = () => getFeatureLang(authLocales, getIdiomaActivo());
 import { loadFirebaseAuth, loadFirebaseDb } from '../firebaseAuthLoader.js';
 import { datosNegocio, configurarSistema } from '@/negocio.js';
 

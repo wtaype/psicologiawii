@@ -2,7 +2,26 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "psicologiawii",
   "compatibility_date": "2026-10-22",
+  "main": "worker.js",
+  "keep_vars": true,
   "assets": {
-    "directory": "./dist"
-  }
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "FIREBASE_PROJECT_ID": "psicologiawii"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "psicologiawii-db",
+      "database_id": "fc9ab15f-bf3e-4587-a48e-7d9068fc788e"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "psicologiawii-media"
+    }
+  ]
 }

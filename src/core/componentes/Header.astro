@@ -1,9 +1,9 @@
 ---
 // src/core/componentes/Header.astro
 // Header principal con autenticación y agendamiento · Consultorio Psicológico América
-import app from '../../app.js';
-import { datosNegocio } from '../../negocio.js';
-import { app as appNombre, linkweb } from '../../wii.js';
+import app from '@/app.js';
+import { datosNegocio } from '@/negocio.js';
+import { app as appNombre, linkweb } from '@wii';
 import { getI18n, IDIOMAS, buildRuta, type Idioma } from '../idioma/idioma';
 
 interface Props {
@@ -370,18 +370,15 @@ const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${wsMsgHeader}`
         })();
       </script>
 
-      <!-- Botón AGENDAR CITA (Directo a WhatsApp sin modal) -->
+      <!-- Botón AGENDAR (/citas) -->
       {!esPersonal && (
         <a 
-          href={whatsappDirectLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="header-btn-order desktop-only" 
-          title="Agendar Consulta por WhatsApp"
+          href={buildRuta('/citas', idioma)}
+          class="header-btn-order header-btn-agendar desktop-only" 
+          title={idioma === 'en' ? 'Schedule Appointment' : 'Agendar Cita Online'}
           style="display: inline-flex; cursor: pointer; text-decoration: none;"
-          data-negocio-ws-link
         >
-          <i class="fa-brands fa-whatsapp"></i> <span>{t.pedir}</span>
+          <i class="fa-solid fa-calendar-check"></i> <span>{t.pedir}</span>
         </a>
       )}
 

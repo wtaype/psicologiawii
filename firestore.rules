@@ -11,7 +11,7 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    // 1. Usuarios y Perfiles de Acceso (smiles)
+    // 1. Usuarios y Perfiles de Acceso (smiles) — Bóveda privada (App Check Enforced)
     match /smiles/{uid} {
       allow get: if esDueno(uid) || esPersonal();
       allow list: if esPersonal() || request.query.limit == 1;
@@ -24,57 +24,16 @@ service cloud.firestore {
       allow delete: if esPersonal();
     }
 
-    // 2. Portal Consolidado del Paciente (cliente/{uid}: citas, certificados, sesiones, perfil)
+    // 2. Portal Consolidado del Paciente (cliente/{uid}: perfil, citas, certificados, invitados, ajustes, plantillas)
     match /cliente/{uid} {
       allow read: if esDueno(uid) || esPersonal();
       allow create, update: if esPersonal() || esDueno(uid);
       allow delete: if esPersonal();
     }
 
-    // 3. Configuración Maestra del Consultorio (negocio)
-    match /negocio/{id} {
-      allow read: if true;
-      allow write: if esPersonal();
-    }
-
-    // 4. Catálogo de Especialidades y Talleres (servicios)
-    match /servicios/{id} {
-      allow read: if true;
-      allow write: if esPersonal();
-    }
-
-    // 5. Artículos Clínicos y Guías SEO (blogs)
-    match /blogs/{id} {
-      allow read: if true;
-      allow create, delete: if esPersonal();
-      allow update: if esPersonal() || (
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vistas', 'likes']) &&
-        request.resource.data.vistas >= resource.data.vistas &&
-        request.resource.data.likes >= 0
-      );
-    }
-
-    // 6. Noticias, Novedades y Flyers (noticias — reemplazo anti-AdBlock de anuncios)
-    match /noticias/{id} {
-      allow read: if true;
-      allow write: if esPersonal();
-    }
-
-    // 7. Galería Multimedia WebP (galeria)
-    match /galeria/{id} {
-      allow read: if true;
-      allow write: if esPersonal();
-    }
-
-    // 8. Libro de Reclamaciones y Feedback Público
-    match /reclamaciones/{id} {
-      allow create: if true;
-      allow read, update, delete: if esPersonal();
-    }
-
-    match /feedbacks/{id} {
-      allow create: if true;
-      allow read, update, delete: if esPersonal();
+    // Todo lo demás queda cerrado explícitamente en Firestore (vive ahora en D1 + Edge Worker)
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

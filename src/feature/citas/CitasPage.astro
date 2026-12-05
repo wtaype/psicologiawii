@@ -1,0 +1,761 @@
+---
+// src/feature/citas/CitasPage.astro
+// Flujo directo /citas en 2 columnas (.conwii 85vw), wiSelect premium, chips Sáb/Dom y ficha de especialista
+import { datosNegocio } from '@/negocio.js';
+import citasCss from './citas.css?inline';
+
+interface Props {
+  idioma?: string;
+}
+
+const { idioma = 'es' } = Astro.props;
+const esEn = idioma === 'en';
+
+const serviciosDB = (datosNegocio.productos || []).filter((p: any) => p && p.activo !== false);
+const consultaDefault = {
+  id: 'consulta-psicologica',
+  nombre: esEn ? 'Psychological Consultation (First Session)' : 'Consulta de Psicología'
+};
+
+const opcionesServicio = [
+  consultaDefault,
+  ...serviciosDB.map((srv: any) => ({
+    id: srv.id,
+    nombre: esEn ? (srv.nombreEn || srv.nombre) : srv.nombre
+  }))
+];
+
+const formatIso = (d: Date) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const addDays = (base: Date, days: number) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + days);
+
+const hoyDate = new Date();
+const hoyIso = formatIso(hoyDate);
+const mananaIso = formatIso(addDays(hoyDate, 1));
+const pasadoIso = formatIso(addDays(hoyDate, 2));
+
+const getNextWeekday = (targetDay: number) => {
+  let diff = (targetDay - hoyDate.getDay() + 7) % 7;
+  if (diff === 0) diff = 7;
+  return addDays(hoyDate, diff);
+};
+
+const sabDate = getNextWeekday(6);
+const domDate = getNextWeekday(0);
+const sabIso = formatIso(sabDate);
+const domIso = formatIso(domDate);
+const fmtDiaNum = (d: Date) => String(d.getDate()).padStart(2, '0');
+
+const quickDatesRaw = [
+  { iso: hoyIso, label: esEn ? 'Today' : 'Hoy', wk: false },
+  { iso: mananaIso, label: esEn ? 'Tomorrow' : 'Mañana', wk: false },
+  ...(pasadoIso !== sabIso && pasadoIso !== domIso
+    ? [{ iso: pasadoIso, label: esEn ? 'In 2 days' : 'Pasado', wk: false }]
+    : []),
+  { iso: sabIso, label: esEn ? `Sat ${fmtDiaNum(sabDate)}` : `Sábado ${fmtDiaNum(sabDate)}`, wk: true },
+  { iso: domIso, label: esEn ? `Sun ${fmtDiaNum(domDate)}` : `Domingo ${fmtDiaNum(domDate)}`, wk: true }
+];
+const seenDates = new Set<string>();
+const quickDates = quickDatesRaw.filter(q => {
+  if (seenDates.has(q.iso)) return false;
+  seenDates.add(q.iso);
+  return true;
+});
+
+const correoWorkerUrl = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com').trim().replace(/\/+$/, '');
+const wsNumero = datosNegocio.whatsappLimpio || '51960332958';
+const fotoPsicologa = datosNegocio.imgHero || '/imgwii/hero.webp';
+const bioPsicologa = esEn
+  ? (datosNegocio.raw?.identidad?.bio?.en || 'Clinical psychologist licensed by C.Ps.P. 49425. A safe, warm and confidential space to listen and guide you.')
+  : (datosNegocio.bio || 'Psicóloga clínica y colegiada por el Colegio de Psicólogos del Perú (C.Ps.P. 49425). Un espacio seguro, cercano y confidencial para acompañarte.');
+
+const horariosBloques = ['09:00', '10:30', '12:00', '15:00', '16:30', '18:00', '19:30', '20:30'];
+
+const t = esEn
+  ? {
+      badge: 'Confidential Online & In-Person',
+      titulo: 'Schedule Your Appointment',
+      subtitulo: 'Choose your consultation type, pick your date and send your details directly.',
+      sec1: '1. Consultation & Date',
+      lblServicio: 'Service / Consultation Type *',
+      searchSrv: 'Search service...',
+      lblModalidad: 'Modality *',
+      modMeet: 'Virtual · Google Meet',
+      modMeetSub: 'Confidential video call',
+      modPresencial: 'In-Person · Lima',
+      modPresencialSub: datosNegocio.distritoSede || 'Villa El Salvador',
+      lblFecha: 'Appointment Date *',
+      lblHora: 'Available Time *',
+      sec2: '2. Your Contact Details',
+      authMsg: 'Active patient session detected — saved directly to your /cliente portal.',
+      lblNombre: 'Full Name *',
+      lblEmail: 'Email Address *',
+      lblTel: 'Phone / WhatsApp *',
+      lblMensaje: 'Message or Brief Reason (optional)',
+      phNombre: 'e.g. Carla Mendoza',
+      phEmail: 'you@example.com',
+      phTel: '+51 999 888 777',
+      phMensaje: 'Tell us briefly what you want to work on...',
+      btnEnviar: 'Confirm & Send Request',
+      sending: 'Sending request...',
+      progTitle: 'Your Booking Progress',
+      step1: 'Service & Modality',
+      step2: 'Date & Time',
+      step3: 'Contact Details',
+      step4: 'Confirmation',
+      pend: 'Pending',
+      readySend: 'Ready to submit',
+      confirmed: 'Confirmed!',
+      trustEsp: `Care with ${datosNegocio.especialista} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
+      trustPriv: '100% private clinical confidentiality.',
+      espTag: 'Who will accompany you',
+      espRole: `${datosNegocio.getTitulo(idioma)} · ${datosNegocio.getGrado(idioma)} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
+      espChips: ['Psychological Consultation', 'Anxiety & Stress', 'Couples Therapy', 'Child & Teen', 'ADHD / ASD Screening'],
+      okTitle: 'Appointment Request Sent!',
+      okDesc: 'We received your schedule request and notified the clinic. You will receive confirmation shortly.',
+      btnWs: 'Notify on WhatsApp',
+      btnPrint: 'Print',
+      btnNew: 'Schedule another'
+    }
+  : {
+      badge: 'Atención Virtual y Presencial',
+      titulo: 'Agenda tu Cita',
+      subtitulo: 'Selecciona el tipo de atención, fecha disponible y envía tus datos en segundos.',
+      sec1: '1. Tipo de Atención y Horario',
+      lblServicio: 'Servicio / Especialidad *',
+      searchSrv: 'Buscar consulta o taller...',
+      lblModalidad: 'Modalidad *',
+      modMeet: 'Virtual · Google Meet',
+      modMeetSub: 'Sesión online confidencial',
+      modPresencial: 'Presencial · Lima',
+      modPresencialSub: datosNegocio.distritoSede || 'Villa El Salvador',
+      lblFecha: 'Fecha de Cita *',
+      lblHora: 'Horario Disponible *',
+      sec2: '2. Tus Datos y Mensaje',
+      authMsg: 'Sesión activa de paciente — tu cita también se guardará directo en /cliente.',
+      lblNombre: 'Nombre Completo *',
+      lblEmail: 'Correo Electrónico *',
+      lblTel: 'Teléfono / WhatsApp *',
+      lblMensaje: 'Mensaje o motivo breve (opcional)',
+      phNombre: 'Ej. Carlos Mendoza Quispe',
+      phEmail: 'correo@ejemplo.com',
+      phTel: '960332958',
+      phMensaje: 'Cuéntanos brevemente tu motivo de consulta...',
+      btnEnviar: 'Confirmar y Enviar Cita',
+      sending: 'Enviando solicitud...',
+      progTitle: 'Avance de tu Cita',
+      step1: 'Servicio y Modalidad',
+      step2: 'Fecha y Hora',
+      step3: 'Tus Datos',
+      step4: 'Confirmación',
+      pend: 'Por completar',
+      readySend: 'Listo para enviar',
+      confirmed: '¡Confirmada!',
+      trustEsp: `Atención con ${datosNegocio.especialista} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
+      trustPriv: 'Confidencialidad clínica y ética profesional.',
+      espTag: 'Tu especialista asignada',
+      espRole: `${datosNegocio.getTitulo(idioma)} · ${datosNegocio.getGrado(idioma)} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
+      espChips: ['Consulta de Psicología', 'Ansiedad y Estrés', 'Terapia de Pareja', 'Infantil y Adolescentes', 'Descarte TDAH / TEA'],
+      okTitle: '¡Solicitud de Cita Enviada!',
+      okDesc: 'Registramos tu fecha y avisamos al consultorio por correo. Muy pronto te confirmaremos tu enlace de atención.',
+      btnWs: 'Avisar por WhatsApp',
+      btnPrint: 'Imprimir',
+      btnNew: 'Agendar otra cita'
+    };
+---
+
+<style is:global set:html={citasCss}></style>
+
+<section
+  class="conwii citas-conwii"
+  id="citasWizardShell"
+  data-worker={correoWorkerUrl}
+  data-ws={wsNumero}
+  data-lang={idioma}
+  data-sending={t.sending}
+  data-btn-txt={t.btnEnviar}
+  data-pend={t.pend}
+  data-ready={t.readySend}
+  data-confirmed={t.confirmed}
+  data-search-srv={t.searchSrv}
+>
+  <div class="citas-top-compact">
+    <div class="citas-title-wrap">
+      <h1>{t.titulo}</h1>
+      <p>{t.subtitulo}</p>
+    </div>
+    <span class="citas-top-badge">
+      <i class="fa-solid fa-shield-heart"></i> {t.badge}
+    </span>
+  </div>
+
+  <div class="citas-layout">
+    <!-- COLUMNA IZQUIERDA: FORMULARIO DIRECTO SIN TABS -->
+    <div class="citas-card">
+      <form id="formCitasDirecto" novalidate>
+        <input type="text" name="website" id="citasWebsiteTrap" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
+
+        <h2 class="citas-block-title">
+          <i class="fa-solid fa-calendar-days"></i> {t.sec1}
+        </h2>
+
+        <div class="citas-form-grid" style="margin-bottom: 1.5rem;">
+          <div class="citas-field is-full">
+            <label for="citasServicioSelect">{t.lblServicio}</label>
+            <select id="citasServicioSelect" name="servicio" class="citas-select" required>
+              {opcionesServicio.map((srv) => (
+                <option value={srv.id} data-nombre={srv.nombre}>{srv.nombre}</option>
+              ))}
+            </select>
+          </div>
+
+          <div class="citas-field is-full">
+            <label>{t.lblModalidad}</label>
+            <div class="citas-mod-row" id="citasModalidadRow">
+              <button type="button" class="citas-mod-btn is-selected" data-mod-val="Virtual Vía Google Meet">
+                <i class="fa-solid fa-video"></i>
+                <div>
+                  <strong>{t.modMeet}</strong>
+                  <span>{t.modMeetSub}</span>
+                </div>
+              </button>
+              <button type="button" class="citas-mod-btn" data-mod-val="Presencial Sede América">
+                <i class="fa-solid fa-hospital-user"></i>
+                <div>
+                  <strong>{t.modPresencial}</strong>
+                  <span>{t.modPresencialSub}</span>
+                </div>
+              </button>
+            </div>
+            <input type="hidden" id="citasModalidadVal" value="Virtual Vía Google Meet" />
+          </div>
+
+          <div class="citas-field">
+            <label for="citasFechaInput">{t.lblFecha}</label>
+            <input type="date" id="citasFechaInput" name="fecha" class="citas-input" min={hoyIso} value={mananaIso} required />
+            <div class="citas-quick-days">
+              {quickDates.map((q) => (
+                <button
+                  type="button"
+                  class={`citas-day-chip ${q.iso === mananaIso ? 'is-active' : ''} ${q.wk ? 'is-weekend' : ''}`}
+                  data-quick-date={q.iso}
+                >
+                  {q.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="citas-field">
+            <label>{t.lblHora}</label>
+            <div class="citas-hours-grid" id="citasHoursGrid">
+              {horariosBloques.map((hr, idx) => (
+                <button
+                  type="button"
+                  class={`citas-hour-btn ${idx === 4 ? 'is-selected' : ''}`}
+                  data-hour={hr}
+                >
+                  {hr}
+                </button>
+              ))}
+            </div>
+            <input type="hidden" id="citasHoraInput" value={horariosBloques[4]} />
+          </div>
+        </div>
+
+        <h2 class="citas-block-title">
+          <i class="fa-solid fa-user-check"></i> {t.sec2}
+        </h2>
+
+        <div class="citas-auth-pill" id="citasAuthPill" style="display:none;">
+          <i class="fa-solid fa-circle-check"></i>
+          <span>{t.authMsg}</span>
+        </div>
+
+        <div class="citas-form-grid">
+          <div class="citas-field is-full">
+            <label for="citasNombre">{t.lblNombre}</label>
+            <input type="text" id="citasNombre" name="nombre" class="citas-input" required placeholder={t.phNombre} />
+          </div>
+
+          <div class="citas-field">
+            <label for="citasEmail">{t.lblEmail}</label>
+            <input type="email" id="citasEmail" name="email" class="citas-input" required placeholder={t.phEmail} />
+          </div>
+
+          <div class="citas-field">
+            <label for="citasTelefono">{t.lblTel}</label>
+            <input type="tel" id="citasTelefono" name="telefono" class="citas-input" required placeholder={t.phTel} />
+          </div>
+
+          <div class="citas-field is-full">
+            <label for="citasMensaje">{t.lblMensaje}</label>
+            <textarea id="citasMensaje" name="motivo" rows="3" class="citas-textarea" placeholder={t.phMensaje}></textarea>
+          </div>
+
+          <div class="citas-field is-full" style="margin-top: 0.35rem;">
+            <button type="submit" id="citasBtnEnviar" class="citas-submit-btn">
+              <i class="fa-solid fa-paper-plane"></i>
+              <span>{t.btnEnviar}</span>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <!-- TARJETA CONFIRMACIÓN -->
+      <div class="citas-success-card" id="citasSuccessBox">
+        <div style="width:64px;height:64px;border-radius:50%;background:rgba(22,163,74,0.14);color:#16a34a;display:grid;place-items:center;font-size:1.9rem;margin:0 auto 0.9rem;">
+          <i class="fa-solid fa-calendar-check"></i>
+        </div>
+        <h2 style="font-family:var(--ff_O);font-size:1.5rem;font-weight:800;margin:0 0 0.45rem;color:var(--text-bright, var(--tx));">{t.okTitle}</h2>
+        <p style="font-size:0.92rem;color:var(--tx2);max-width:520px;margin:0 auto 0.75rem;">{t.okDesc}</p>
+        <div class="citas-code-badge" id="citasConfirmCodigo">CITA-0000</div>
+
+        <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin-top:0.5rem;">
+          <a href="#" id="citasBtnWsConfirm" target="_blank" rel="noopener noreferrer" class="citas-submit-btn" style="width:auto;background:#25d366;box-shadow:none;padding:0.72rem 1.3rem;">
+            <i class="fa-brands fa-whatsapp"></i> {t.btnWs}
+          </a>
+          <button type="button" onclick="window.print()" class="citas-day-chip" style="padding:0.72rem 1.2rem;font-size:0.86rem;">
+            <i class="fa-solid fa-print"></i> {t.btnPrint}
+          </button>
+          <button type="button" id="citasBtnNueva" class="citas-day-chip" style="padding:0.72rem 1.2rem;font-size:0.86rem;">
+            <i class="fa-solid fa-rotate-right"></i> {t.btnNew}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMNA DERECHA: FICHA ESPECIALISTA EN PRIMERA VISTA + PROGRESO EN VIVO -->
+    <aside class="citas-right-col">
+      <!-- TARJETA ESPECIALISTA VISIBLE EN PRIMERA PANTALLA -->
+      <article class="citas-specialist-card">
+        <div class="citas-esp-top">
+          <div class="citas-esp-photo-wrap">
+            <img src={fotoPsicologa} alt={datosNegocio.especialista} width="92" height="92" class="citas-esp-photo" />
+            <span class="citas-esp-online">
+              <i class="fa-solid fa-circle" style="font-size:5px;"></i> {esEn ? 'Available' : 'Disponible'}
+            </span>
+          </div>
+          <div>
+            <span class="citas-esp-badge">
+              <i class="fa-solid fa-hand-holding-heart"></i> {t.espTag}
+            </span>
+            <h2 class="citas-esp-name">{datosNegocio.especialista}</h2>
+            <p class="citas-esp-role">{t.espRole}</p>
+          </div>
+        </div>
+        <p class="citas-esp-bio">{bioPsicologa}</p>
+        <div class="citas-esp-chips">
+          {t.espChips.map((chip: string) => (
+            <span class="citas-esp-chip"><i class="fa-solid fa-check" style="color:#10b981;margin-right:4px;"></i>{chip}</span>
+          ))}
+        </div>
+      </article>
+
+      <!-- PROGRESO EN VIVO -->
+      <div class="citas-card citas-progress-card">
+        <div class="citas-prog-header">
+          <h2 class="citas-block-title" style="margin:0;padding:0;border:none;">
+            <i class="fa-solid fa-list-check"></i> {t.progTitle}
+          </h2>
+          <span class="citas-prog-pct" id="citasProgPct">50%</span>
+        </div>
+
+        <div class="citas-prog-track">
+          <div class="citas-prog-fill" id="citasProgFill" style="width:50%;"></div>
+        </div>
+
+        <div class="citas-steps-live">
+          <div class="citas-live-row is-ok" id="liveRow1">
+            <span class="citas-live-dot"><i class="fa-solid fa-check"></i></span>
+            <div class="citas-live-info">
+              <small>{t.step1}</small>
+              <strong id="liveValServicio">{consultaDefault.nombre}</strong>
+              <span id="liveValModalidad" style="font-size:0.76rem;color:var(--tx2);">{t.modMeet}</span>
+            </div>
+          </div>
+
+          <div class="citas-live-row is-ok" id="liveRow2">
+            <span class="citas-live-dot"><i class="fa-solid fa-check"></i></span>
+            <div class="citas-live-info">
+              <small>{t.step2}</small>
+              <strong id="liveValFechaHora">{mananaIso} · {horariosBloques[4]}</strong>
+            </div>
+          </div>
+
+          <div class="citas-live-row" id="liveRow3">
+            <span class="citas-live-dot">3</span>
+            <div class="citas-live-info">
+              <small>{t.step3}</small>
+              <strong id="liveValDatos">{t.pend}</strong>
+            </div>
+          </div>
+
+          <div class="citas-live-row" id="liveRow4">
+            <span class="citas-live-dot">4</span>
+            <div class="citas-live-info">
+              <small>{t.step4}</small>
+              <strong id="liveValEstado">{t.pend}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="citas-trust-box">
+          <div><i class="fa-solid fa-lock" style="color:#10b981;margin-right:6px;"></i> {t.trustPriv}</div>
+          <div><i class="fa-solid fa-phone" style="color:var(--mco);margin-right:6px;"></i> {datosNegocio.telefonoMostrado} · {datosNegocio.email}</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<script>
+  import { wiSelect } from '@widev';
+
+  function initCitasDirecto() {
+    const shell = document.getElementById('citasWizardShell');
+    const form = document.getElementById('formCitasDirecto') as HTMLFormElement | null;
+    const successBox = document.getElementById('citasSuccessBox');
+    if (!shell || !form || !successBox || form.dataset.bound === '1') return;
+    form.dataset.bound = '1';
+
+    let userSmile: any = null;
+    let enviado = false;
+    const workerUrl = shell.dataset.worker || 'https://correo.consultorioamerica.com';
+    const wsNum = shell.dataset.ws || '51960332958';
+
+    const srvSelect = document.getElementById('citasServicioSelect') as HTMLSelectElement;
+    const modInp = document.getElementById('citasModalidadVal') as HTMLInputElement;
+    const fechaInp = document.getElementById('citasFechaInput') as HTMLInputElement;
+    const horaInp = document.getElementById('citasHoraInput') as HTMLInputElement;
+    const nomInp = document.getElementById('citasNombre') as HTMLInputElement;
+    const mailInp = document.getElementById('citasEmail') as HTMLInputElement;
+    const telInp = document.getElementById('citasTelefono') as HTMLInputElement;
+    const motInp = document.getElementById('citasMensaje') as HTMLTextAreaElement;
+    const btnEnviar = document.getElementById('citasBtnEnviar') as HTMLButtonElement;
+
+    const pctEl = document.getElementById('citasProgPct');
+    const fillEl = document.getElementById('citasProgFill');
+    const row2 = document.getElementById('liveRow2');
+    const row3 = document.getElementById('liveRow3');
+    const row4 = document.getElementById('liveRow4');
+    const valSrv = document.getElementById('liveValServicio');
+    const valMod = document.getElementById('liveValModalidad');
+    const valFec = document.getElementById('liveValFechaHora');
+    const valDat = document.getElementById('liveValDatos');
+    const valEst = document.getElementById('liveValEstado');
+
+    // ?servicio= preselect
+    try {
+      const qSrv = new URLSearchParams(window.location.search).get('servicio');
+      if (qSrv && srvSelect?.querySelector(`option[value="${CSS.escape(qSrv)}"]`)) {
+        srvSelect.value = qSrv;
+      }
+    } catch {}
+
+    // Inicializar wiSelect premium sobre #citasServicioSelect
+    wiSelect('#citasServicioSelect', {
+      placeholder: shell.dataset.lang === 'en' ? 'Choose a consultation...' : 'Selecciona una consulta...',
+      searchPlaceholder: shell.dataset.searchSrv || 'Buscar...',
+      onChange: () => actualizarProgresoEnVivo()
+    });
+
+    // Detectar sesión wiSmile
+    try {
+      const raw = localStorage.getItem('wiSmile');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const u = parsed?.value || parsed;
+        if (u && (u.uid || u.email)) {
+          userSmile = u;
+          const pill = document.getElementById('citasAuthPill');
+          if (pill && u.uid) pill.style.display = 'flex';
+          if (nomInp && !nomInp.value) nomInp.value = `${u.nombre || ''} ${u.apellidos || ''}`.trim() || (u.usuario || '');
+          if (mailInp && !mailInp.value && u.email) mailInp.value = u.email;
+          if (telInp && !telInp.value && (u.celular || u.telefono)) telInp.value = u.celular || u.telefono;
+        }
+      }
+    } catch {}
+
+    function setRowOk(row: HTMLElement | null, num: string, ok: boolean) {
+      if (!row) return;
+      row.classList.toggle('is-ok', ok);
+      const dot = row.querySelector('.citas-live-dot');
+      if (dot) dot.innerHTML = ok ? '<i class="fa-solid fa-check"></i>' : num;
+    }
+
+    function actualizarProgresoEnVivo(codigoFinal = '') {
+      const opt = srvSelect?.selectedOptions?.[0];
+      const srvNombre = opt?.dataset?.nombre || opt?.textContent || 'Consulta de Psicología';
+      const modTxt = modInp?.value || 'Virtual Vía Google Meet';
+      const fVal = fechaInp?.value || '';
+      const hVal = horaInp?.value || '';
+      const hasFechaHora = Boolean(fVal && hVal);
+
+      const nom = nomInp?.value?.trim() || '';
+      const mail = mailInp?.value?.trim() || '';
+      const tel = telInp?.value?.trim() || '';
+      const hasDatos = nom.length >= 2 && mail.includes('@') && tel.length >= 6;
+
+      if (valSrv) valSrv.textContent = srvNombre;
+      if (valMod) valMod.textContent = modTxt;
+      if (valFec) valFec.textContent = hasFechaHora ? `${fVal} · ${hVal}` : (shell.dataset.pend || 'Por completar');
+      if (valDat) {
+        valDat.textContent = nom
+          ? `${nom}${tel ? ` · ${tel}` : ''}`
+          : (shell.dataset.pend || 'Por completar');
+      }
+
+      setRowOk(row2, '2', hasFechaHora);
+      setRowOk(row3, '3', hasDatos);
+      setRowOk(row4, '4', enviado);
+
+      if (valEst) {
+        valEst.textContent = enviado
+          ? `${shell.dataset.confirmed || '¡Confirmada!'} (${codigoFinal})`
+          : (hasDatos && hasFechaHora ? (shell.dataset.ready || 'Listo para enviar') : (shell.dataset.pend || 'Por completar'));
+      }
+
+      const pct = enviado ? 100 : (25 + (hasFechaHora ? 25 : 0) + (hasDatos ? 25 : 0));
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (fillEl) (fillEl as HTMLElement).style.width = `${pct}%`;
+    }
+
+    async function cargarDisponibilidad(fecha: string) {
+      if (!fecha) return;
+      let ocupadas: string[] = [];
+      try {
+        const r = await fetch(`/api/public/citas?fecha=${encodeURIComponent(fecha)}`);
+        if (r.ok) {
+          const out = await r.json();
+          if (Array.isArray(out?.ocupadas)) ocupadas = out.ocupadas;
+        }
+      } catch {}
+
+      const btns = Array.from(shell.querySelectorAll('.citas-hour-btn')) as HTMLButtonElement[];
+      let valid = false;
+      btns.forEach(b => {
+        const hr = b.dataset.hour || '';
+        const taken = ocupadas.includes(hr);
+        b.disabled = taken;
+        if (taken && b.classList.contains('is-selected')) b.classList.remove('is-selected');
+        if (!taken && hr === horaInp.value) valid = true;
+      });
+      if (!valid) {
+        const firstFree = btns.find(b => !b.disabled);
+        btns.forEach(b => b.classList.remove('is-selected'));
+        if (firstFree) {
+          firstFree.classList.add('is-selected');
+          horaInp.value = firstFree.dataset.hour || '';
+        } else {
+          horaInp.value = '';
+        }
+      }
+      actualizarProgresoEnVivo();
+    }
+
+    srvSelect?.addEventListener('change', () => actualizarProgresoEnVivo());
+
+    shell.querySelectorAll('.citas-mod-btn').forEach((btn: any) => {
+      btn.addEventListener('click', () => {
+        shell.querySelectorAll('.citas-mod-btn').forEach(b => b.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+        modInp.value = btn.dataset.modVal || 'Virtual Vía Google Meet';
+        actualizarProgresoEnVivo();
+      });
+    });
+
+    fechaInp?.addEventListener('change', () => {
+      shell.querySelectorAll('.citas-day-chip[data-quick-date]').forEach((c: any) => c.classList.toggle('is-active', c.dataset.quickDate === fechaInp.value));
+      cargarDisponibilidad(fechaInp.value);
+    });
+
+    shell.querySelectorAll('.citas-day-chip[data-quick-date]').forEach((chip: any) => {
+      chip.addEventListener('click', () => {
+        shell.querySelectorAll('.citas-day-chip[data-quick-date]').forEach(c => c.classList.remove('is-active'));
+        chip.classList.add('is-active');
+        if (fechaInp && chip.dataset.quickDate) {
+          fechaInp.value = chip.dataset.quickDate;
+          cargarDisponibilidad(fechaInp.value);
+        }
+      });
+    });
+
+    shell.querySelectorAll('.citas-hour-btn').forEach((btn: any) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        shell.querySelectorAll('.citas-hour-btn').forEach(b => b.classList.remove('is-selected'));
+        btn.classList.add('is-selected');
+        horaInp.value = btn.dataset.hour || '';
+        actualizarProgresoEnVivo();
+      });
+    });
+
+    [nomInp, mailInp, telInp, motInp].forEach(el => {
+      el?.addEventListener('input', () => actualizarProgresoEnVivo());
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      if (!fechaInp?.value || !horaInp?.value) {
+        alert(shell.dataset.lang === 'en' ? 'Select an available date and time.' : 'Selecciona una fecha y horario disponible.');
+        return;
+      }
+
+      if (btnEnviar) {
+        btnEnviar.disabled = true;
+        btnEnviar.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${shell.dataset.sending || 'Enviando...'}</span>`;
+      }
+
+      const trap = (document.getElementById('citasWebsiteTrap') as HTMLInputElement)?.value || '';
+      const opt = srvSelect?.selectedOptions?.[0];
+      const servicioId = srvSelect?.value || '';
+      const servicioNombre = opt?.dataset?.nombre || opt?.textContent || 'Consulta de Psicología';
+      const modalidad = modInp?.value || 'Virtual Vía Google Meet';
+      const fecha = fechaInp.value;
+      const hora = horaInp.value;
+      const nombre = nomInp.value.trim();
+      const email = mailInp.value.trim();
+      const telefono = telInp.value.trim();
+      const motivo = motInp.value.trim();
+
+      let codigoFinal = `CITA-${fecha.replace(/-/g, '').slice(2)}-${Math.floor(1000 + Math.random() * 9000)}`;
+      let clienteUid = '';
+
+      if (userSmile?.uid) {
+        try {
+          const [{ auth, db }, { doc, setDoc, serverTimestamp }] = await Promise.all([
+            import('@servicios/firebase.js'),
+            import('firebase/firestore')
+          ]);
+          if (auth?.currentUser?.uid === userSmile.uid && db) {
+            clienteUid = auth.currentUser.uid;
+            const citaId = `cita_${Date.now()}`;
+            await setDoc(doc(db, 'cliente', clienteUid), {
+              citas: {
+                [citaId]: {
+                  id: citaId,
+                  codigo: codigoFinal,
+                  servicio: servicioNombre,
+                  honorarioPEN: 0,
+                  fecha,
+                  hora,
+                  modalidad,
+                  enlaceMeet: '',
+                  notas: motivo,
+                  estado: 'pendiente',
+                  origen: 'web-citas',
+                  confirmadaPorPaciente: true,
+                  pacienteNombre: nombre,
+                  pacienteEmail: email,
+                  pacienteCelular: telefono,
+                  creado: new Date().toISOString(),
+                  actualizado: new Date().toISOString()
+                }
+              },
+              actualizado: serverTimestamp()
+            }, { merge: true });
+          }
+        } catch {}
+      }
+
+      try {
+        const resD1 = await fetch('/api/public/citas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            servicio_id: servicioId,
+            servicio_nombre: servicioNombre,
+            modalidad,
+            fecha_cita: fecha,
+            hora_cita: hora,
+            nombre,
+            email,
+            telefono,
+            motivo,
+            cliente_uid: clienteUid,
+            website: trap
+          })
+        });
+        const outD1 = await resD1.json().catch(() => ({}));
+        if (resD1.ok && outD1?.codigo) {
+          codigoFinal = outD1.codigo;
+        } else if (!resD1.ok && outD1?.error) {
+          alert(outD1.error);
+          if (btnEnviar) {
+            btnEnviar.disabled = false;
+            btnEnviar.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>${shell.dataset.btnTxt || 'Confirmar y Enviar Cita'}</span>`;
+          }
+          return;
+        }
+      } catch {}
+
+      fetch(workerUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: 'solicitud-cita',
+          app: 'Consultorio Psicológico América',
+          nombre,
+          correo: email,
+          asunto: `Nueva Cita Web #${codigoFinal} — ${servicioNombre}`,
+          servicio: servicioNombre,
+          fecha,
+          hora,
+          modalidad,
+          mensaje: [
+            `Código: ${codigoFinal}`,
+            `Paciente: ${nombre}`,
+            `Correo: ${email}`,
+            `Celular / WhatsApp: ${telefono}`,
+            `Modalidad: ${modalidad}`,
+            motivo ? `Motivo: ${motivo}` : ''
+          ].filter(Boolean).join('\n'),
+          website: trap
+        })
+      }).catch(() => {});
+
+      enviado = true;
+      actualizarProgresoEnVivo(codigoFinal);
+      const codEl = document.getElementById('citasConfirmCodigo');
+      if (codEl) codEl.textContent = codigoFinal;
+
+      const btnWs = document.getElementById('citasBtnWsConfirm') as HTMLAnchorElement | null;
+      if (btnWs) {
+        const msgWs = encodeURIComponent(
+          `Hola Lic. Sofía, acabo de agendar mi cita web (${codigoFinal}): ${servicioNombre} el ${fecha} a las ${hora} (${modalidad}). Mi nombre es ${nombre}.`
+        );
+        btnWs.href = `https://wa.me/${wsNum}?text=${msgWs}`;
+      }
+
+      form.style.display = 'none';
+      successBox.classList.add('is-visible');
+      if (btnEnviar) {
+        btnEnviar.disabled = false;
+        btnEnviar.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>${shell.dataset.btnTxt || 'Confirmar y Enviar Cita'}</span>`;
+      }
+    });
+
+    document.getElementById('citasBtnNueva')?.addEventListener('click', () => {
+      enviado = false;
+      motInp.value = '';
+      form.style.display = 'block';
+      successBox.classList.remove('is-visible');
+      cargarDisponibilidad(fechaInp.value);
+    });
+
+    cargarDisponibilidad(fechaInp.value);
+  }
+
+  initCitasDirecto();
+  document.addEventListener('astro:page-load', initCitasDirecto);
+</script>

@@ -1,19 +1,11 @@
 // src/feature/personal/modulos/productos/dataProductos.js
-// 🎯 Capa Canónica Local-First de Productos & Catálogo: Firestore + Caché Local + Semilla
-// Colección: 'productos' · Semilla: src/semillas/productos.json
-// Integrado con @widev, Firebase SDK y solicitarActualizacionWeb
+// 🎯 Capa Canónica Local-First de Servicios & Talleres: D1 + Caché Local + Semilla
+// Recurso D1: 'servicios' · Semilla: src/semillas/servicios.js
+// Integrado con @widev, /api/gestor/servicios y actualizarCentral
 
 import { savels, getls } from '@widev';
-import { db, auth } from '@core/servicios/firebase.js';
-import {
-  collection,
-  doc,
-  getDocs,
-  setDoc,
-  deleteDoc,
-  serverTimestamp
-} from 'firebase/firestore';
-import serviciosSemilla from '../../../../semillas/servicios.json';
+import { auth, obtenerHeadersGestor } from '@core/servicios/firebase.js';
+import serviciosSemilla from '@semillas/servicios.js';
 import { actualizarCentral, eliminarCentral, solicitarActualizacionWeb } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_productos';
@@ -289,47 +281,48 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Sincroniza desde Firestore hacia Local-First o siembra la semilla si la colección está vacía
+ * Sincroniza desde D1 (/api/public/psicologiawii -> /api/gestor/servicios) hacia Local-First
  */
 export async function sincronizarProductosFirestore(opciones = {}) {
   try {
-    if (!db) {
-      return { ok: true, origen: 'local', datos: obtenerProductosLocal() };
-    }
-
     if (opciones.forzarSemilla) {
       const sembrados = await resembrarProductosDesdeSemilla();
       return { ok: true, origen: 'semilla_resembrada', datos: sembrados };
     }
 
-    const colRef = collection(db, COLECCION_PRODUCTOS);
-    const snap = await getDocs(colRef);
+    let rawItems = [];
+    const hdrs = await obtenerHeadersGestor(false).catch(() => null);
+    if (hdrs) {
+      const res = await fetch('/api/gestor/servicios', { headers: hdrs });
+      if (res.ok) {
+        const out = await res.json();
+        if (out?.ok && Array.isArray(out.items)) rawItems = out.items;
+      }
+    }
+    if (!rawItems.length) {
+      const resPub = await fetch('/api/public/psicologiawii?fresh=1', { headers: { Accept: 'application/json' } });
+      if (resPub.ok) {
+        const boot = await resPub.json();
+        if (boot?.ok && Array.isArray(boot.servicios)) rawItems = boot.servicios;
+      }
+    }
 
-    if (snap.empty) {
-      const locales = await resembrarProductosDesdeSemilla();
-      return { ok: true, origen: 'semilla_sembrada', datos: locales };
+    if (!rawItems.length) {
+      return { ok: true, origen: 'local', datos: obtenerProductosLocal() };
     }
 
     const locales = obtenerProductosLocal();
-    const remotos = snap.docs.map(d => {
-      const data = d.data();
-      return normalizarProducto({ id: d.id, ...data });
-    });
-
-    // Fusión inteligente: Si local tiene actualización más reciente en memoria/LS, preservar cambios recientes
+    const remotos = rawItems.map(d => normalizarProducto(d));
     const mapa = new Map();
     remotos.forEach(r => mapa.set(r.id, r));
 
     locales.forEach(l => {
       const r = mapa.get(l.id);
-      if (!r) {
-        mapa.set(l.id, l);
-      } else {
+      if (!r) mapa.set(l.id, l);
+      else {
         const timeLocal = new Date(l.actualizado || 0).getTime();
         const timeRemoto = new Date(r.actualizado || 0).getTime();
-        if (timeLocal > timeRemoto) {
-          mapa.set(l.id, { ...r, ...l });
-        }
+        if (timeLocal > timeRemoto) mapa.set(l.id, { ...r, ...l });
       }
     });
 
@@ -338,31 +331,29 @@ export async function sincronizarProductosFirestore(opciones = {}) {
       .sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
 
     guardarProductosLocal(fusionados);
-    return { ok: true, origen: 'firestore', datos: fusionados };
+    return { ok: true, origen: 'd1', datos: fusionados };
   } catch (err) {
-    console.warn('[dataProductos] Sincronización Firestore:', err?.message || err);
+    console.warn('[dataProductos] Sincronización D1:', err?.message || err);
     return { ok: false, error: err?.message, datos: obtenerProductosLocal() };
   }
 }
 
 /**
- * Resiembra y sincroniza en Firestore los productos canónicos de la semilla
+ * Resiembra y sincroniza en D1 los servicios canónicos de la semilla
  */
 export async function resembrarProductosDesdeSemilla() {
   const semillas = (Array.isArray(serviciosSemilla) ? serviciosSemilla : []).map(normalizarProducto);
-  if (db) {
-    for (const item of semillas) {
-      try {
-        const payload = { ...item };
-        await setDoc(doc(db, COLECCION_PRODUCTOS, item.id), {
-          ...payload,
-          creado: serverTimestamp(),
-          actualizado: serverTimestamp()
-        });
-      } catch (err) {
-        console.warn('[dataProductos] Error al sembrar producto:', item.id, err);
-      }
+  try {
+    const hdrs = await obtenerHeadersGestor(true);
+    if (hdrs) {
+      await fetch('/api/gestor/servicios', {
+        method: 'POST',
+        headers: hdrs,
+        body: JSON.stringify({ items: semillas })
+      });
     }
+  } catch (err) {
+    console.warn('[dataProductos] Error al sembrar servicios en D1:', err);
   }
   guardarProductosLocal(semillas);
   solicitarActualizacionWeb({ motivo: 'productos-catalogo-canonico' });

@@ -1,10 +1,10 @@
 // src/feature/personal/modulos/negocio/dataNegocio.js
-// 🎯 Capa Canónica Local-First de Negocio: Firestore + Caché Local + Semilla src/semillas/negocio.json
+// 🎯 Capa Canónica Local-First de Negocio: Firestore + Caché Local + Semilla src/semillas/negocio.js
 // Colección: 'negocio' · Documento: 'principal'
 // Integrado con @widev y Firebase SDK
 
 import { savels, getls, formatearFechaParaInput } from '@widev';
-import negocioSemilla from '../../../../semillas/negocio.json';
+import negocioSemilla from '@semillas/negocio.js';
 import { actualizarCentral } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_negocio';
@@ -12,7 +12,7 @@ export const OLD_STORAGE_KEY = 'minegocio';
 export const COLECCION_NEGOCIO = 'negocio';
 export const DOC_NEGOCIO_ID = 'principal';
 
-// 1. Lector canónico de semilla inicial de despegue (lee src/semillas/negocio.json)
+// 1. Lector canónico de semilla inicial de despegue (lee src/semillas/negocio.js)
 export function obtenerSemillaLocal() {
   return negocioSemilla && typeof negocioSemilla === 'object' ? negocioSemilla : null;
 }
@@ -200,90 +200,33 @@ export function guardarDatosNegocio(input = {}) {
   return normalizado;
 }
 
-// Persiste de forma limpia en Firestore
-async function sincronizarNegocioFirestore(config, fechaStr) {
-  try {
-    const { db } = await import('@core/servicios/firebase.js');
-    if (!db) return;
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-
-    const identidadLimpia = { ...(config.identidad || {}) };
-    delete identidadLimpia.lanzamiento;
-    delete identidadLimpia.subtitulo;
-
-    const metricasLimpias = {
-      clientes: config.metricas?.clientes || '',
-      balanza: config.metricas?.balanza || '',
-      years: config.metricas?.years || '',
-      dias: config.metricas?.dias || ''
-    };
-
-    const payload = {
-      id: DOC_NEGOCIO_ID,
-      principal: true,
-      moneda: config.moneda || 'PEN',
-      langPrincipal: config.langPrincipal || 'es',
-      langs: Array.isArray(config.langs) ? config.langs : ['es', 'en'],
-      idiomaPrincipal: config.langPrincipal || 'es',
-      idiomas: Array.isArray(config.langs) ? config.langs : ['es', 'en'],
-      titulo: config.titulo || '',
-      subtitulo: config.subtitulo || '',
-      hero: config.hero || {},
-      identidad: identidadLimpia,
-      contacto: config.contacto || {},
-      horarios: config.horarios || {},
-      ubicacion: config.ubicacion || {},
-      zonas: Array.isArray(config.zonas) ? config.zonas : [],
-      sedes: config.sedes || [],
-      metricas: metricasLimpias,
-      redes: config.redes || {},
-      redesOrden: Array.isArray(config.redesOrden) ? config.redesOrden : [],
-      seo: config.seo || {},
-      userId: config.userId || '',
-      actualizado: serverTimestamp()
-    };
-
-    // Reemplaza el documento completo en la colección 'negocio' -> 'principal'
-    await setDoc(doc(db, COLECCION_NEGOCIO, DOC_NEGOCIO_ID), payload, { merge: true });
-  } catch (err) {
-    console.warn('[dataNegocio] Sincronización diferida Firestore:', err?.message || err);
-  }
-}
-
-/**
- * Carga datos frescos desde Firestore en cliente y actualiza la caché local
- */
+// Carga datos frescos desde D1 (/api/public/psicologiawii -> /api/gestor/negocio) en cliente y actualiza la caché local
 export async function sincronizarDesdeFirestore() {
   try {
-    const { db } = await import('@core/servicios/firebase.js');
-    if (!db) return normalizarConfig(obtenerSemillaLocal());
-    const { doc, getDoc } = await import('firebase/firestore');
-
-    const snap = await getDoc(doc(db, COLECCION_NEGOCIO, DOC_NEGOCIO_ID));
-    if (snap.exists()) {
-      const data = snap.data();
-      let fechaLanz = "";
-      if (data.identidad?.lanzamiento) {
-        fechaLanz = formatearFechaParaInput(data.identidad.lanzamiento);
-      } else if (data.identidad?.lanzamientoFecha) {
-        fechaLanz = data.identidad.lanzamientoFecha;
-      }
-      const normalizado = normalizarConfig({
-        ...data,
-        identidad: {
-          ...data.identidad,
-          lanzamientoFecha: fechaLanz
+    const res = await fetch('/api/public/psicologiawii?fresh=1', { headers: { Accept: 'application/json' } });
+    if (res.ok) {
+      const boot = await res.json();
+      if (boot?.ok && boot?.negocio && typeof boot.negocio === 'object') {
+        const data = boot.negocio;
+        let fechaLanz = '';
+        if (data.identidad?.lanzamiento) {
+          fechaLanz = formatearFechaParaInput(data.identidad.lanzamiento);
+        } else if (data.identidad?.lanzamientoFecha) {
+          fechaLanz = data.identidad.lanzamientoFecha;
         }
-      });
-      guardarDatosNegocioLocal(normalizado);
-      return normalizado;
-    } else {
-      // Documento aún no creado en Firestore: Usar semilla de infoNegocio.json
-      const semilla = normalizarConfig(obtenerSemillaLocal());
-      return semilla;
+        const normalizado = normalizarConfig({
+          ...data,
+          identidad: {
+            ...data.identidad,
+            lanzamientoFecha: fechaLanz
+          }
+        });
+        guardarDatosNegocioLocal(normalizado);
+        return normalizado;
+      }
     }
   } catch (err) {
-    console.warn('[dataNegocio] Lectura Firestore:', err?.message || err);
+    console.warn('[dataNegocio] Lectura D1:', err?.message || err);
   }
   return normalizarConfig(obtenerSemillaLocal());
 }

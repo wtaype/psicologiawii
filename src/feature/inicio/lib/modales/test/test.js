@@ -3,14 +3,15 @@
 // Columna 1: Formulario por etapas (desahogo libre + datos)
 // Columna 2: Preview en vivo fijo/sticky con animación "Escribiendo..." (ChatWii AI / Plantillas)
 
-import { resolverTextos, obtenerIdiomaActivo } from '../idioma/idioma.js';
+import { getFeatureLang, getIdiomaActivo } from '@idioma';
+const testLocales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 import { crearEstadoTest } from './preguntas.js';
 import { solicitarDevolucionChatWii, construirUrlWhatsApp } from './chatwii.js';
-import { wiSelect } from '../../../../../core/widev/wiselect.js';
-import { wiTip } from '../../../../../core/widev/witip.js';
+import { wiSelect } from '@widev/wiselect.js';
+import { wiTip } from '@widev/witip.js';
 import testCss from './test.css?inline';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+
+
 
 let modalEl = null;
 let estadoTest = null;
@@ -79,7 +80,7 @@ function escribirPalabraPorPalabra(elemento, texto, velocidadMs = 65, alFinaliza
 }
 
 function obtenerTextos() {
-  return resolverTextos({ es, en });
+  return getFeatureLang(testLocales, getIdiomaActivo());
 }
 
 function asegurarEstilosEnDOM() {
@@ -706,7 +707,7 @@ function programarActualizacionPreview(delayMs = 500) {
     const previewBody = document.getElementById('testPreviewBody');
     const previewBadge = document.getElementById('testPreviewBadge');
     const previewBadgeText = document.getElementById('testPreviewBadgeText');
-    const lang = obtenerIdiomaActivo();
+    const lang = getIdiomaActivo();
 
     // Feedback visual sutil durante el procesamiento en segundo plano
     if (previewBody) previewBody.style.opacity = '0.55';

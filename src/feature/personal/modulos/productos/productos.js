@@ -14,8 +14,7 @@ import {
 import {
   inicializarModalProducto,
   abrirModalProducto
-} from './modales.js';
-import { solicitarActualizacionWeb } from '@core/servicios/actualizar.js';
+} from './modales/modalProducto.js';
 
 export function inicializarProductos() {
   const panel = document.getElementById('panel-productos');

@@ -1,14 +1,16 @@
 // src/negocio.js
 // 🎯 Fachada Canónica, Reactiva y Universal de Negocio y Servicios (Consultorio Psicológico América)
-// Fuente Primaria: Firestore ('negocio/principal' y 'servicios')
-// Respaldo Local-First: LocalStorage ('wi_negocio', 'wi_servicios')
-// Respaldo Semilla Offline: src/semillas/negocio.json, servicios.json, configurar.js
-// 100% Cero Dependencias Circulares: Cascada de 3 Niveles (Firestore -> Semilla -> "")
+// Fuente Primaria: Cloudflare D1 + Edge Cache (/api/public/psicologiawii)
+// Respaldo Local-First: LocalStorage ('wi_negocio', 'wi_servicios', 'wi_noticias', 'wi_blogs_data_v8')
+// Respaldo Semilla Offline: src/semillas/negocio.js, servicios.json, noticias.json, blogs.json
+// 100% Cero Lecturas Públicas en Firestore (cuota protegida + compatible con App Check Enforce)
 
-import negocioSemilla from './semillas/negocio.json';
-import serviciosSemilla from './semillas/servicios.json';
-import noticiasSemilla from './semillas/noticias.json';
-import blogsSemilla from './semillas/blogs.json';
+import { linkweb } from '@wii';
+import negocioSemilla from './semillas/negocio.js';
+
+const serviciosSemilla = import.meta.env.SSR ? (await import('./semillas/servicios.js')).default : [];
+const noticiasSemilla = import.meta.env.SSR ? (await import('./semillas/noticias.js')).default : [];
+const blogsSemilla = import.meta.env.SSR ? (await import('./semillas/blogs.js')).default : [];
 import {
   configurarSistema,
   configurarPersonal,
@@ -56,20 +58,20 @@ export const MEDIOS_PAGO_BASE = [
 ];
 
 // =============================================================================
-// 1. PARSER CANÓNICO Y ULTRALIGERO DE CAMPOS FIRESTORE REST API (0 dependencias)
+// 1. PARSER CANÓNICO (Retrocompatibilidad)
 // =============================================================================
 export function parseFirestoreDoc(fields = {}) {
   const res = {};
   for (const [k, v] of Object.entries(fields)) {
-    if (v.stringValue !== undefined) res[k] = v.stringValue;
-    else if (v.integerValue !== undefined) res[k] = parseInt(v.integerValue, 10);
-    else if (v.doubleValue !== undefined) res[k] = parseFloat(v.doubleValue);
-    else if (v.booleanValue !== undefined) res[k] = v.booleanValue;
-    else if (v.timestampValue !== undefined) res[k] = v.timestampValue;
-    else if (v.mapValue) res[k] = parseFirestoreDoc(v.mapValue.fields || {});
-    else if (v.arrayValue) {
+    if (v?.stringValue !== undefined) res[k] = v.stringValue;
+    else if (v?.integerValue !== undefined) res[k] = parseInt(v.integerValue, 10);
+    else if (v?.doubleValue !== undefined) res[k] = parseFloat(v.doubleValue);
+    else if (v?.booleanValue !== undefined) res[k] = v.booleanValue;
+    else if (v?.timestampValue !== undefined) res[k] = v.timestampValue;
+    else if (v?.mapValue) res[k] = parseFirestoreDoc(v.mapValue.fields || {});
+    else if (v?.arrayValue) {
       res[k] = (v.arrayValue.values || []).map(item =>
-        item.mapValue ? parseFirestoreDoc(item.mapValue.fields || {}) : Object.values(item)[0]
+        item?.mapValue ? parseFirestoreDoc(item.mapValue.fields || {}) : Object.values(item || {})[0]
       );
     }
   }
@@ -113,7 +115,7 @@ export function normalizarConfig(c = {}) {
     langs: Array.isArray(cfg.langs) && cfg.langs.length > 0 ? cfg.langs : (Array.isArray(cfg.idiomas) && cfg.idiomas.length > 0 ? cfg.idiomas : (base.langs || ['es', 'en'])),
     idiomaPrincipal: cfg.langPrincipal || cfg.idiomaPrincipal || base.langPrincipal || 'es',
     idiomas: Array.isArray(cfg.langs) && cfg.langs.length > 0 ? cfg.langs : (Array.isArray(cfg.idiomas) && cfg.idiomas.length > 0 ? cfg.idiomas : (base.langs || ['es', 'en'])),
-    linkweb: cfg.linkweb || (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : (import.meta.env?.PUBLIC_SITE_URL || 'https://psicologiawii.web.app')),
+    linkweb: cfg.linkweb || (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : (import.meta.env?.CF_PAGES_URL || import.meta.env?.PUBLIC_SITE_URL || linkweb.replace(/\/+$/, ''))),
     titulo: cfg.titulo || base.titulo || 'Consultorio Psicológico América · Atención Ética y Basada en Evidencia',
     subtitulo: cfg.subtitulo ?? base.subtitulo ?? 'Psicoterapia individual, terapia de pareja y talleres vivenciales con la Lic. Sofia Reynaga.',
     identidad: {
@@ -185,7 +187,6 @@ export function normalizarConfig(c = {}) {
       linkedin: 'https://linkedin.com/in/sofia-reynaga'
     },
     sedes: Array.isArray(cfg.sedes) && cfg.sedes.length > 0 ? cfg.sedes : (base.sedes || []),
-    zonas: Array.isArray(cfg.zonas) && cfg.zonas.length > 0 ? cfg.zonas : (base.zonas || []),
     horarios: cfg.horarios || base.horarios || {
       semana: { abre: '08:00', cierra: '20:00' },
       sabado: { abre: '08:00', cierra: '20:00' }
@@ -222,47 +223,26 @@ export function normalizarConfig(c = {}) {
   };
 }
 
-// Lectura en tiempo de compilación (Astro SSG / Cloudflare Build)
-let _datosBuildFirestore = null;
-if (typeof window === 'undefined') {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const projectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'psicologiawii';
-    if (projectId) {
-      const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/negocio/principal`, {
-        signal: controller.signal
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = await res.json();
-        _datosBuildFirestore = parseFirestoreDoc(json.fields || {});
-      }
-    }
-  } catch (err) {}
+function arrayizarBlogsLocal(datos) {
+  if (!datos) return [];
+  if (Array.isArray(datos)) return datos;
+  if (typeof datos === 'object') {
+    return Object.keys(datos).map(k => ({
+      ...datos[k],
+      id: datos[k]?.id || k
+    }));
+  }
+  return [];
 }
 
-export function obtenerDatosNegocio() {
-  if (typeof window !== 'undefined') {
-    try {
-      const local = localStorage.getItem(STORAGE_KEY_NEGOCIO) || localStorage.getItem(OLD_STORAGE_KEY_NEGOCIO) || localStorage.getItem(LEGACY_STORAGE_KEY_NEGOCIO);
-      if (local) {
-        const parsed = JSON.parse(local);
-        const data = parsed?.value || parsed;
-        if (data && typeof data === 'object') return normalizarConfig(data);
-      }
-    } catch (e) {}
-  }
-  if (_datosBuildFirestore) {
-    return normalizarConfig(_datosBuildFirestore);
-  }
-  return normalizarConfig(negocioSemilla);
+export function resolverTexto(campo, idioma = 'es') {
+  if (!campo) return '';
+  if (typeof campo === 'object') return campo[idioma] || campo.es || '';
+  return String(campo);
 }
-
-export const obtenerNegocioLocal = obtenerDatosNegocio;
 
 /**
- * Normaliza cualquier documento de Firestore para servicios/talleres
+ * Normaliza cualquier servicio/taller
  */
 export function normalizarProductoFirestore(docRaw = {}) {
   const item = docRaw.fields ? parseFirestoreDoc(docRaw.fields || {}) : docRaw;
@@ -284,8 +264,8 @@ export function normalizarProductoFirestore(docRaw = {}) {
     duracion: getTxt(item.duracion) || '50 min',
     duracionEn: getTxtEn(item.duracion, item.duracionEn) || '50 mins',
     enfoque: item.enfoque || '',
-    publico: getTxt(item.publico) || 'Adultos y Adolescentes',
-    publicoEn: getTxtEn(item.publico, item.publicoEn) || 'Adults and Teens',
+    publico: getTxt(item.publico) || 'Adolescentes y Adultos',
+    publicoEn: getTxtEn(item.publico, item.publicoEn) || 'Teens and Adults',
     modalidad: getTxt(item.modalidad) || 'Presencial y Online',
     modalidadEn: getTxtEn(item.modalidad, item.modalidadEn) || 'In-Person & Online',
     garantias: Array.isArray(item.garantias?.es) ? item.garantias.es : (Array.isArray(item.garantias) ? item.garantias : []),
@@ -299,92 +279,8 @@ export function normalizarProductoFirestore(docRaw = {}) {
   };
 }
 
-let _serviciosBuildFirestore = Array.isArray(serviciosSemilla) ? serviciosSemilla.map(s => normalizarProductoFirestore(s)) : [];
-
 /**
- * Consulta y reconcilia servicios y talleres clínicos desde Firestore vía REST
- * Protegido con throttle de 3 minutos para cuidar la cuota gratuita de Firebase Spark
- */
-export async function consultarProductosFirestoreFresco(forzar = false) {
-  const SYNC_THROTTLE_MS = 180000;
-  if (typeof window !== 'undefined' && !forzar) {
-    try {
-      const lastSync = sessionStorage.getItem('wi_sync_servicios_ts');
-      if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS) {
-        const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS) || localStorage.getItem(OLD_STORAGE_KEY_PRODUCTOS);
-        if (local) {
-          const parsed = JSON.parse(local);
-          const lista = arrayizarBlogsLocal(parsed);
-          if (lista && lista.length > 0) {
-            return lista.filter(p => p.activo !== false);
-          }
-        }
-      }
-    } catch (e) {}
-  }
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const projectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'psicologiawii';
-    if (projectId) {
-      const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/servicios`, {
-        signal: controller.signal
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json.documents) && json.documents.length > 0) {
-          const prods = json.documents
-            .map(d => normalizarProductoFirestore(d))
-            .filter(p => p.activo !== false)
-            .sort((a, b) => (a.orden || 999) - (b.orden || 999));
-          _serviciosBuildFirestore = prods;
-          if (typeof window !== 'undefined') {
-            try {
-              localStorage.setItem(STORAGE_KEY_PRODUCTOS, JSON.stringify(prods));
-              sessionStorage.setItem('wi_sync_servicios_ts', String(Date.now()));
-              window.dispatchEvent(new CustomEvent('wi:servicios-actualizado', { detail: prods }));
-            } catch (e) {}
-          }
-          return prods;
-        }
-      } else {
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('wi_sync_servicios_ts', String(Date.now()));
-        }
-      }
-    }
-  } catch (err) {}
-
-  if (typeof window !== 'undefined') {
-    try {
-      const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS) || localStorage.getItem(OLD_STORAGE_KEY_PRODUCTOS);
-      if (local) {
-        const parsed = JSON.parse(local);
-        const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-        if (Array.isArray(lista) && lista.length > 0) {
-          return lista.filter(p => p.activo !== false);
-        }
-      }
-    } catch (e) {}
-  }
-
-  return _serviciosBuildFirestore;
-}
-
-if (typeof window === 'undefined') {
-  await consultarProductosFirestoreFresco();
-}
-
-export function resolverTexto(campo, idioma = 'es') {
-  if (!campo) return '';
-  if (typeof campo === 'object') return campo[idioma] || campo.es || '';
-  return String(campo);
-}
-
-/**
- * Normaliza cualquier documento de Firestore para noticias y campañas
+ * Normaliza cualquier noticia/campaña
  */
 export function normalizarNoticiaFirestore(docRaw = {}) {
   const item = docRaw.fields ? parseFirestoreDoc(docRaw.fields || {}) : docRaw;
@@ -439,19 +335,191 @@ export function ordenarNoticias(lista = []) {
   });
 }
 
+// Buffers en memoria para compilación / SSR
+let _datosBuildFirestore = null;
+let _serviciosBuildFirestore = Array.isArray(serviciosSemilla) ? serviciosSemilla.map(s => normalizarProductoFirestore(s)) : [];
 let _noticiasBuildFirestore = Array.isArray(noticiasSemilla) ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a))) : [];
+let _blogsBuildFirestore = arrayizarBlogsLocal(blogsSemilla);
+
+// =============================================================================
+// 3. BOOTSTRAP UNIFICADO EDGE CACHE + D1 (/api/public/psicologiawii)
+// =============================================================================
+const SYNC_THROTTLE_MS = 180000;
+let _bootstrapMem = null;
+let _bootstrapPromise = null;
+
+function getBootstrapUrl(forzar = false) {
+  const qs = forzar ? '?fresh=1' : '';
+  if (typeof window !== 'undefined') return `/api/public/psicologiawii${qs}`;
+  const base = (import.meta.env?.CF_PAGES_URL || import.meta.env?.PUBLIC_SITE_URL || linkweb).replace(/\/+$/, '');
+  return `${base}/api/public/psicologiawii${qs}`;
+}
+
+export function sincronizarBootstrapEnSegundoPlano() {
+  if (typeof window === 'undefined') return;
+  const run = () => { consultarBootstrapD1Fresco(false).catch(() => {}); };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 2500 });
+  } else {
+    setTimeout(run, 1200);
+  }
+}
+
+export async function consultarBootstrapD1Fresco(forzar = false) {
+  if (!forzar && _bootstrapMem && typeof window === 'undefined') {
+    return _bootstrapMem;
+  }
+  if (typeof window !== 'undefined' && !forzar) {
+    try {
+      const lastSync = sessionStorage.getItem('wi_sync_bootstrap_ts');
+      if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS && _bootstrapMem) {
+        return _bootstrapMem;
+      }
+    } catch {}
+  }
+
+  if (_bootstrapPromise && !forzar) return _bootstrapPromise;
+
+  _bootstrapPromise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), typeof window === 'undefined' ? 2000 : 3500);
+      const res = await fetch(getBootstrapUrl(forzar), {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' }
+      });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+
+      const data = await res.json();
+      if (!data?.ok) return null;
+      _bootstrapMem = data;
+
+      if (data.negocio && typeof data.negocio === 'object') {
+        _datosBuildFirestore = data.negocio;
+      }
+      if (Array.isArray(data.servicios) && data.servicios.length > 0) {
+        _serviciosBuildFirestore = data.servicios
+          .map(d => normalizarProductoFirestore(d))
+          .filter(p => p.activo !== false)
+          .sort((a, b) => (a.orden || 999) - (b.orden || 999));
+      }
+      if (Array.isArray(data.noticias) && data.noticias.length > 0) {
+        _noticiasBuildFirestore = ordenarNoticias(data.noticias.map(d => normalizarNoticiaFirestore(d)));
+      }
+      if (Array.isArray(data.blogs) && data.blogs.length > 0) {
+        const activos = data.blogs.filter(b => b && b.activo !== false);
+        if (activos.length > 0) _blogsBuildFirestore = activos;
+      }
+
+      if (typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem('wi_sync_bootstrap_ts', String(Date.now()));
+          if (data.negocio && typeof data.negocio === 'object') {
+            const negNorm = normalizarConfig(data.negocio);
+            localStorage.setItem(STORAGE_KEY_NEGOCIO, JSON.stringify(negNorm));
+            window.dispatchEvent(new CustomEvent('wi:negocio-actualizado', { detail: negNorm }));
+          }
+          if (Array.isArray(data.servicios) && data.servicios.length > 0) {
+            localStorage.setItem(STORAGE_KEY_PRODUCTOS, JSON.stringify(_serviciosBuildFirestore));
+            sessionStorage.setItem('wi_sync_servicios_ts', String(Date.now()));
+            window.dispatchEvent(new CustomEvent('wi:servicios-actualizado', { detail: _serviciosBuildFirestore }));
+          }
+          if (Array.isArray(data.noticias) && data.noticias.length > 0) {
+            localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(_noticiasBuildFirestore));
+            sessionStorage.setItem('wi_sync_noticias_ts', String(Date.now()));
+            window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: _noticiasBuildFirestore }));
+          }
+          if (Array.isArray(data.blogs) && data.blogs.length > 0) {
+            localStorage.setItem(STORAGE_KEY_BLOGS, JSON.stringify(_blogsBuildFirestore));
+            sessionStorage.setItem('wi_sync_blogs_ts', String(Date.now()));
+            window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: _blogsBuildFirestore }));
+          }
+          if (Array.isArray(data.galeria) && data.galeria.length > 0) {
+            localStorage.setItem('wi_galeria_media', JSON.stringify(data.galeria));
+            window.dispatchEvent(new CustomEvent('wi:galeria:actualizada', { detail: data.galeria }));
+          }
+        } catch {}
+      }
+      return data;
+    } catch {
+      return null;
+    } finally {
+      _bootstrapPromise = null;
+    }
+  })();
+
+  return _bootstrapPromise;
+}
+
+if (typeof window === 'undefined') {
+  await consultarBootstrapD1Fresco(true);
+}
+
+export function obtenerDatosNegocio() {
+  if (typeof window !== 'undefined') {
+    try {
+      const local = localStorage.getItem(STORAGE_KEY_NEGOCIO) || localStorage.getItem(OLD_STORAGE_KEY_NEGOCIO) || localStorage.getItem(LEGACY_STORAGE_KEY_NEGOCIO);
+      if (local) {
+        const parsed = JSON.parse(local);
+        const data = parsed?.value || parsed;
+        if (data && typeof data === 'object') return normalizarConfig(data);
+      }
+    } catch (e) {}
+  }
+  if (_datosBuildFirestore) {
+    return normalizarConfig(_datosBuildFirestore);
+  }
+  return normalizarConfig(negocioSemilla);
+}
+
+export const obtenerNegocioLocal = obtenerDatosNegocio;
 
 /**
- * Consulta y reconcilia noticias desde Firestore vía REST / LocalStorage / Semillas
- * Cascada de 3 niveles: Firestore -> LocalStorage -> Semilla -> []
+ * Consulta servicios desde D1 + Edge Cache (/api/public/psicologiawii) -> LocalStorage -> Semilla
+ */
+export async function consultarProductosFirestoreFresco(forzar = false) {
+  if (typeof window !== 'undefined' && !forzar) {
+    try {
+      const lastSync = sessionStorage.getItem('wi_sync_servicios_ts');
+      if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS) {
+        const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS) || localStorage.getItem(OLD_STORAGE_KEY_PRODUCTOS);
+        if (local) {
+          const parsed = JSON.parse(local);
+          const lista = arrayizarBlogsLocal(parsed);
+          if (lista && lista.length > 0) return lista.filter(p => p.activo !== false);
+        }
+      }
+    } catch (e) {}
+  }
+
+  const boot = await consultarBootstrapD1Fresco(forzar);
+  if (boot?.servicios?.length) {
+    return _serviciosBuildFirestore;
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS) || localStorage.getItem(OLD_STORAGE_KEY_PRODUCTOS);
+      if (local) {
+        const parsed = JSON.parse(local);
+        const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
+        if (Array.isArray(lista) && lista.length > 0) return lista.filter(p => p.activo !== false);
+      }
+    } catch (e) {}
+  }
+
+  return _serviciosBuildFirestore;
+}
+
+/**
+ * Consulta noticias desde D1 + Edge Cache -> LocalStorage -> Semillas
  */
 export async function consultarNoticiasFirestoreFresco(forzar = false) {
   const semillasNormalizadas = Array.isArray(noticiasSemilla)
     ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a)))
     : [];
-  _noticiasBuildFirestore = semillasNormalizadas;
 
-  const SYNC_THROTTLE_MS = 180000;
   if (typeof window !== 'undefined' && !forzar) {
     try {
       const lastSync = sessionStorage.getItem('wi_sync_noticias_ts');
@@ -459,109 +527,36 @@ export async function consultarNoticiasFirestoreFresco(forzar = false) {
         const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
         if (local) {
           const parsed = JSON.parse(local);
-          let lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-          if (lista && lista.length > 0) {
-            const idsExistentes = new Set(lista.map(a => a.id));
-            let huboCambios = false;
-            semillasNormalizadas.forEach(sem => {
-              if (sem && sem.id && !idsExistentes.has(sem.id)) {
-                lista.push(sem);
-                huboCambios = true;
-              }
-            });
-            if (huboCambios) {
-              localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(lista));
-            }
-            return ordenarNoticias(lista);
-          }
+          const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
+          if (lista && lista.length > 0) return ordenarNoticias(lista);
         }
       }
     } catch (e) {}
   }
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const projectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'psicologiawii';
-    if (projectId) {
-      const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/noticias`, {
-        signal: controller.signal
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json.documents) && json.documents.length > 0) {
-          const ads = json.documents.map(d => normalizarNoticiaFirestore(d));
-          _noticiasBuildFirestore = ads;
-          if (typeof window !== 'undefined') {
-            try {
-              localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(ads));
-              sessionStorage.setItem('wi_sync_noticias_ts', String(Date.now()));
-              window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: ads }));
-            } catch (e) {}
-          }
-          return ads;
-        }
-      } else {
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('wi_sync_noticias_ts', String(Date.now()));
-        }
-      }
-    }
-  } catch (err) {}
+  const boot = await consultarBootstrapD1Fresco(forzar);
+  if (boot?.noticias?.length) {
+    return _noticiasBuildFirestore;
+  }
 
   if (typeof window !== 'undefined') {
     try {
       const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
       if (local) {
         const parsed = JSON.parse(local);
-        let lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-        if (Array.isArray(lista) && lista.length > 0) {
-          const idsExistentes = new Set(lista.map(a => a.id));
-          let huboCambios = false;
-          semillasNormalizadas.forEach(sem => {
-            if (sem && sem.id && !idsExistentes.has(sem.id)) {
-              lista.push(sem);
-              huboCambios = true;
-            }
-          });
-          if (huboCambios) {
-            localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(lista));
-          }
-          return ordenarNoticias(lista);
-        }
+        const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
+        if (Array.isArray(lista) && lista.length > 0) return ordenarNoticias(lista);
       }
     } catch (e) {}
   }
 
-  return _noticiasBuildFirestore;
+  return _noticiasBuildFirestore.length ? _noticiasBuildFirestore : semillasNormalizadas;
 }
-
-if (typeof window === 'undefined') {
-  await consultarNoticiasFirestoreFresco();
-}
-
-
-function arrayizarBlogsLocal(datos) {
-  if (!datos) return [];
-  if (Array.isArray(datos)) return datos;
-  if (typeof datos === 'object') {
-    return Object.keys(datos).map(k => ({
-      ...datos[k],
-      id: datos[k]?.id || k
-    }));
-  }
-  return [];
-}
-
-let _blogsBuildFirestore = arrayizarBlogsLocal(blogsSemilla);
 
 /**
- * Consulta y reconcilia artículos de blog desde Firestore vía REST / LocalStorage / Semillas
- * Cascada de 3 niveles: Firestore -> LocalStorage -> Semilla -> []
+ * Consulta blogs desde D1 + Edge Cache -> LocalStorage -> Semillas
  */
 export async function consultarBlogsFirestoreFresco(forzar = false) {
-  const SYNC_THROTTLE_MS = 180000;
   if (typeof window !== 'undefined' && !forzar) {
     try {
       const lastSync = sessionStorage.getItem('wi_sync_blogs_ts');
@@ -570,48 +565,16 @@ export async function consultarBlogsFirestoreFresco(forzar = false) {
         if (local) {
           const parsed = JSON.parse(local);
           const lista = arrayizarBlogsLocal(parsed);
-          if (lista && lista.length > 0) {
-            return lista.filter(b => b.activo !== false);
-          }
+          if (lista && lista.length > 0) return lista.filter(b => b.activo !== false);
         }
       }
     } catch (e) {}
   }
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const projectId = import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'psicologiawii';
-    if (projectId) {
-      const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/blogs`, {
-        signal: controller.signal
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json.documents) && json.documents.length > 0) {
-          const blogs = json.documents
-            .map(d => {
-              const parsed = parseFirestoreDoc(d.fields || {});
-              const id = parsed.id || (d.name ? d.name.split('/').pop() : '');
-              return { id, ...parsed };
-            })
-            .filter(b => b.activo !== false);
-          if (blogs.length > 0) {
-            _blogsBuildFirestore = blogs;
-            if (typeof window !== 'undefined') {
-              try {
-                localStorage.setItem(STORAGE_KEY_BLOGS, JSON.stringify(blogs));
-                sessionStorage.setItem('wi_sync_blogs_ts', String(Date.now()));
-                window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: blogs }));
-              } catch (e) {}
-            }
-            return blogs;
-          }
-        }
-      }
-    }
-  } catch (err) {}
+  const boot = await consultarBootstrapD1Fresco(forzar);
+  if (boot?.blogs?.length) {
+    return _blogsBuildFirestore;
+  }
 
   if (typeof window !== 'undefined') {
     try {
@@ -619,18 +582,12 @@ export async function consultarBlogsFirestoreFresco(forzar = false) {
       if (local) {
         const parsed = JSON.parse(local);
         const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-        if (Array.isArray(lista) && lista.length > 0) {
-          return lista.filter(b => b.activo !== false);
-        }
+        if (Array.isArray(lista) && lista.length > 0) return lista.filter(b => b.activo !== false);
       }
     } catch (e) {}
   }
 
   return _blogsBuildFirestore;
-}
-
-if (typeof window === 'undefined') {
-  await consultarBlogsFirestoreFresco();
 }
 
 export const datosNegocio = {
@@ -742,7 +699,7 @@ export const datosNegocio = {
   get blogsActivos() { return _blogsBuildFirestore.filter(b => b.activo !== false); },
   get seo() { return this.raw.seo || null; },
   get linkweb() {
-    return this.raw.linkweb || (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://psicologiawii.web.app');
+    return this.raw.linkweb || (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : linkweb.replace(/\/+$/, ''));
   },
   get creado() { return this.raw.creado || null; },
   get actualizado() { return this.raw.actualizado || null; },

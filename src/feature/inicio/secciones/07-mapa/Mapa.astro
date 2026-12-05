@@ -1,10 +1,9 @@
 ---
 // src/feature/inicio/secciones/07-mapa/Mapa.astro
 // 7. SECCIÓN SEDES DE ATENCIÓN Y MAPA DE UBICACIÓN
-import { datosNegocio } from '../../../../negocio.js';
-import { resolverIdioma } from '../../idioma/idioma.js';
-import es from './idioma/es.json';
-import en from './idioma/en.json';
+import { datosNegocio } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 import mapaCss from './mapa.css?inline';
 
 interface Props {
@@ -12,7 +11,7 @@ interface Props {
 }
 
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
-const t = resolverIdioma({ es, en }, idioma);
+const t = getFeatureLang(locales, idioma);
 
 const direccionSede = datosNegocio.direccionSede;
 const telefonoMostrado = datosNegocio.telefonoMostrado || datosNegocio.telefono;

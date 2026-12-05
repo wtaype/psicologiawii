@@ -1,7 +1,7 @@
 import { envoltorioBase } from './base.js';
 import { mdToEmailHtml } from './parser.js';
 import { datosNegocio } from '@/negocio.js';
-import serviciosSemilla from '@semillas/servicios.json';
+import serviciosSemilla from '@semillas/servicios.js';
 
 export function generarPlantillaCotizacion({
   cliente = 'Contacto Comercial',

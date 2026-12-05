@@ -1,10 +1,10 @@
 // src/feature/personal/modulos/blogs/blogs.js
 // 🎯 Controlador Cliente del Módulo Blogs en Personal Backoffice
 // Local-First (0ms) + postId Editable con Validación en Vivo + langId Cluster UID + Anti-Fuga de Memoria
-import { consultarJsonGemini } from '../../../../core/servicios/gemini.js';
+import { consultarJsonGemini } from '@servicios/gemini.js';
 import { Notificacion as showNotificacion, wiSelect, wiTip } from '@widev';
-import { wiInit } from '../../../../core/widev/wiinit.js';
-import { datosNegocio } from '../../../../negocio.js';
+import { wiInit } from '@widev/wiinit.js';
+import { datosNegocio } from '@/negocio.js';
 import { 
   obtenerBlogs, 
   guardarBlog, 
@@ -20,7 +20,7 @@ import {
   desvincularPostCluster,
   resolverUrlCompleta
 } from './dataBlogs.js';
-import { mdToHtml, wiSanihtml, slugify, countWords } from '../../../blog/lib/procesarmd.js';
+import { mdToHtml, wiSanihtml, slugify, countWords } from '../../../blogs/lib/procesarmd.js';
 
 // Previene notificaciones duplicadas en ráfaga (por doble clic o reconexión de eventos)
 let ultimaNotifTexto = '';

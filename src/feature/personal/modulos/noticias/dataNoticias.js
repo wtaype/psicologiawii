@@ -1,11 +1,9 @@
 // src/feature/personal/modulos/noticias/dataNoticias.js
 // 🎯 Gestor Local-First y de Negocio para Módulo de Noticias en Backoffice
-// Cascada de 3 niveles: Firestore -> LocalStorage -> Semilla (noticias.json) -> []
-// CERO datos fijos / hardcodeados · Sincronización reactiva continua
+// Cascada de 3 niveles: D1 (/api/public/psicologiawii) -> LocalStorage -> Semilla (noticias.json) -> []
 import { getls, savels } from '@widev';
-import noticiasSemilla from '../../../../semillas/noticias.json';
-import { db } from '@core/servicios/firebase.js';
-import { collection, getDocs } from 'firebase/firestore';
+import noticiasSemilla from '@semillas/noticias.js';
+import { auth, obtenerHeadersGestor } from '@core/servicios/firebase.js';
 import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_noticias';
@@ -101,23 +99,30 @@ export function obtenerNoticias(force = false) {
 }
 
 /**
- * Consulta y reconcilia noticias desde Firestore
+ * Consulta y reconcilia noticias desde D1 (/api/gestor/noticias o /api/public/psicologiawii)
  */
 export async function sincronizarNoticiasFirestore(forzar = false) {
   try {
-    if (db) {
-      const colRef = collection(db, COLECCION_NOTICIAS);
-      const snap = await getDocs(colRef);
-      if (!snap.empty) {
-        const remotos = snap.docs.map((d) => normalizarNoticia({ id: d.id, ...d.data() }));
-        if (remotos.length > 0) {
-          return guardarNoticias(remotos);
-        }
+    let remotosRaw = [];
+    const hdrs = await obtenerHeadersGestor(false).catch(() => null);
+    if (hdrs) {
+      const res = await fetch('/api/gestor/noticias', { headers: hdrs });
+      if (res.ok) {
+        const out = await res.json();
+        if (out?.ok && Array.isArray(out.items)) remotosRaw = out.items;
       }
     }
-  } catch (e) {
-    // Si la conexión da 403 o está offline, continuar con la cascada Local/Semillas
-  }
+    if (!remotosRaw.length) {
+      const resPub = await fetch('/api/public/psicologiawii?fresh=1', { headers: { Accept: 'application/json' } });
+      if (resPub.ok) {
+        const boot = await resPub.json();
+        if (boot?.ok && Array.isArray(boot.noticias)) remotosRaw = boot.noticias;
+      }
+    }
+    if (remotosRaw.length > 0) {
+      return guardarNoticias(remotosRaw.map(normalizarNoticia));
+    }
+  } catch (e) {}
   return obtenerNoticias(forzar);
 }
 
