@@ -5,7 +5,7 @@
 
 import { savels, getls, formatearFechaParaInput } from '@widev';
 import negocioSemilla from '@semillas/negocio.js';
-import { actualizarCentral } from '@core/servicios/actualizar.js';
+import { actualizarCentral, leerD1 } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_negocio';
 export const OLD_STORAGE_KEY = 'minegocio';
@@ -180,12 +180,10 @@ export function guardarDatosNegocio(input = {}) {
     delete configActualizada.identidad.subtitulo;
   }
 
-  // Normalización oficial Workwii y actualización de memoria volátil inmediata
+  // Normalización oficial y delegación universal a actualizarCentral (Vista 0ms + D1 0.5ms + Smart Dock SEO)
   const normalizado = normalizarConfig(configActualizada);
   _memoriaNegocio = normalizado;
-  guardarDatosNegocioLocal(normalizado);
 
-  // Delegar actualización universal al motor central Zero-Waste (Local-First + Firestore + Debounced Deploy)
   actualizarCentral({
     modulo: 'negocio',
     coleccion: COLECCION_NEGOCIO,
@@ -194,36 +192,26 @@ export function guardarDatosNegocio(input = {}) {
     evento: 'wi:negocio-actualizado',
     datos: normalizado,
     redeploy: true,
-    mensajeExito: 'Ficha de negocio actualizada con éxito'
+    mensajeExito: '¡Mi Negocio guardado! Activo en vivo (0ms).'
   });
 
   return normalizado;
 }
 
-// Carga datos frescos desde D1 (/api/public/psicologiawii -> /api/gestor/negocio) en cliente y actualiza la caché local
+// Carga datos frescos desde D1 vía motor central y actualiza caché local
 export async function sincronizarDesdeFirestore() {
   try {
-    const res = await fetch('/api/public/psicologiawii?fresh=1', { headers: { Accept: 'application/json' } });
-    if (res.ok) {
-      const boot = await res.json();
-      if (boot?.ok && boot?.negocio && typeof boot.negocio === 'object') {
-        const data = boot.negocio;
-        let fechaLanz = '';
-        if (data.identidad?.lanzamiento) {
-          fechaLanz = formatearFechaParaInput(data.identidad.lanzamiento);
-        } else if (data.identidad?.lanzamientoFecha) {
-          fechaLanz = data.identidad.lanzamientoFecha;
-        }
-        const normalizado = normalizarConfig({
-          ...data,
-          identidad: {
-            ...data.identidad,
-            lanzamientoFecha: fechaLanz
-          }
-        });
-        guardarDatosNegocioLocal(normalizado);
-        return normalizado;
-      }
+    const data = await leerD1('negocio');
+    if (data && typeof data === 'object') {
+      const fechaLanz = data.identidad?.lanzamiento
+        ? formatearFechaParaInput(data.identidad.lanzamiento)
+        : (data.identidad?.lanzamientoFecha || '');
+      const normalizado = normalizarConfig({
+        ...data,
+        identidad: { ...data.identidad, lanzamientoFecha: fechaLanz }
+      });
+      guardarDatosNegocioLocal(normalizado);
+      return normalizado;
     }
   } catch (err) {
     console.warn('[dataNegocio] Lectura D1:', err?.message || err);

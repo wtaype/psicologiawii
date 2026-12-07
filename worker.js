@@ -463,8 +463,7 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
       if (item && typeof item === 'object') resultados.push(await guardarFn(env.DB, item, gestor.uid));
     }
     await purgePublicCache(url.origin);
-    const redeploy = dispararRedeploySelectivo(env, ctx, recurso);
-    return json({ ok: true, datos: resultados[0] || null, total: resultados.length, redeploy });
+    return json({ ok: true, datos: resultados[0] || null, total: resultados.length });
   }
 
   if (request.method === 'DELETE') {
@@ -475,11 +474,21 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     else if (recurso === 'noticias') await env.DB.prepare(`DELETE FROM blogs WHERE tipo = 'noticia' AND (id = ? OR lang_id = ?)`).bind(id, id).run();
     else if (recurso === 'blogs') await env.DB.prepare(`DELETE FROM blogs WHERE id = ?`).bind(id).run();
     await purgePublicCache(url.origin);
-    const redeploy = dispararRedeploySelectivo(env, ctx, recurso);
-    return json({ ok: true, id, redeploy });
+    return json({ ok: true, id });
   }
 
   return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
+async function handleGestorRedeploy(request, env, url, ctx) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+  const gestor = await verificarGestorFirebase(request, env.FIREBASE_PROJECT_ID || 'psicologiawii').catch(() => null);
+  if (!gestor) return json({ ok: false, error: 'No autorizado' }, 401);
+  const hookUrl = String(env.DEPLOY_HOOK_URL || env.CF_DEPLOY_HOOK || '').trim();
+  if (!hookUrl) return json({ ok: false, error: 'DEPLOY_HOOK_URL no configurada en el Worker' }, 503);
+  const ok = dispararRedeploySelectivo(env, ctx, 'negocio', true);
+  return json({ ok, mensaje: 'Build SEO solicitado en Cloudflare' });
 }
 
 // =============================================================================
@@ -605,6 +614,7 @@ export default {
     if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
     if (path === '/api/public/citas' || path === '/api/public/cita-solicitud') return handlePublicCitaSolicitud(request, env, url);
 
+    if (path === '/api/gestor/redeploy') return handleGestorRedeploy(request, env, url, ctx);
     if (path === '/api/gestor/media') return handleGestorMedia(request, env, url);
     if (path.startsWith('/api/gestor/')) {
       const recurso = path.slice('/api/gestor/'.length).replace(/\/+$/, '');

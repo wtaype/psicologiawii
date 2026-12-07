@@ -59,7 +59,8 @@ export const imgwii = (() => {
   };
 
   return {
-    svg: "/wpuntos.svg",
+    svg: "/img.svg",
+    skeleton: "/img.svg",
     ver
   };
 })();

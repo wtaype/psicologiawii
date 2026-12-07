@@ -225,6 +225,9 @@ export function inicializarPersonal() {
     Notificacion('No hay cambios pendientes por guardar en este módulo.', 'info', 2000);
   }
 
+  // Reanudar Smart Dock de Publicación SEO si hay ediciones agrupadas pendientes
+  import('@core/servicios/actualizar.js').then((m) => m.inicializarProgresoDeploy?.()).catch(() => {});
+
   // Registrar el atajo universal para todo el panel (Ctrl+S / Cmd+S)
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {

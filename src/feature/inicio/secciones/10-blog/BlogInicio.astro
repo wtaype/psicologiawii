@@ -71,9 +71,11 @@ const rutaBlog = buildRuta('/blog', idioma);
                 src={art.imagen || '/imgwii/consultorio-interior.webp'}
                 alt={tituloTxt}
                 class="blog-img"
+                width="400"
+                height="250"
                 loading="lazy"
                 decoding="async"
-                onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
+                onerror={`this.onerror=null;this.src='${imgwii.svg}';`}
               />
             </div>
 
@@ -172,6 +174,8 @@ const rutaBlog = buildRuta('/blog', idioma);
                 src="${img}"
                 alt="${tituloTxt}"
                 class="blog-img"
+                width="400"
+                height="250"
                 loading="lazy"
                 decoding="async"
               />

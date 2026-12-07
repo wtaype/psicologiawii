@@ -63,9 +63,11 @@ const rutaAdmin = buildRuta('/personal/noticias', idioma);
               src={noticiaDestacada.flyerImg}
               alt={resolverTexto(noticiaDestacada.titulo, idioma)}
               class="noticia-showcase__img"
+              width="640"
+              height="400"
               loading="lazy"
               decoding="async"
-              onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
+              onerror={`this.onerror=null;this.src='${imgwii.svg}';`}
             />
             <div class="noticia-showcase__overlay-top">
               <span class="noticia-showcase__badge-status" id="showcase-status">
@@ -166,8 +168,10 @@ const rutaAdmin = buildRuta('/personal/noticias', idioma);
                       src={ad.thumbImg || ad.flyerImg}
                       alt={tituloTxt}
                       class="noticia-meta-item__thumb"
+                      width="58"
+                      height="58"
                       loading="lazy"
-                      onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
+                      onerror={`this.onerror=null;this.src='${imgwii.svg}';`}
                     />
                     {isActivo && (
                       <span class="noticia-meta-item__check-icon" aria-label="Activo">

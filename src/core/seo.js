@@ -176,8 +176,8 @@ export function getJsonLd(ruta = '/', idioma = 'es') {
   const priceRange = schemaData.rangoPrecios || `S/ ${minPrecio} - S/ ${maxPrecio}`;
 
   // Horarios de apertura dinámicos
-  const horasSemana = datosNegocio.horarios?.semana || { abre: "09:00", cierra: "20:00" };
-  const horasSabado = datosNegocio.horarios?.sabado || { abre: "09:00", cierra: "18:00" };
+  const horasSemana = datosNegocio.horarios?.semana || { abre: "08:00", cierra: "20:00" };
+  const horasSabado = datosNegocio.horarios?.sabado || { abre: "08:00", cierra: "20:00" };
 
   const openingHours = [
     {

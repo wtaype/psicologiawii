@@ -6,7 +6,8 @@
 
 import { getls, savels } from '@widev';
 import { subirImagenR2 } from '@servicios/r2Storage.js';
-import { auth, obtenerHeadersGestor } from '@servicios/firebase.js';
+import { auth } from '@servicios/firebase.js';
+import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
 import semillasGaleria from '@semillas/galeria.js';
 
 export const STORAGE_KEY = 'wi_galeria_media';
@@ -188,22 +189,8 @@ export async function sincronizarGaleriaConFirestore(forzar = false) {
 
   _sincronizando = true;
   try {
-    let itemsRemotos = [];
-    const hdrs = await obtenerHeadersGestor(false).catch(() => null);
-    if (hdrs) {
-      const res = await fetch('/api/gestor/galeria', { headers: hdrs });
-      if (res.ok) {
-        const out = await res.json();
-        if (out?.ok && Array.isArray(out.items)) itemsRemotos = out.items.map(normalizarImagen);
-      }
-    }
-    if (!itemsRemotos.length) {
-      const resPub = await fetch('/api/public/psicologiawii?fresh=1', { headers: { Accept: 'application/json' } });
-      if (resPub.ok) {
-        const boot = await resPub.json();
-        if (boot?.ok && Array.isArray(boot.galeria)) itemsRemotos = boot.galeria.map(normalizarImagen);
-      }
-    }
+    const rawRemotos = await leerD1('galeria');
+    const itemsRemotos = Array.isArray(rawRemotos) ? rawRemotos.map(normalizarImagen) : [];
 
     if (!itemsRemotos.length) {
       return obtenerImagenesGaleria();
@@ -231,20 +218,25 @@ export async function sincronizarGaleriaConFirestore(forzar = false) {
     if (semillasFaltantes.length > 0) huboCambios = true;
 
     const consolidado = [...itemsFusionados, ...semillasFaltantes];
-    savels(STORAGE_KEY, consolidado);
     savels(CACHE_KEY, ahora.toString());
 
-    if (hdrs && (forzar || huboCambios)) {
-      const postHdrs = { ...hdrs, 'Content-Type': 'application/json' };
-      await fetch('/api/gestor/galeria', {
-        method: 'POST',
-        headers: postHdrs,
-        body: JSON.stringify({ items: consolidado })
-      }).catch(() => {});
-    }
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('wi:galeria:actualizada', { detail: consolidado }));
+    if (forzar || huboCambios) {
+      await actualizarCentral({
+        modulo: 'galeria',
+        coleccion: COLECCION_GALERIA,
+        storageKey: STORAGE_KEY,
+        evento: 'wi:galeria:actualizada',
+        items: consolidado,
+        listaStorage: consolidado,
+        redeploy: false,
+        forzarWrite: true,
+        mensajeExito: ''
+      });
+    } else {
+      savels(STORAGE_KEY, consolidado);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wi:galeria:actualizada', { detail: consolidado }));
+      }
     }
 
     return ordenarGaleria(consolidado.filter(x => x.estado !== 'eliminado'));
@@ -264,20 +256,20 @@ function verificarSyncBackground(forzar = false) {
 }
 
 async function persistirGaleriaCompleta(lista, itemIndividual = null) {
-  savels(STORAGE_KEY, lista);
   savels(CACHE_KEY, Date.now().toString());
-  try {
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('wi_sync_bootstrap_ts');
-    const hdrs = await obtenerHeadersGestor(true);
-    if (!hdrs) return;
-    await fetch('/api/gestor/galeria', {
-      method: 'POST',
-      headers: hdrs,
-      body: JSON.stringify(itemIndividual ? { datos: itemIndividual } : { items: lista })
-    });
-  } catch (err) {
-    console.warn('[dataGaleria] Error al guardar en D1:', err?.message || err);
-  }
+  await actualizarCentral({
+    modulo: 'galeria',
+    coleccion: COLECCION_GALERIA,
+    docId: itemIndividual?.id || DOC_GALERIA_ID,
+    storageKey: STORAGE_KEY,
+    evento: 'wi:galeria:actualizada',
+    datos: itemIndividual || {},
+    items: itemIndividual ? undefined : lista,
+    listaStorage: lista,
+    redeploy: false,
+    forzarWrite: true,
+    mensajeExito: ''
+  });
 }
 
 /**
@@ -369,17 +361,17 @@ export async function eliminarImagenGaleria(id, borradoFisico = false) {
 
   if (borradoFisico) {
     nuevaLista = lista.filter(img => img.id !== id);
-    savels(STORAGE_KEY, nuevaLista);
     savels(CACHE_KEY, Date.now().toString());
-    try {
-      const hdrs = await obtenerHeadersGestor(false);
-      if (hdrs) {
-        await fetch(`/api/gestor/galeria?id=${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          headers: hdrs
-        });
-      }
-    } catch {}
+    await eliminarCentral({
+      modulo: 'galeria',
+      coleccion: COLECCION_GALERIA,
+      docId: id,
+      storageKey: STORAGE_KEY,
+      evento: 'wi:galeria:actualizada',
+      listaActualizada: nuevaLista,
+      redeploy: false,
+      mensajeExito: ''
+    });
     return ordenarGaleria(nuevaLista.filter(x => x.estado !== 'eliminado'));
   } else {
     nuevaLista = lista.map(img => {

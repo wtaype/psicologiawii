@@ -279,28 +279,20 @@ export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
   }
 
   _memoriaBlogs = actualizados;
-  savels(STORAGE_KEY, actualizados);
 
   // Sincronización del Cluster de Traducción (langId compartido entre idiomas)
   if (normalizado.langId) {
-    // Si normalizado.langId apuntaba a un ID numérico de otro post para vincular
     const postHermano = actualizados.find(b => (b.id === normalizado.langId || b.postId === normalizado.langId) && b.id !== normalizado.id);
     if (postHermano) {
       const targetClusterUid = (postHermano.langId && postHermano.langId.startsWith('cl_'))
         ? postHermano.langId
         : ((normalizado.langId && normalizado.langId.startsWith('cl_')) ? normalizado.langId : generarClusterUid());
-      
       normalizado.langId = targetClusterUid;
       postHermano.langId = targetClusterUid;
-      savels(STORAGE_KEY, actualizados);
     }
   }
 
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: actualizados }));
-  }
-
-  // Sincronización universal (Local-First + Firestore + Cloudflare Deploy con Dock)
+  // Sincronización universal (Fase 1: Vista 0ms + D1 · Fase 2: Smart Dock Redeploy)
   await actualizarCentral({
     modulo: 'blogs',
     coleccion: 'blogs',
@@ -323,19 +315,9 @@ export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
 export function eliminarBlog(id) {
   const blogs = obtenerBlogs();
   const filtrados = blogs.filter(b => b.id !== id);
-  _memoriaBlogs = filtrados;
-  savels(STORAGE_KEY, filtrados);
-
-  // Desvincular hermano recíprocamente si existía
   const hermanoIdx = filtrados.findIndex(b => b.langId === id);
-  if (hermanoIdx >= 0) {
-    filtrados[hermanoIdx].langId = null;
-    savels(STORAGE_KEY, filtrados);
-  }
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: filtrados }));
-  }
+  if (hermanoIdx >= 0) filtrados[hermanoIdx].langId = null;
+  _memoriaBlogs = filtrados;
 
   eliminarCentral({
     modulo: 'blogs',

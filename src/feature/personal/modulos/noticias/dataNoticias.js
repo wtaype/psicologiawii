@@ -3,8 +3,7 @@
 // Cascada de 3 niveles: D1 (/api/public/psicologiawii) -> LocalStorage -> Semilla (noticias.json) -> []
 import { getls, savels } from '@widev';
 import noticiasSemilla from '@semillas/noticias.js';
-import { auth, obtenerHeadersGestor } from '@core/servicios/firebase.js';
-import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
+import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_noticias';
 export const COLECCION_NOTICIAS = 'noticias';
@@ -102,27 +101,10 @@ export function obtenerNoticias(force = false) {
  * Consulta y reconcilia noticias desde D1 (/api/gestor/noticias o /api/public/psicologiawii)
  */
 export async function sincronizarNoticiasFirestore(forzar = false) {
-  try {
-    let remotosRaw = [];
-    const hdrs = await obtenerHeadersGestor(false).catch(() => null);
-    if (hdrs) {
-      const res = await fetch('/api/gestor/noticias', { headers: hdrs });
-      if (res.ok) {
-        const out = await res.json();
-        if (out?.ok && Array.isArray(out.items)) remotosRaw = out.items;
-      }
-    }
-    if (!remotosRaw.length) {
-      const resPub = await fetch('/api/public/psicologiawii?fresh=1', { headers: { Accept: 'application/json' } });
-      if (resPub.ok) {
-        const boot = await resPub.json();
-        if (boot?.ok && Array.isArray(boot.noticias)) remotosRaw = boot.noticias;
-      }
-    }
-    if (remotosRaw.length > 0) {
-      return guardarNoticias(remotosRaw.map(normalizarNoticia));
-    }
-  } catch (e) {}
+  const remotosRaw = await leerD1('noticias');
+  if (Array.isArray(remotosRaw) && remotosRaw.length > 0) {
+    return guardarNoticias(remotosRaw.map(normalizarNoticia));
+  }
   return obtenerNoticias(forzar);
 }
 
@@ -144,11 +126,6 @@ export async function crearNoticia(nuevo) {
   });
   lista.unshift(normalizado);
   _memoriaNoticias = lista;
-  savels(STORAGE_KEY, lista);
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: lista }));
-  }
 
   await actualizarCentral({
     modulo: 'noticias',
@@ -173,11 +150,6 @@ export async function actualizarNoticia(id, data) {
     const normalizado = normalizarNoticia({ ...lista[idx], ...data, id });
     lista[idx] = normalizado;
     _memoriaNoticias = lista;
-    savels(STORAGE_KEY, lista);
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: lista }));
-    }
 
     await actualizarCentral({
       modulo: 'noticias',
@@ -200,11 +172,6 @@ export async function actualizarNoticia(id, data) {
 export async function eliminarNoticia(id) {
   const lista = obtenerNoticias().filter(a => a.id !== id);
   _memoriaNoticias = lista;
-  savels(STORAGE_KEY, lista);
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: lista }));
-  }
 
   await eliminarCentral({
     modulo: 'noticias',

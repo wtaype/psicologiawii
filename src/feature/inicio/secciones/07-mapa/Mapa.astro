@@ -17,12 +17,13 @@ const direccionSede = datosNegocio.direccionSede;
 const telefonoMostrado = datosNegocio.telefonoMostrado || datosNegocio.telefono;
 const horarioDespacho = datosNegocio.horario;
 const mapsUrl = datosNegocio.mapsUrl;
-const mapEmbedUrl = `https://maps.google.com/maps?q=-12.1264,-77.0278&hl=${idioma}&z=16&output=embed`;
+const { lat = -12.2084, lng = -76.9387 } = datosNegocio.coordenadas || {};
+const mapEmbedUrl = `https://maps.google.com/maps?q=${lat},${lng}&hl=${idioma}&z=16&output=embed`;
 ---
 
 <style is:global set:html={mapaCss}></style>
 
-<section id="sedes" class="seccion-mapa section-py-body">
+<section id="mapa-sede" class="seccion-mapa section-py-body">
   <div class="pagewii">
     
     <!-- Encabezado de Sección -->
@@ -101,7 +102,7 @@ const mapEmbedUrl = `https://maps.google.com/maps?q=-12.1264,-77.0278&hl=${idiom
           allowfullscreen="" 
           loading="lazy" 
           referrerpolicy="no-referrer-when-downgrade" 
-          title="Ubicación Consultorio Psicológico América - Sede Miraflores"
+          title={`Ubicación ${datosNegocio.nombre} - ${datosNegocio.distritoSede}`}
         ></iframe>
       </div>
 

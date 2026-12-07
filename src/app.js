@@ -10,8 +10,8 @@ export const app = {
   get marcaRespaldo() { return datosNegocio.especialista; },
   get autorizacion() { return datosNegocio.registroColegio; },
   get registroColegio() { return datosNegocio.registroColegio; },
-  slogan: "Atención psicológica con calidez humana y rigor científico en Miraflores y Villa El Salvador",
-  sloganEn: "Professional and compassionate psychological care in Miraflores and Villa El Salvador",
+  slogan: "Atención psicológica con calidez humana y rigor científico en Lima (Villa El Salvador) y Online",
+  sloganEn: "Professional and compassionate psychological care in Lima (Villa El Salvador) and Online",
   
   // Enlaces y Contacto
   linkweb: wii.linkweb,

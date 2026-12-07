@@ -675,6 +675,7 @@ export const datosNegocio = {
   get coordenadas() { return this.raw.ubicacion?.coordenadas || { lat: -12.2084, lng: -76.9387 }; },
   get horario() { return typeof this.raw.contacto?.horario === 'object' ? (this.raw.contacto?.horario?.es || '') : (this.raw.contacto?.horario || ''); },
   get horarioEn() { return typeof this.raw.contacto?.horario === 'object' ? (this.raw.contacto?.horario?.en || '') : ''; },
+  get horarios() { return this.raw.horarios || { semana: { abre: '08:00', cierra: '20:00' }, sabado: { abre: '08:00', cierra: '20:00' } }; },
   getHorario(idioma = 'es') {
     return idioma === 'en' ? this.horarioEn : this.horario;
   },

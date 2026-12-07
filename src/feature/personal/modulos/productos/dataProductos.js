@@ -6,7 +6,7 @@
 import { savels, getls } from '@widev';
 import { auth, obtenerHeadersGestor } from '@core/servicios/firebase.js';
 import serviciosSemilla from '@semillas/servicios.js';
-import { actualizarCentral, eliminarCentral, solicitarActualizacionWeb } from '@core/servicios/actualizar.js';
+import { leerD1, actualizarCentral, eliminarCentral, solicitarActualizacionWeb } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_productos';
 export const OLD_STORAGE_KEY = 'wi_servicios';
@@ -290,22 +290,7 @@ export async function sincronizarProductosFirestore(opciones = {}) {
       return { ok: true, origen: 'semilla_resembrada', datos: sembrados };
     }
 
-    let rawItems = [];
-    const hdrs = await obtenerHeadersGestor(false).catch(() => null);
-    if (hdrs) {
-      const res = await fetch('/api/gestor/servicios', { headers: hdrs });
-      if (res.ok) {
-        const out = await res.json();
-        if (out?.ok && Array.isArray(out.items)) rawItems = out.items;
-      }
-    }
-    if (!rawItems.length) {
-      const resPub = await fetch('/api/public/psicologiawii?fresh=1', { headers: { Accept: 'application/json' } });
-      if (resPub.ok) {
-        const boot = await resPub.json();
-        if (boot?.ok && Array.isArray(boot.servicios)) rawItems = boot.servicios;
-      }
-    }
+    const rawItems = (await leerD1('servicios')) || [];
 
     if (!rawItems.length) {
       return { ok: true, origen: 'local', datos: obtenerProductosLocal() };
@@ -343,20 +328,18 @@ export async function sincronizarProductosFirestore(opciones = {}) {
  */
 export async function resembrarProductosDesdeSemilla() {
   const semillas = (Array.isArray(serviciosSemilla) ? serviciosSemilla : []).map(normalizarProducto);
-  try {
-    const hdrs = await obtenerHeadersGestor(true);
-    if (hdrs) {
-      await fetch('/api/gestor/servicios', {
-        method: 'POST',
-        headers: hdrs,
-        body: JSON.stringify({ items: semillas })
-      });
-    }
-  } catch (err) {
-    console.warn('[dataProductos] Error al sembrar servicios en D1:', err);
-  }
-  guardarProductosLocal(semillas);
-  solicitarActualizacionWeb({ motivo: 'productos-catalogo-canonico' });
+  _memoriaProductos = [...semillas];
+  await actualizarCentral({
+    modulo: 'productos',
+    coleccion: COLECCION_PRODUCTOS,
+    storageKey: STORAGE_KEY,
+    evento: 'wi:productos-actualizado',
+    items: semillas,
+    listaStorage: semillas,
+    redeploy: true,
+    forzarWrite: true,
+    mensajeExito: 'Catálogo canónico restaurado y activo (0ms).'
+  });
   return semillas;
 }
 
