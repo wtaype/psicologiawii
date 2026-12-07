@@ -1,6 +1,7 @@
 ---
 // src/core/layouts/Principal.astro
 // 🌟 Layout Maestro Unificado con Estilos Inlined via set:html (0 CSS generado en compilación)
+import { ClientRouter } from 'astro:transitions';
 import Topbar from '../componentes/Topbar.astro';
 import Header from '../componentes/Header.astro';
 import MobileDrawer from '../componentes/MobileDrawer.astro';
@@ -9,14 +10,14 @@ import StickyBar from '../componentes/StickyBar.astro';
 import Whatsapp from '../componentes/Whatsapp.astro';
 
 import { getMeta, getJsonLd } from '../seo.js';
+import { linkweb, version } from '@wii';
+import { datosNegocio } from '@/negocio.js';
 import type { Idioma } from '../idioma/idioma';
 
 import witemaCss from '../wicss/witema.css?inline';
 import appCss from '../wicss/app.css?inline';
-import googleCss from '../../../public/google/fonts.min.css?raw';
-import awesomeCss from '../../../public/fontawesome/css/all.min.css?raw';
 
-const globalCss = googleCss + '\n' + awesomeCss + '\n' + witemaCss + '\n' + appCss;
+const globalCss = witemaCss + '\n' + appCss;
 
 interface Props {
   idioma?: Idioma;
@@ -51,7 +52,8 @@ const finalKeywords = customKeywords || meta.keywords;
 const finalImage = customImage || meta.ogImage;
 const finalType = customType || meta.ogType;
 
-const siteOrigin = 'https://consultorioamerica.com';
+const siteOrigin = (Astro.site?.origin || datosNegocio.linkweb || linkweb).replace(/\/+$/, '');
+const esHome = ruta === '/' || ruta === '/en';
 const buildAbsUrl = (path: string = '') => {
   if (!path) return siteOrigin;
   if (/^https?:\/\//i.test(path)) return path;
@@ -195,12 +197,15 @@ const breadcrumbSchema = articleData ? {
   <!-- Fuentes Locales Precargadas Críticas (Above-the-Fold: Outfit-700 & Poppins-400) -->
   <link rel="preload" href="/google/Outfit-700.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
   <link rel="preload" href="/google/Poppins-400.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
-  <link rel="preload" href="/imgwii/hero.webp" as="image" type="image/webp" fetchpriority="high" />
+  {esHome && <link rel="preload" href="/imgwii/hero.webp" as="image" type="image/webp" fetchpriority="high" />}
 
-  <!-- Anti-FOUC Inmediato y Smart (0ms bloqueo, 78 bytes) -->
-  <script is:inline>try{document.documentElement.dataset.theme=localStorage.getItem('wiTema')||(matchMedia('(prefers-color-scheme:light)').matches?'luz':'futuro')}catch(e){}</script>
+  <!-- Anti-FOUC Inmediato y Smart (0ms bloqueo: tema + wi-has-user en carga inicial y ClientRouter) -->
+  <ClientRouter fallback="swap" />
+  <script is:inline>(function(){var d=document.documentElement;function s(){try{d.dataset.theme=localStorage.getItem('wiTema')||(matchMedia('(prefers-color-scheme:light)').matches?'luz':'futuro');var r=localStorage.getItem('wiSmile'),p=r?JSON.parse(r):null,u=p&&p.value?p.value:p;d.classList.toggle('wi-has-user',Boolean(u&&(!p.expiry||Date.now()<=p.expiry)&&(u.uid||u.nombre||u.usuario||u.email)));}catch(e){d.classList.remove('wi-has-user');}}s();document.addEventListener('astro:after-swap',s);})();</script>
 
-  <!-- Estilos Globales Inlined (app.css + fonts.css + fontawesome): 0 CSS compilado, 0 peticiones bloqueantes -->
+  <!-- Fuentes e Iconos cacheados 1 año immutable + Estilos Globales Críticos Inlined -->
+  <link rel="stylesheet" href={`/google/fonts.min.css?v=${version}`} />
+  <link rel="stylesheet" href={`/fontawesome/css/all.min.css?v=${version}`} />
   <style is:global data-astro-transition-persist="global-css" set:html={globalCss}></style>
 
   <!-- Slot Head para que cada feature (inicio, cliente, personal) inyecte su CSS con set:html -->
@@ -231,86 +236,9 @@ const breadcrumbSchema = articleData ? {
     <Whatsapp idioma={idioma} />
   )}
 
-  <!-- Despachador Global On-Demand Unificado con wiSmart() -->
+  <!-- Orquestador Único Cliente (0 KB de Firebase / negocio.js / widev.js en carga inicial) -->
   <script>
-    import { wiTema, wiSmart } from '@widev';
-
-    // Reactividad Smart para modo claro/oscuro del sistema
-    wiTema.listen();
-
-    // Puente de compatibilidad global ultra-ligero para interacción
-    (window as any).toggleTema = () => wiTema.toggle();
-    (window as any).abrirModalLogin = (vista = 'login') => {
-      import('@auth/visualLogin.js').then((m) => {
-        m.initListeners();
-        m.abrirLogin(vista);
-      });
-    };
-    (window as any).cerrarModalLogin = () => {
-      const modal = document.getElementById('wi_auth_modal');
-      if (modal) {
-        modal.classList.remove('active');
-        setTimeout(() => modal.remove(), 200);
-      }
-    };
-
-    // Modales Interactivos del Hero On-Demand (0 KiB en carga inicial)
-    (window as any).abrirModalAgendar = (servicioId?: string) => {
-      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
-        m.abrirModalAgendar(servicioId);
-      });
-    };
-    (window as any).cerrarModalAgendar = () => {
-      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
-        m.cerrarModalAgendar();
-      });
-    };
-    (window as any).abrirModalPedido = (window as any).abrirModalAgendar;
-    (window as any).cerrarModalPedido = (window as any).cerrarModalAgendar;
-
-    // Test de Orientación Psicológica Empático (ChatWii AI) On-Demand (0 KiB en carga inicial)
-    (window as any).abrirModalTest = (motivoId?: string) => {
-      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
-        m.abrirModalTest(motivoId);
-      });
-    };
-    (window as any).cerrarModalTest = () => {
-      import('@feature/inicio/lib/modales/modalHero.js').then((m) => {
-        m.cerrarModalTest();
-      });
-    };
-
-    (window as any).abrirDrawer = () => {
-      document.getElementById('mobileDrawer')?.classList.add('open');
-      document.getElementById('drawerBackdrop')?.classList.add('active');
-    };
-    (window as any).cerrarDrawer = () => {
-      document.getElementById('mobileDrawer')?.classList.remove('open');
-      document.getElementById('drawerBackdrop')?.classList.remove('active');
-    };
-
-    // Carga Inteligente de Interactividad y Analítica (wiSmart: touchstart, scroll, click, mousemove)
-    wiSmart({
-      js: [
-        async () => {
-          const { initInicioInteractivo } = await import('@feature/inicio/lib/inicioInteractivo.js');
-          initInicioInteractivo();
-        },
-        () => {
-          // Cloudflare Web Analytics Inteligente (Diferido bajo primera interacción y solo en producción)
-          const cfToken = (import.meta.env.PUBLIC_CLOUDFLARE_BEACON || '').trim();
-          if (cfToken && typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-            if (!document.querySelector('script[src*="cloudflareinsights"]')) {
-              const s = document.createElement('script');
-              s.type = 'module';
-              s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-              s.setAttribute('data-cf-beacon', JSON.stringify({ token: cfToken }));
-              document.body.appendChild(s);
-            }
-          }
-        }
-      ]
-    });
+    import '@core/layouts/principal.js';
   </script>
 </body>
 </html>

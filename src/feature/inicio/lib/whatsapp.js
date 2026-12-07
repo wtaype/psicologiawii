@@ -21,7 +21,7 @@ export function obtenerSaludoHora() {
 export function obtenerNumeroWhatsApp() {
   if (typeof window !== 'undefined') {
     try {
-      const raw = localStorage.getItem('minegocio');
+      const raw = localStorage.getItem('wi_negocio');
       if (raw) {
         const cfg = JSON.parse(raw);
         const wa = cfg.contacto?.whatsappLimpio || cfg.contacto?.whatsapp;
@@ -38,7 +38,7 @@ export function obtenerNumeroWhatsApp() {
 export function obtenerNombreNegocio() {
   if (typeof window !== 'undefined') {
     try {
-      const raw = localStorage.getItem('minegocio');
+      const raw = localStorage.getItem('wi_negocio');
       if (raw) {
         const cfg = JSON.parse(raw);
         const nom = cfg.identidad?.nombre;

@@ -9,7 +9,8 @@ export const loadFirebaseAuth = async () => {
 };
 
 export const loadFirebaseDb = async () => {
-  const [{ db }, fbDb] = await Promise.all([fb(), import('firebase/firestore')]);
+  const [{ getDb }, fbDb] = await Promise.all([fb(), import('firebase/firestore')]);
+  const db = await getDb();
   return { db, ...fbDb };
 };
 

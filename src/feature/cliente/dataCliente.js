@@ -27,7 +27,8 @@ export async function cargarPortalCliente(uid, forzar = false) {
   }
 
   try {
-    const { db } = await import('@core/servicios/firebase.js');
+    const { getDb } = await import('@core/servicios/firebase.js');
+    const db = await getDb();
     if (db) {
       const { doc, getDoc } = await import('firebase/firestore');
       const snap = await getDoc(doc(db, COLECCION_CLIENTE, uid));
@@ -75,7 +76,8 @@ export async function solicitarCitaCliente(uid, payload = {}) {
     actualizado: new Date().toISOString()
   };
 
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, uid), {
@@ -97,7 +99,8 @@ export async function confirmarCitaPaciente(uid, citaId, citaInfo = {}) {
   if (!uid || !citaId) throw new Error('Faltan datos de la cita para confirmar.');
   const ahoraIso = new Date().toISOString();
 
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, uid), {
@@ -154,7 +157,8 @@ export async function confirmarCitaPaciente(uid, citaId, citaInfo = {}) {
 
 export async function actualizarPerfilCliente(uid, perfilPayload = {}) {
   if (!uid) throw new Error('UID requerido');
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
 
   const limpio = {
     nombre: (perfilPayload.nombre || '').trim(),
@@ -211,7 +215,7 @@ export async function actualizarPasswordInicial(nuevaPassword) {
   if (!nuevaPassword || nuevaPassword.length < 6) {
     throw new Error('La contraseña debe tener al menos 6 caracteres.');
   }
-  const { auth, db } = await import('@core/servicios/firebase.js');
+  const { auth, getDb } = await import('@core/servicios/firebase.js');
   const { updatePassword } = await import('firebase/auth');
 
   if (!auth?.currentUser) {
@@ -220,6 +224,7 @@ export async function actualizarPasswordInicial(nuevaPassword) {
 
   await updatePassword(auth.currentUser, nuevaPassword);
   const uid = auth.currentUser.uid;
+  const db = await getDb();
 
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');

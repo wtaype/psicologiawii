@@ -106,7 +106,6 @@ img {
 }
 
 /* 5. BOTONES DE ACCIÃ“N */
-.btn-fire,
 .btn-serenidad {
   background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-hover) 100%);
   color: #ffffff !important;
@@ -125,7 +124,6 @@ img {
   text-align: center;
 }
 
-.btn-fire:hover,
 .btn-serenidad:hover {
   background: linear-gradient(135deg, var(--brand-primary-hover) 0%, #1e332a 100%);
   transform: translateY(-0.3vh);
@@ -307,7 +305,7 @@ img {
   letter-spacing: 0.04em;
 }
 
-.badge-fire,
+.badge-serenidad,
 .badge-blue,
 .badge-emerald,
 .badge-gold {
@@ -323,7 +321,6 @@ img {
   white-space: nowrap;
 }
 
-.badge-fire,
 .badge-serenidad {
   background: var(--brand-soft);
   color: var(--brand-primary);
@@ -763,18 +760,20 @@ img {
 }
 
 /* Regla smart: Nunca los dos a la vez */
-.header-auth-box:not(.has-user) .header-btn-login {
+html:not(.wi-has-user) .header-auth-box:not(.has-user) .header-btn-login {
   display: inline-flex !important;
 }
 
-.header-auth-box:not(.has-user) .header-user-container {
+html:not(.wi-has-user) .header-auth-box:not(.has-user) .header-user-container {
   display: none !important;
 }
 
+html.wi-has-user .header-auth-box .header-btn-login,
 .header-auth-box.has-user .header-btn-login {
   display: none !important;
 }
 
+html.wi-has-user .header-auth-box .header-user-container,
 .header-auth-box.has-user .header-user-container {
   display: inline-flex !important;
 }
@@ -1541,43 +1540,6 @@ img {
   padding: 3vh 2.5vw;
   position: relative;
 }
-
-/* 15. SELECTOR DE DISTRITO (HERO) */
-.district-btn {
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-card);
-  color: var(--text-main);
-  padding: 1.2vh 1.4vw;
-  border-radius: 1vh;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: clamp(0.85rem, 0.9vw, 1rem);
-  transition: all 0.2s ease;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.3vh;
-  text-align: left;
-}
-
-.district-btn:hover, .district-btn.active {
-  background: var(--bg-card);
-  border-color: var(--brand-orange);
-  color: var(--text-bright);
-  box-shadow: 0 0.5vh 1.5vh var(--brand-glow-orange);
-  transform: translateY(-0.2vh);
-}
-
-.district-btn.active {
-  border-width: 2px;
-}
-
-.district-time {
-  font-size: 0.75rem;
-  color: var(--brand-orange);
-  font-weight: 700;
-}
-
 
 /* 16. RESPONSIVIDAD Y VISIBILIDAD (Breakpoint oficial 1100px) */
 @media (min-width: 1101px) {

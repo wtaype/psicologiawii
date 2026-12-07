@@ -62,14 +62,14 @@ export async function sembrarDesdeSemillasFrontend() {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('wi_negocio', JSON.stringify(negocioSemilla));
-      localStorage.setItem('wi_productos', JSON.stringify(serviciosSemilla));
       localStorage.setItem('wi_servicios', JSON.stringify(serviciosSemilla));
     }
   } catch (e) {}
 
   // 2. Sincronizar en Firestore
   try {
-    const { db } = await import('@core/servicios/firebase.js');
+    const { getDb } = await import('@core/servicios/firebase.js');
+    const db = await getDb();
     if (db) {
       const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
 

@@ -11,7 +11,6 @@ import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actu
 import semillasGaleria from '@semillas/galeria.js';
 
 export const STORAGE_KEY = 'wi_galeria_media';
-export const OLD_STORAGE_KEY = 'minegocio_galeria_media';
 export const CACHE_KEY = 'wi_galeria_cache_key';
 export const COLECCION_GALERIA = 'galeria';
 export const DOC_GALERIA_ID = 'principal';
@@ -20,45 +19,6 @@ export const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos de frescura en caché 
 const IMAGENES_SEMILLA = Array.isArray(semillasGaleria) ? semillasGaleria : [];
 
 let _sincronizando = false;
-
-/**
- * Serializa la lista plana a un Map (objeto clave-valor por id) para Firestore
- * Cumple con la arquitectura 1 solo doc y mapitas para máximo ahorro de reads/writes
- */
-export function serializarGaleriaAMap(lista = []) {
-  const map = {};
-  lista.forEach(img => {
-    if (!img || !img.id) return;
-    map[img.id] = {
-      id: img.id,
-      url: img.url || '',
-      titulo: img.titulo || '',
-      alt: img.alt || '',
-      categoria: img.categoria || 'otros',
-      pesoKb: typeof img.pesoKb === 'number' ? img.pesoKb : 38,
-      dimensiones: img.dimensiones || 'Optimizado WebP',
-      pin: Boolean(img.pin),
-      estado: img.estado || 'activo',
-      fechaSubida: img.fechaSubida || '',
-      creado: img.creado || '',
-      actualizado: img.actualizado || ''
-    };
-  });
-  return map;
-}
-
-/**
- * Deserializa datos de Firestore soportando tanto el formato canónico Map (imagenes) como array legacy (items)
- */
-export function deserializarGaleriaDeFirestore(data = {}) {
-  if (data.imagenes && typeof data.imagenes === 'object' && !Array.isArray(data.imagenes)) {
-    return Object.values(data.imagenes).map(normalizarImagen);
-  }
-  if (Array.isArray(data.items)) {
-    return data.items.map(normalizarImagen);
-  }
-  return [];
-}
 
 export function obtenerUsuarioActualId() {
   if (auth?.currentUser?.uid) return auth.currentUser.uid;
@@ -122,7 +82,7 @@ export function ordenarGaleria(arr = []) {
  * con soporte para pin, filtros y ordenación por último modificado.
  */
 export function obtenerImagenesGaleria(incluirEliminadas = false) {
-  const guardadas = getls(STORAGE_KEY) || getls(OLD_STORAGE_KEY);
+  const guardadas = getls(STORAGE_KEY);
   if (guardadas && Array.isArray(guardadas) && guardadas.length > 0) {
     // 🛡️ Detección y purga de imágenes viejas residuales (ej. imágenes de solgas / gas)
     const tieneFotosResiduales = guardadas.some(img => 

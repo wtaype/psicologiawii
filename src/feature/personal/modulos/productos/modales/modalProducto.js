@@ -1,31 +1,17 @@
 // src/feature/personal/modulos/productos/modales/modalProducto.js
 // Controlador Frontend del Modal de Producto & Accesorio
-// Integrado con wiModal de @widev/modales.js, Selects nativos, Firestore y solicitarActualizacionWeb
+// Integrado con wiModal de @widev/modales.js y actualizarCentral
 
 import { wiModal, Notificacion, wiSpin } from '@widev';
+import { resolverUrlCompleta } from '@/negocio.js';
 import {
   guardarProductoFirestore,
   generarSlug,
   obtenerProductosLocal
 } from '../dataProductos.js';
-import { solicitarActualizacionWeb } from '@core/servicios/actualizar.js';
 
+export { resolverUrlCompleta };
 export const MODAL_ID = 'prModalBackdrop';
-
-/**
- * Resuelve una URL relativa a la URL absoluta con el origen actual de la web
- * para que el usuario pueda copiarla o reemplazarla fácilmente en el input.
- */
-export function resolverUrlCompleta(urlRaw = '') {
-  const u = (urlRaw || '').trim();
-  if (!u) return '';
-  if (u.startsWith('http://') || u.startsWith('https://')) return u;
-  if (typeof window !== 'undefined' && window.location.origin) {
-    const ruta = u.startsWith('/') ? u : `/${u}`;
-    return `${window.location.origin}${ruta}`;
-  }
-  return u;
-}
 
 /**
  * Normaliza la URL antes de persistir en Firestore o LocalStorage.
@@ -265,9 +251,6 @@ export function inicializarModalProducto() {
           ? `Producto "${nombreEs}" actualizado con éxito.`
           : `Producto "${nombreEs}" registrado con éxito.`;
         Notificacion(msgExito, 'success', 3500);
-
-        // Disparar re-deploy con debounce
-        solicitarActualizacionWeb({ motivo: idExistente ? 'producto-actualizado' : 'producto-creado' });
 
         // Notificar al componente padre para re-renderizar la grilla
         window.dispatchEvent(new CustomEvent('producto-guardado', { detail: payload }));

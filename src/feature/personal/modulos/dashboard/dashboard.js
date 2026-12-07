@@ -55,7 +55,7 @@ export function inicializarDashboard() {
   function hidratarMetricasVivas() {
     // A. Servicios y Precios
     try {
-      const prodsGuardados = getls('wi_productos') || getls('gaswii_productos') || getls('wi_servicios');
+      const prodsGuardados = getls('wi_servicios');
       if (Array.isArray(prodsGuardados) && prodsGuardados.length > 0) {
         const countEl = document.getElementById('dbLiveServiciosCount');
         const minEl = document.getElementById('dbLiveMinPrecio');

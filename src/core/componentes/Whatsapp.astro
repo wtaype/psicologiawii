@@ -35,16 +35,3 @@ const waUrl = `https://wa.me/${wsNumero}?text=${wsMensaje}`;
     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
   </a>
 </div>
-
-<script>
-  function bindFloatTop() {
-    const btn = document.getElementById('twTopFloat');
-    if (!btn || btn.dataset.bound === '1') return;
-    btn.dataset.bound = '1';
-    const onScroll = () => btn.classList.toggle('is-visible', window.scrollY > 340);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-  }
-  bindFloatTop();
-  document.addEventListener('astro:page-load', bindFloatTop);
-</script>

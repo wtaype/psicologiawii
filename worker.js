@@ -486,7 +486,7 @@ async function handleGestorRedeploy(request, env, url, ctx) {
   const gestor = await verificarGestorFirebase(request, env.FIREBASE_PROJECT_ID || 'psicologiawii').catch(() => null);
   if (!gestor) return json({ ok: false, error: 'No autorizado' }, 401);
   const hookUrl = String(env.DEPLOY_HOOK_URL || env.CF_DEPLOY_HOOK || '').trim();
-  if (!hookUrl) return json({ ok: false, error: 'DEPLOY_HOOK_URL no configurada en el Worker' }, 503);
+  if (!hookUrl) return json({ ok: false, sinHook: true, error: 'DEPLOY_HOOK_URL no configurada en Runtime Variables del Worker' }, 200);
   const ok = dispararRedeploySelectivo(env, ctx, 'negocio', true);
   return json({ ok, mensaje: 'Build SEO solicitado en Cloudflare' });
 }

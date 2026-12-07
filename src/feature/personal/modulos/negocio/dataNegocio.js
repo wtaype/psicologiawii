@@ -8,7 +8,6 @@ import negocioSemilla from '@semillas/negocio.js';
 import { actualizarCentral, leerD1 } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_negocio';
-export const OLD_STORAGE_KEY = 'minegocio';
 export const COLECCION_NEGOCIO = 'negocio';
 export const DOC_NEGOCIO_ID = 'principal';
 
@@ -19,14 +18,12 @@ export function obtenerSemillaLocal() {
 
 // 2. Importación y re-exportación canónica desde la fachada oficial @/negocio.js
 import {
-  parseFirestoreDoc,
   normalizarConfig,
   obtenerDatosNegocio,
   obtenerNegocioLocal
 } from '@/negocio.js';
 
 export {
-  parseFirestoreDoc,
   normalizarConfig,
   obtenerDatosNegocio,
   obtenerNegocioLocal
@@ -34,37 +31,8 @@ export {
 
 let _memoriaNegocio = null;
 
-import { auth } from '@core/servicios/firebase.js';
-
-export function getUsuarioActivo() {
-  let smile = null;
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('wiSmile') : null;
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      smile = parsed?.value || parsed;
-    }
-  } catch (e) {}
-
-  if (!smile) {
-    try {
-      smile = getls('wiSmile') || getls('wi_usuario') || getls('usuario') || {};
-    } catch (e) {}
-  }
-
-  const authUser = auth?.currentUser;
-  const uid = authUser?.uid || smile?.uid || smile?.id || smile?.userId || '';
-  const email = authUser?.email || smile?.email || '';
-  const nombre = authUser?.displayName || smile?.nombre || smile?.usuario || '';
-
-  return {
-    userId: uid,
-    uid: uid,
-    email: email,
-    autor: nombre,
-    rol: smile?.rol || 'personal'
-  };
-}
+import { getUsuarioActivo } from '@core/servicios/firebase.js';
+export { getUsuarioActivo };
 
 // Calcula los años de experiencia automáticamente a partir de una fecha YYYY-MM-DD o Timestamp
 export function calcularAnosTrayectoria(fechaInput) {
@@ -92,7 +60,6 @@ export function guardarDatosNegocioLocal(config) {
     const normalizado = normalizarConfig(config);
     _memoriaNegocio = normalizado;
     savels(STORAGE_KEY, normalizado);
-    savels(OLD_STORAGE_KEY, normalizado);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('wi:negocio-actualizado', { detail: normalizado }));
     }

@@ -4,18 +4,15 @@
 // Integrado con @widev, /api/gestor/servicios y actualizarCentral
 
 import { savels, getls } from '@widev';
-import { auth, obtenerHeadersGestor } from '@core/servicios/firebase.js';
+import { getUsuarioActivo } from '@core/servicios/firebase.js';
 import serviciosSemilla from '@semillas/servicios.js';
-import { leerD1, actualizarCentral, eliminarCentral, solicitarActualizacionWeb } from '@core/servicios/actualizar.js';
+import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
 
-export const STORAGE_KEY = 'wi_productos';
-export const OLD_STORAGE_KEY = 'wi_servicios';
+export const STORAGE_KEY = 'wi_servicios';
 export const COLECCION_PRODUCTOS = 'servicios';
 export const COLECCION_SERVICIOS = COLECCION_PRODUCTOS; // Compatibilidad retroactiva
 
-import { parseFirestoreDoc } from '@/negocio.js';
 
-export { parseFirestoreDoc };
 
 // Generador de ID y Slug amigable
 export function generarSlug(texto = '') {
@@ -172,19 +169,8 @@ export function aplanarProducto(prod, idioma = 'es') {
 
 let _memoriaProductos = null;
 
-export function getUsuarioActivo() {
-  const authUser = (typeof auth !== 'undefined' && auth?.currentUser) ? auth.currentUser : null;
-  const u = getls('wiSmile') || getls('gaswii_user') || {};
-  const uid = authUser?.uid || u.uid || u.id || u.userId || '';
-  return {
-    userId: uid,
-    email: authUser?.email || u.email || '',
-    autor: authUser?.displayName || u.nombre || u.usuario || 'Usuario'
-  };
-}
-
-// Detector y purgador de datos residuales de proyectos anteriores (Gaswii, GLP, Click-On, 10 kg)
-function esRegistroResidualGaswii(p) {
+// Detector y purgador de datos residuales de proyectos anteriores
+function esRegistroResidualLegacy(p) {
   if (!p) return true;
   const str = JSON.stringify(p).toLowerCase();
   return (
@@ -206,23 +192,20 @@ function esRegistroResidualGaswii(p) {
  */
 export function obtenerProductosLocal() {
   if (_memoriaProductos && Array.isArray(_memoriaProductos) && _memoriaProductos.length > 0) {
-    if (_memoriaProductos.some(esRegistroResidualGaswii)) {
+    if (_memoriaProductos.some(esRegistroResidualLegacy)) {
       _memoriaProductos = null;
     } else {
       return _memoriaProductos.sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
     }
   }
 
-  // 1. Revisar localStorage (wi_productos, wi_servicios o gaswii_productos)
+  // 1. Revisar localStorage (wi_servicios)
   try {
-    const local = getls(STORAGE_KEY) || getls(OLD_STORAGE_KEY) || getls('gaswii_productos');
+    const local = getls(STORAGE_KEY);
     if (Array.isArray(local) && local.length > 0) {
-      if (local.some(esRegistroResidualGaswii)) {
-        // 🔥 PURGA AUTOMÁTICA DE DATOS RESIDUALES DE GAS/CLICK-ON EN EL NAVEGADOR
+      if (local.some(esRegistroResidualLegacy)) {
         try {
           localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(OLD_STORAGE_KEY);
-          localStorage.removeItem('gaswii_productos');
         } catch (e) {}
         _memoriaProductos = null;
       } else {
@@ -242,8 +225,6 @@ export function obtenerProductosLocal() {
   _memoriaProductos = semillas;
   try {
     savels(STORAGE_KEY, semillas);
-    savels('wi_servicios', semillas);
-    localStorage.removeItem('gaswii_productos');
   } catch (e) {}
 
   return _memoriaProductos;
@@ -259,19 +240,16 @@ export function guardarProductosLocal(lista = []) {
   _memoriaProductos = normalizados;
   savels(STORAGE_KEY, normalizados);
   try {
-    savels('gaswii_productos', normalizados);
-    sessionStorage.removeItem('wi_sync_prods_ts');
+    sessionStorage.removeItem('wi_sync_servicios_ts');
   } catch (e) {}
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('psicologia:servicios-actualizado', { detail: normalizados }));
-    window.dispatchEvent(new CustomEvent('wi:productos-actualizado', { detail: normalizados }));
-    window.dispatchEvent(new CustomEvent('gaswii:productos-actualizado', { detail: normalizados }));
+    window.dispatchEvent(new CustomEvent('wi:servicios-actualizado', { detail: normalizados }));
   }
   return normalizados;
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('wi:productos-actualizado', (e) => {
+  window.addEventListener('wi:servicios-actualizado', (e) => {
     if (Array.isArray(e.detail) && e.detail.length > 0) {
       _memoriaProductos = e.detail
         .map(normalizarProducto)
@@ -330,10 +308,10 @@ export async function resembrarProductosDesdeSemilla() {
   const semillas = (Array.isArray(serviciosSemilla) ? serviciosSemilla : []).map(normalizarProducto);
   _memoriaProductos = [...semillas];
   await actualizarCentral({
-    modulo: 'productos',
+    modulo: 'servicios',
     coleccion: COLECCION_PRODUCTOS,
     storageKey: STORAGE_KEY,
-    evento: 'wi:productos-actualizado',
+    evento: 'wi:servicios-actualizado',
     items: semillas,
     listaStorage: semillas,
     redeploy: true,
@@ -383,11 +361,11 @@ export async function guardarProductoFirestore(productoRaw = {}) {
 
   // 2. Ejecutar mediante el Motor Central Zero-Waste
   await actualizarCentral({
-    modulo: 'productos',
+    modulo: 'servicios',
     coleccion: COLECCION_PRODUCTOS,
     docId: prodFinal.id,
     storageKey: STORAGE_KEY,
-    evento: 'wi:productos-actualizado',
+    evento: 'wi:servicios-actualizado',
     datos: prodFinal,
     listaStorage: actuales,
     redeploy: true,
@@ -418,11 +396,11 @@ export async function eliminarProductoFirestore(id) {
   const lista = obtenerProductosLocal().filter(p => p.id !== id);
 
   await eliminarCentral({
-    modulo: 'productos',
+    modulo: 'servicios',
     coleccion: COLECCION_PRODUCTOS,
     docId: id,
     storageKey: STORAGE_KEY,
-    evento: 'wi:productos-actualizado',
+    evento: 'wi:servicios-actualizado',
     listaActualizada: lista,
     redeploy: true,
     mensajeExito: 'Producto eliminado del catálogo'

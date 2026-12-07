@@ -94,7 +94,7 @@ const partesTitulo = formatearTituloHero(heroTitulo);
           {heroSubtitulo}
         </p>
 
-        <!-- Selector Interactivo de Temas Clínicos (Tipo Gaswii: actualiza feedback en vivo y prepara mensaje sin saltar de golpe) -->
+        <!-- Selector Interactivo de Temas Clínicos -->
         <div class="hero-district-card hero-temas-card">
           <div class="hero-district-title">
             <i class="fa-solid fa-head-side-virus"></i> <span>{t.motivos_titulo}</span>
@@ -252,41 +252,3 @@ const partesTitulo = formatearTituloHero(heroTitulo);
     </div>
   </div>
 </section>
-
-<script is:inline>
-  function setupTemaSelector() {
-    const selector = document.getElementById('temaSelector');
-    const info = document.getElementById('temaActualInfo');
-    const btnWsp = document.getElementById('btnHeroWsp');
-    if (!selector || !info) return;
-
-    const btns = selector.querySelectorAll('.hero-district-btn');
-    btns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        btns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        
-        const infoText = btn.getAttribute('data-info') || '';
-        const labelText = btn.getAttribute('data-label') || '';
-        const tema = btn.getAttribute('data-tema') || '';
-        
-        info.textContent = infoText;
-
-        if (btnWsp) {
-          btnWsp.setAttribute('data-tema', tema);
-        }
-
-        try {
-          localStorage.setItem('psicologia_motivo_activo', tema);
-        } catch (e) {}
-      });
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupTemaSelector);
-  } else {
-    setupTemaSelector();
-  }
-  document.addEventListener('astro:page-load', setupTemaSelector);
-</script>

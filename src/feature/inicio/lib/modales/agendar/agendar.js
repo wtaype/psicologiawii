@@ -19,7 +19,7 @@ function obtenerTextos() {
 function obtenerTemasSincronizados() {
   const t = obtenerTextos();
   try {
-    const raw = localStorage.getItem('wi_servicios') || localStorage.getItem('wi_productos');
+    const raw = localStorage.getItem('wi_servicios');
     if (raw) {
       const parsed = JSON.parse(raw);
       const lista = Array.isArray(parsed) ? parsed : (parsed?.value || []);

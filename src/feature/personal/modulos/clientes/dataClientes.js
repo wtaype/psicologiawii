@@ -146,7 +146,8 @@ export function obtenerClientes() {
  */
 export async function guardarCliente(clienteData) {
   let clientes = obtenerClientes();
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
 
   let smileId = clienteData.smileId;
   if (!smileId && db) {
@@ -261,7 +262,8 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
   _memoriaCitas = lista;
   savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
 
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, docId), {
@@ -285,7 +287,8 @@ export async function cambiarEstadoCitaCliente(docId, citaId, nuevoEstado) {
     savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
   }
 
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, targetDoc), {
@@ -307,7 +310,8 @@ export async function eliminarCitaCliente(docId, citaId) {
   _memoriaCitas = lista;
   savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
 
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, updateDoc, deleteField } = await import('firebase/firestore');
     await updateDoc(doc(db, COLECCION_CLIENTE, targetDoc), {
@@ -335,7 +339,8 @@ export async function guardarCertificadoEnCliente(uid, certData) {
   _memoriaCertificados = lista;
   savels(STORAGE_KEY_CERTIFICADOS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
 
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, targetDoc), {
@@ -359,7 +364,8 @@ export function obtenerAjustesClientesLocal() {
 export async function guardarAjustesClientes(ajustesPayload = {}) {
   const finalObj = { ...AJUSTES_DEFAULT, ...ajustesPayload };
   savels(STORAGE_KEY_AJUSTES_CL, finalObj);
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, 'ajustes'), {
@@ -381,7 +387,8 @@ export function obtenerPlantillasClientesLocal() {
 export async function guardarPlantillasClientes(plantillasPayload = {}) {
   const finalObj = { ...PLANTILLAS_DEFAULT, ...plantillasPayload };
   savels(STORAGE_KEY_PLANTILLAS_CL, finalObj);
-  const { db } = await import('@core/servicios/firebase.js');
+  const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, 'plantillas'), {
@@ -422,7 +429,8 @@ export async function eliminarCliente(id) {
   savels(STORAGE_KEY, { timestamp: Date.now(), fuente: 'firestore', datos: clientes });
 
   try {
-    const { db } = await import('@core/servicios/firebase.js');
+    const { getDb } = await import('@core/servicios/firebase.js');
+  const db = await getDb();
     if (db) {
       const { doc, deleteDoc } = await import('firebase/firestore');
       await deleteDoc(doc(db, COLECCION_SMILES, id));
@@ -464,7 +472,8 @@ export async function sincronizarClientesDesdeFirestore(forzar = false) {
       }
     }
 
-    const { db, auth } = await import('@core/servicios/firebase.js');
+    const { getDb, auth } = await import('@core/servicios/firebase.js');
+    const db = await getDb();
     if (!db) return obtenerClientes();
 
     const usuarioAuth = auth?.currentUser;

@@ -1,0 +1,308 @@
+// src/core/layouts/principal.js
+// Orquestador cliente unificado (0ms bloqueo, sin Firebase ni @widev barrel en carga inicial)
+import { wiTema } from '@widev/tema.js';
+import { wiSmart } from '@widev/wismart.js';
+
+const CK_KEY = 'cookiesPrivacidad';
+let _globalsBound = false;
+let _scrollYScheduled = false;
+
+function toggleFloatTop() {
+  const btn = document.getElementById('twTopFloat');
+  if (btn) btn.classList.toggle('is-visible', window.scrollY > 340);
+}
+
+function initCookiesBanner() {
+  const banner = document.getElementById('cookiess');
+  if (!banner) return;
+  try {
+    if (localStorage.getItem(CK_KEY) !== null) {
+      banner.remove();
+      return;
+    }
+  } catch {
+    banner.remove();
+    return;
+  }
+  setTimeout(() => {
+    const el = document.getElementById('cookiess');
+    if (!el) return;
+    try {
+      if (localStorage.getItem(CK_KEY) !== null) {
+        el.remove();
+        return;
+      }
+    } catch {}
+    el.classList.add('cookiess_show');
+  }, 800);
+}
+
+function handleCookiesAction(val) {
+  const banner = document.getElementById('cookiess');
+  if (!banner) return;
+  try { localStorage.setItem(CK_KEY, JSON.stringify(val)); } catch {}
+  banner.classList.remove('cookiess_show');
+  setTimeout(() => banner.remove(), 400);
+}
+
+function syncHeaderLightAuth() {
+  try {
+    const raw = localStorage.getItem('wiSmile');
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed?.expiry && Date.now() > parsed.expiry) {
+      localStorage.removeItem('wiSmile');
+      document.documentElement.classList.remove('wi-has-user');
+      return;
+    }
+    const u = parsed?.value || parsed;
+    const valido = Boolean(u && (u.uid || u.nombre || u.usuario || u.email));
+    document.documentElement.classList.toggle('wi-has-user', valido);
+
+    const authBox = document.getElementById('headerAuthContainer');
+    const btnLogin = document.getElementById('headerBtnLogin');
+    const uContainer = document.getElementById('headerUserContainer');
+    const dBtnLogin = document.getElementById('drawerBtnLogin');
+    const dUserPerfil = document.getElementById('drawerUserPerfil');
+    const btnCrearNoticia = document.getElementById('noticiasBtnCrear');
+
+    if (!valido) {
+      authBox?.classList.remove('has-user');
+      btnLogin?.classList.remove('is-hidden');
+      if (uContainer) uContainer.style.setProperty('display', 'none', 'important');
+      if (dBtnLogin) dBtnLogin.style.display = 'flex';
+      if (dUserPerfil) dUserPerfil.style.display = 'none';
+      btnCrearNoticia?.classList.remove('is-auth-visible');
+      return;
+    }
+
+    const rol = (u.rol || 'cliente').toLowerCase();
+    const esStaff = ['personal', 'gestor', 'admin', 'colaborador'].includes(rol);
+    const langMatch = location.pathname.match(/^\/([a-z]{2})(\/|$)/);
+    const prefixLang = (langMatch && langMatch[1] !== 'es') ? `/${langMatch[1]}` : '';
+    const rutaFinal = `${prefixLang}${esStaff ? '/personal' : '/cliente'}`;
+    const primerNombre = (u.nombre || u.usuario || 'Usuario').trim().split(' ')[0];
+    const nombreCompleto = u.nombreCompleto || u.nombre || primerNombre;
+    const foto = (!u.avatar && !u.foto && !u.photoURL) || u.avatar?.includes('smile.webp')
+      ? '/smile.avif'
+      : (u.avatar || u.foto || u.photoURL);
+
+    authBox?.classList.add('has-user');
+    if (btnLogin) { btnLogin.classList.add('is-hidden'); btnLogin.style.setProperty('display', 'none', 'important'); }
+    if (uContainer) { uContainer.style.removeProperty('display'); uContainer.style.display = 'inline-flex'; }
+
+    const q = (id) => document.getElementById(id);
+    if (q('headerUserNombre')) q('headerUserNombre').textContent = primerNombre;
+    if (q('headerUserAvatar')) { q('headerUserAvatar').src = foto; q('headerUserAvatar').alt = primerNombre; }
+    if (q('headerDropdownNombre')) q('headerDropdownNombre').textContent = nombreCompleto;
+    if (q('headerDropdownEmail')) q('headerDropdownEmail').textContent = u.email || u.correo || 'Cuenta activa';
+    if (q('headerDropdownLinkCuenta')) q('headerDropdownLinkCuenta').href = rutaFinal;
+    if (q('headerDropdownTextCuenta')) q('headerDropdownTextCuenta').textContent = esStaff ? 'Consola de Gestión' : 'Mi Portal Paciente';
+    if (q('headerDropdownLinkAccion')) q('headerDropdownLinkAccion').href = `${prefixLang}${esStaff ? '/personal/dashboard' : '/cliente'}`;
+    if (q('headerDropdownTextAccion')) q('headerDropdownTextAccion').textContent = esStaff ? 'Citas & Agenda' : 'Mis Consultas';
+
+    if (dBtnLogin) dBtnLogin.style.display = 'none';
+    if (dUserPerfil) dUserPerfil.style.display = 'flex';
+    if (q('drawerPerfilLink')) q('drawerPerfilLink').href = rutaFinal;
+    if (q('drawerUserNombre')) q('drawerUserNombre').textContent = primerNombre;
+    if (q('drawerUserBadge')) q('drawerUserBadge').textContent = esStaff ? (u.cargo || 'Especialista / Staff') : 'Paciente';
+    if (q('drawerUserAvatar')) { q('drawerUserAvatar').src = foto; q('drawerUserAvatar').alt = primerNombre; }
+    btnCrearNoticia?.classList.add('is-auth-visible');
+  } catch {}
+}
+
+function activarNoticiaShowcase(item) {
+  const sec = document.getElementById('noticias');
+  if (!sec || !item) return;
+  sec.querySelectorAll('.noticia-meta-item').forEach((el) => el.classList.remove('is-selected'));
+  item.classList.add('is-selected');
+
+  const waNumGlobal = sec.getAttribute('data-wa-num') || '51960332958';
+  const flyer = item.getAttribute('data-flyer');
+  const titulo = item.getAttribute('data-titulo');
+  const desc = item.getAttribute('data-desc');
+  const badge = item.getAttribute('data-badge');
+  const fecha = item.getAttribute('data-fecha');
+  const estado = item.getAttribute('data-estado');
+  const wsMsg = item.getAttribute('data-ws-msg');
+  const waNum = item.getAttribute('data-wa-num') || waNumGlobal;
+
+  const q = (id) => document.getElementById(id);
+  const img = q('showcase-img');
+  const btnWa = q('showcase-btn-wa');
+  if (img && flyer) img.src = flyer;
+  if (q('showcase-titulo') && titulo) q('showcase-titulo').textContent = titulo;
+  if (q('showcase-desc') && desc) q('showcase-desc').textContent = desc;
+  if (q('showcase-badge') && badge) q('showcase-badge').textContent = badge;
+  if (q('showcase-fecha') && fecha) q('showcase-fecha').textContent = fecha;
+  if (q('showcase-status-text') && estado) q('showcase-status-text').textContent = estado;
+  if (q('showcase-vigencia') && fecha) q('showcase-vigencia').textContent = fecha;
+  if (btnWa && wsMsg) btnWa.href = `https://wa.me/${waNum}?text=${encodeURIComponent(wsMsg)}`;
+}
+
+function bindGlobalHandlersOnce() {
+  if (_globalsBound) return;
+  _globalsBound = true;
+
+  wiTema.listen();
+
+  window.toggleTema = () => wiTema.toggle();
+  window.abrirModalLogin = (vista = 'login') => {
+    import('@auth/visualLogin.js').then((m) => {
+      m.initListeners();
+      m.abrirLogin(vista);
+    });
+  };
+  window.cerrarModalLogin = () => {
+    const modal = document.getElementById('wi_auth_modal');
+    if (modal) {
+      modal.classList.remove('active');
+      setTimeout(() => modal.remove(), 200);
+    }
+  };
+
+  window.abrirModalAgendar = (servicioId) => {
+    import('@feature/inicio/lib/modales/modalHero.js').then((m) => m.abrirModalAgendar(servicioId));
+  };
+  window.cerrarModalAgendar = () => {
+    import('@feature/inicio/lib/modales/modalHero.js').then((m) => m.cerrarModalAgendar());
+  };
+  window.abrirModalPedido = window.abrirModalAgendar;
+  window.cerrarModalPedido = window.cerrarModalAgendar;
+
+  window.abrirModalTest = (motivoId) => {
+    import('@feature/inicio/lib/modales/modalHero.js').then((m) => m.abrirModalTest(motivoId));
+  };
+  window.cerrarModalTest = () => {
+    import('@feature/inicio/lib/modales/modalHero.js').then((m) => m.cerrarModalTest());
+  };
+
+  window.abrirDrawer = () => {
+    document.getElementById('mobileDrawer')?.classList.add('open');
+    document.getElementById('drawerBackdrop')?.classList.add('active');
+  };
+  window.cerrarDrawer = () => {
+    document.getElementById('mobileDrawer')?.classList.remove('open');
+    document.getElementById('drawerBackdrop')?.classList.remove('active');
+  };
+
+  window.cerrarSesionHeader = async () => {
+    try {
+      const { salir } = await import('@feature/auth/sesion.js');
+      await salir();
+    } catch {
+      localStorage.removeItem('wiSmile');
+      sessionStorage.removeItem('wiSmile');
+      document.documentElement.classList.remove('wi-has-user');
+      location.replace('/');
+    }
+  };
+
+  window.addEventListener('scroll', () => {
+    if (_scrollYScheduled) return;
+    _scrollYScheduled = true;
+    requestAnimationFrame(() => {
+      _scrollYScheduled = false;
+      toggleFloatTop();
+    });
+  }, { passive: true });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') window.cerrarDrawer?.();
+    const noticiaItem = e.target?.closest?.('.noticia-meta-item');
+    if (noticiaItem && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      activarNoticiaShowcase(noticiaItem);
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target?.closest) return;
+
+    // 1. Cookies Banner
+    if (target.closest('#ck_aceptar')) { handleCookiesAction(true); return; }
+    if (target.closest('#ck_rechazar')) { handleCookiesAction(false); return; }
+
+    // 2. Hero Tema Selector
+    const heroBtn = target.closest('#temaSelector .hero-district-btn');
+    if (heroBtn) {
+      const selector = document.getElementById('temaSelector');
+      const info = document.getElementById('temaActualInfo');
+      const btnWsp = document.getElementById('btnHeroWsp');
+      selector?.querySelectorAll('.hero-district-btn').forEach((b) => b.classList.remove('active'));
+      heroBtn.classList.add('active');
+      if (info) info.textContent = heroBtn.getAttribute('data-info') || '';
+      const tema = heroBtn.getAttribute('data-tema') || '';
+      if (btnWsp) btnWsp.setAttribute('data-tema', tema);
+      try { localStorage.setItem('psicologia_motivo_activo', tema); } catch {}
+      return;
+    }
+
+    // 3. Showcase de Noticias
+    const noticiaItem = target.closest('#noticias .noticia-meta-item');
+    if (noticiaItem) {
+      activarNoticiaShowcase(noticiaItem);
+      return;
+    }
+
+    // 4. Dropdown de Usuario en Header
+    const userContainer = document.getElementById('headerUserContainer');
+    const userBtn = document.getElementById('headerUserBtn');
+    const userDrop = document.getElementById('headerUserDropdownMenu');
+    const btnSalir = document.getElementById('headerDropdownBtnSalir');
+    if (userBtn && userBtn.contains(target)) {
+      e.stopPropagation();
+      const open = userDrop?.classList.toggle('active');
+      userBtn.classList.toggle('open', Boolean(open));
+      return;
+    }
+    if (btnSalir && btnSalir.contains(target)) {
+      userDrop?.classList.remove('active');
+      userBtn?.classList.remove('open');
+      window.cerrarSesionHeader?.();
+      return;
+    }
+    if (userContainer && !userContainer.contains(target)) {
+      userDrop?.classList.remove('active');
+      userBtn?.classList.remove('open');
+    }
+  });
+}
+
+function onPageReady() {
+  bindGlobalHandlersOnce();
+  wiTema.set(wiTema.get(), false);
+  syncHeaderLightAuth();
+  toggleFloatTop();
+  initCookiesBanner();
+}
+
+onPageReady();
+document.addEventListener('astro:page-load', onPageReady);
+
+// Carga inteligente en segundo plano (0 KB de Firebase / negocio.js / widev.js en cascada inicial)
+wiSmart({
+  js: [
+    () => import('@feature/inicio/lib/inicioInteractivo.js').then((m) => m.initInicioInteractivo()),
+    () => {
+      try {
+        if (!localStorage.getItem('wiSmile')) return;
+        const warmAuth = () => import('@auth/firebaseAuthLoader.js').then((m) => m.loadFirebaseAuth()).catch(() => {});
+        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warmAuth, { timeout: 3000 });
+        else setTimeout(warmAuth, 1500);
+      } catch {}
+    },
+    () => {
+      const cfToken = (import.meta.env.PUBLIC_CLOUDFLARE_BEACON || '').trim();
+      if (cfToken && typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+        if (!document.querySelector('script[src*="cloudflareinsights"]')) {
+          const s = document.createElement('script');
+          s.type = 'module';
+          s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+          s.setAttribute('data-cf-beacon', JSON.stringify({ token: cfToken }));
+          document.body.appendChild(s);
+        }
+      }
+    }
+  ]
+});

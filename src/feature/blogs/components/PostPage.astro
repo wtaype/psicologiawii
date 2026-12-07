@@ -200,7 +200,8 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
 <script>
   import { initModalImgs, cleanupModalImgs } from '../lib/modalimgs.js';
   import { initYtModal, cleanupYtModal } from '../lib/modalyt.js';
-  import { wicopy, getls, savels } from '@widev';
+  import { wicopy } from '@widev/copy.js';
+  import { getls, savels } from '@widev/storage.js';
   import { wiInit } from '@widev/wiinit.js';
 
   let scrollListener: any = null;

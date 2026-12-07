@@ -2,12 +2,15 @@
 // 🎛️ Tablero de Control Maestro de la Aplicación (Consultorio Psicológico América)
 // Configuración centralizada de capacidades, módulos, canales y parámetros globales.
 // 100% JS Nativo · 0ms de latencia · Soporta orden posicional natural y comentarios.
+import { id as wiiId, linkweb } from '@wii';
+const _siteUrl = linkweb.replace(/\/+$/, '');
+const _dominio = _siteUrl.replace(/^https?:\/\//, '');
 
 // =============================================================================
 // 1. SISTEMA & CONTROL DE ACTUALIZACIONES (Estándar Enterprise 6 Dígitos)
 // =============================================================================
 export const configurarSistema = {
-  id: 'psicologiawii',
+  id: wiiId,
   modeloNegocio: 'consultorio_psicologico',
   modeloCatalogo: 'servicios', // 'productos' | 'servicios'
 
@@ -29,8 +32,8 @@ export const configurarSistema = {
   version: '2.0.0',
   versionCode: 200000,
   versionNota: 'Golden Boilerplate v2.0: Hub maestro de semillas, Bio-link oficial, 0ms y 14 módulos.',
-  dominioOficial: 'psicologiaamerica.com',
-  siteUrl: 'https://psicologiaamerica.com',
+  dominioOficial: _dominio,
+  siteUrl: _siteUrl,
   actualizado: '2026-10-23',
 
   // 🛡️ Banderas de Estado del Sistema

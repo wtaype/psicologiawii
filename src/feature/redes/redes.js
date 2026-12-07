@@ -2,7 +2,8 @@
 // ⚡ Controlador Cliente para Feature Redes (Bio-Link Independiente)
 // Integración con @widev (wiTema, Notificacion)
 
-import { wiTema, Notificacion } from '@widev';
+import { wiTema } from '@widev/tema.js';
+import { Notificacion } from '@widev/mensajes.js';
 
 export function initRedes() {
   // 1. Reactividad de Tema Luz / Futuro

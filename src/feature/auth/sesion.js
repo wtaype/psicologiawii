@@ -3,7 +3,8 @@
 // Local-First con TTL de 144 horas y carga diferida de Firebase Auth
 
 import { getls, savels, removels } from '@widev/storage.js';
-import { Mensaje, cerrarTodos } from '@widev';
+import { Mensaje } from '@widev/mensajes.js';
+import { cerrarTodos } from '@widev/modales.js';
 import { ROL_PATH } from '@core/rutas.js';
 import { configurarSistema } from '@/negocio.js';
 
@@ -59,9 +60,10 @@ const _actualizarTimestamp = (uid) => {
   Promise.all([
     import('@servicios/firebase.js'),
     import('firebase/firestore')
-  ]).then(([{ db }, { doc, updateDoc, serverTimestamp }]) =>
-    updateDoc(doc(db, COLECCION_USUARIOS, uid), { actualizado: serverTimestamp() }).catch(() => {})
-  ).catch(() => {});
+  ]).then(async ([{ getDb }, { doc, updateDoc, serverTimestamp }]) => {
+    const db = await getDb();
+    return updateDoc(doc(db, COLECCION_USUARIOS, uid), { actualizado: serverTimestamp() });
+  }).catch(() => {});
 };
 
 // Redirección y bienvenida al ingresar — soporta recordar sesión (infinito vs 144h)
@@ -122,8 +124,11 @@ export const getSmileLocal = () => wiAuth.user;
 // Usada por feature/cliente para mantener el perfil al día
 export const sincronizarSmile = async (user, extraData = {}) => {
   if (!user?.uid) return null;
-  const { db } = await import('@servicios/firebase.js');
-  const { doc, getDoc, setDoc, updateDoc, serverTimestamp } = await import('firebase/firestore');
+  const [{ getDb }, { doc, getDoc, setDoc, updateDoc, serverTimestamp }] = await Promise.all([
+    import('@servicios/firebase.js'),
+    import('firebase/firestore')
+  ]);
+  const db = await getDb();
 
   const docRef = doc(db, COLECCION_USUARIOS, user.uid);
   let docSnap = null;

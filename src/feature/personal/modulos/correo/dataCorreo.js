@@ -3,9 +3,7 @@
 // Colección: 'correos' · Documento: 'correo_{timestamp}' · 100% JS Nativo · Integrado con @widev
 
 import { savels, getls } from '@widev';
-import { auth, db } from '@core/servicios/firebase.js';
-import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
-import { getUsuarioActivo } from '../negocio/dataNegocio.js';
+import { getUsuarioActivo } from '@core/servicios/firebase.js';
 import { datosNegocio } from '@/negocio.js';
 const correosSemilla = {
   titulo: 'Centro de Correo & Notificaciones',
@@ -45,7 +43,7 @@ export function resolverEndpointCorreo(custom = '') {
  * Obtiene los ajustes predeterminados de correo
  */
 export function obtenerAjustesCorreo() {
-  const guardado = getls(STORAGE_KEY_AJUSTES) || getls('minegocio_correo_ajustes');
+  const guardado = getls(STORAGE_KEY_AJUSTES);
   const negEmail = datosNegocio.emailAtencion || 'contacto@consultorioamerica.com';
   const negDominio = 'consultorioamerica.com';
 
@@ -293,7 +291,7 @@ export async function enviarCorreo({
     userId: usuario.userId || '',
     email: usuario.email || '',
     fecha: formatearFechaLegible(ahora),
-    creado: serverTimestamp()
+    creado: timestamp
   };
 
   // 3. Guardar en caché local inmediatamente

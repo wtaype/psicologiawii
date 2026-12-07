@@ -242,7 +242,7 @@ export function actualizarBadgesSidebar() {
   if (!badgeClientes) return;
 
   try {
-    const clientes = getls('minegocio_crm_clientes');
+    const clientes = getls('wi_crm_clientes');
     if (Array.isArray(clientes)) {
       badgeClientes.textContent = String(clientes.length);
       return;

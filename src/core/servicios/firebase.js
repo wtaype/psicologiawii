@@ -1,9 +1,8 @@
 // src/core/servicios/firebase.js
-// Instancia Base Singleton de Firebase para Gaswii con App Check Enterprise (JavaScript Puro)
+// Instancia Base Singleton de Firebase con App Check Enterprise y Firestore Lazy (getDb)
 
 import { initializeApp, getApps, deleteApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'firebase/app-check';
 import { id as wiiId } from '@wii';
 import { configurarSistema } from '@semillas/configurar.js';
@@ -24,7 +23,7 @@ export let appCheck = null;
 export function initAppCheck() {
   if (appCheck) return appCheck;
   if (typeof window !== 'undefined' && import.meta.env.PUBLIC_RECAPTCHA_WEB) {
-    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    if (import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname)) {
       self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.PUBLIC_APPCHECK_DEBUG_TOKEN || true;
     }
     try {
@@ -39,13 +38,40 @@ export function initAppCheck() {
   return appCheck;
 }
 
-if (typeof window !== 'undefined') {
-  initAppCheck();
-}
-
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
-export const db = getFirestore(app);
+
+let _db = null;
+export async function getDb() {
+  if (_db) return _db;
+  initAppCheck();
+  const { getFirestore } = await import('firebase/firestore');
+  _db = getFirestore(app);
+  return _db;
+}
+
+export function getUsuarioActivo() {
+  let u = null;
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('wiSmile') : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (!parsed?.expiry || Date.now() <= parsed.expiry) {
+        u = parsed?.value || parsed;
+      }
+    }
+  } catch {}
+  const uid = auth?.currentUser?.uid || u?.uid || u?.id || u?.userId || '';
+  const nombre = auth?.currentUser?.displayName || u?.nombre || u?.usuario || 'Usuario';
+  return {
+    uid,
+    userId: uid,
+    email: auth?.currentUser?.email || u?.email || '',
+    nombre,
+    autor: nombre,
+    rol: u?.rol || 'cliente'
+  };
+}
 
 /**
  * Obtiene cabeceras autenticadas para /api/gestor/* (Bearer ID Token + X-Firebase-AppCheck)

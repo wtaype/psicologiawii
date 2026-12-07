@@ -2,7 +2,10 @@
 // Plantilla de registro, sanitizacion, validaciones y creacion de cuenta bajo demanda
 // Capa de Autenticación Universal
 
-import { wiSpin, Mensaje, wiTip, wiRateLimit } from '@widev';
+import { wiSpin } from '@widev/spin.js';
+import { Mensaje } from '@widev/mensajes.js';
+import { wiTip } from '@widev/witip.js';
+import { wiRateLimit } from '@widev/ratelimit.js';
 import { entrar } from '../sesion.js';
 import { campo, mapearErrorAuth } from './ingresar.js';
 import { getFeatureLang, getIdiomaActivo } from '@idioma';

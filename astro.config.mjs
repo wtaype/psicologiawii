@@ -9,6 +9,7 @@ const siteUrl = process.env.CF_PAGES_URL || process.env.PUBLIC_SITE_URL || linkw
 export default defineConfig({
   site: siteUrl,
   base: '/',
+  prefetch: true,
   compressHTML: true,
   devToolbar: { enabled: false },
 
@@ -40,20 +41,13 @@ export default defineConfig({
       },
       rollupOptions: {
         output: {
-          entryFileNames: '_astro/app.[hash].js',
-          chunkFileNames(chunkInfo) {
-            if (chunkInfo.name.includes('Principal') || chunkInfo.name.includes('astro_type_script')) {
-              return '_astro/app.[hash].js';
-            }
-            return '_astro/[name].[hash].js';
-          },
           manualChunks(id) {
             const norm = id.replace(/\\/g, '/');
-            if (norm.includes('node_modules/firebase') || norm.includes('node_modules/@firebase')) {
-              return 'vendor-firebase';
+            if (norm.includes('firebase/firestore') || norm.includes('@firebase/firestore')) {
+              return 'vendor-firebase-db';
             }
-            if (norm.includes('node_modules')) {
-              return 'vendor';
+            if (norm.includes('node_modules/firebase') || norm.includes('node_modules/@firebase')) {
+              return 'vendor-firebase-auth';
             }
           }
         }

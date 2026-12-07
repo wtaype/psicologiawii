@@ -1,5 +1,5 @@
 // src/semillas/negocio.js
-// Semilla Canónica Ligera de Negocio — Consultorio Psicológico América (0 datos basura / 0 zonas Gaswii)
+// Semilla Canónica Ligera de Negocio — Consultorio Psicológico América
 import { id, linkweb } from '@wii';
 
 const dominioLimpio = linkweb.replace(/^https?:\/\//, '').replace(/\/+$/, '');

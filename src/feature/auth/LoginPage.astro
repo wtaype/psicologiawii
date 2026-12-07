@@ -36,7 +36,7 @@ const rolPathJson = JSON.stringify(ROL_PATH);
   </script>
 
   <!-- Inyección de estilos de Auth en el head sin CSS bloqueante -->
-  <style slot="head" is:global set:html={loginCss}></style>
+  <style slot="head" id="wiLoginCss" is:global set:html={loginCss}></style>
 
   <!-- Envoltura de tarjeta centrada dentro de #wimain (con Header y Footer oficiales) -->
   <div class="wilg_page_wrap">

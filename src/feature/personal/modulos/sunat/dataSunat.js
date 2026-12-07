@@ -4,7 +4,7 @@
 // 100% JS Nativo · Integrado con @widev y Firebase SDK
 
 import { savels, getls } from '@widev';
-import { db } from '@core/servicios/firebase.js';
+import { getDb } from '@core/servicios/firebase.js';
 import { collection, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { obtenerDatosNegocio } from '../negocio/dataNegocio.js';
 const comprobantesSemilla = [];
@@ -147,6 +147,7 @@ export async function emitirYGuardarComprobante(comprobanteData) {
 
   // 2. Persistir en Firestore en segundo plano
   try {
+    const db = await getDb();
     if (db) {
       await setDoc(doc(db, COLECCION_COMPROBANTES, nuevo.id), {
         ...nuevo,
@@ -196,6 +197,7 @@ export function obtenerClientesSugerencias() {
  */
 export async function sincronizarComprobantesFirestore() {
   try {
+    const db = await getDb();
     if (!db) {
       return { ok: true, origen: 'local', datos: obtenerComprobantesLocal() };
     }

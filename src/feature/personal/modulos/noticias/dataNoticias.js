@@ -4,6 +4,9 @@
 import { getls, savels } from '@widev';
 import noticiasSemilla from '@semillas/noticias.js';
 import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
+import { ordenarNoticias } from '@/negocio.js';
+
+export { ordenarNoticias };
 
 export const STORAGE_KEY = 'wi_noticias';
 export const COLECCION_NOTICIAS = 'noticias';
@@ -43,18 +46,6 @@ export function normalizarNoticia(ad = {}) {
     actualizado: ad.actualizado || Date.now(),
     userId: ad.userId || 'admin_sofia'
   };
-}
-
-export function ordenarNoticias(lista = []) {
-  if (!Array.isArray(lista)) return [];
-  return [...lista].sort((a, b) => {
-    const pinA = Boolean(a.pin);
-    const pinB = Boolean(b.pin);
-    if (pinA !== pinB) return pinB ? 1 : -1;
-    const timeB = Number(b.actualizado || b.creado || 0);
-    const timeA = Number(a.actualizado || a.creado || 0);
-    return timeB - timeA;
-  });
 }
 
 export function obtenerNoticias(force = false) {

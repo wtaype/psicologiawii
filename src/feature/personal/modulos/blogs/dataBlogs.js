@@ -5,41 +5,14 @@ import { getls, savels } from '@widev';
 import blogsSemilla from '@semillas/blogs.js';
 import { slugify, countWords, mdToHtml } from '../../../blogs/lib/procesarmd.js';
 import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
-import { datosNegocio } from '@/negocio.js';
+import { datosNegocio, resolverUrlCompleta } from '@/negocio.js';
+export { resolverUrlCompleta };
 
 export const STORAGE_KEY = 'wi_blogs_data_v8';
 export const SEED_FP_KEY = 'wi_blogs_seed_fp';
 
 // Memoria volátil en sesión
 let _memoriaBlogs = null;
-
-/**
- * Convierte dinámicamente un objeto/map o array a una lista iterable de blogs
- */
-export function arrayizarBlogs(datos) {
-  if (!datos) return [];
-  if (Array.isArray(datos)) return datos;
-  if (typeof datos === 'object') {
-    return Object.keys(datos).map(key => ({
-      ...datos[key],
-      id: datos[key].id || key
-    }));
-  }
-  return [];
-}
-
-/**
- * Resuelve la URL completa y absoluta de un recurso/imagen
- */
-export function resolverUrlCompleta(ruta = '') {
-  if (!ruta) return '';
-  if (/^https?:\/\//i.test(ruta)) return ruta;
-  const origen = (typeof window !== 'undefined' && window.location.origin) 
-    ? window.location.origin 
-    : 'http://localhost:4321';
-  const rutaLimpia = ruta.startsWith('/') ? ruta : `/${ruta}`;
-  return `${origen}${rutaLimpia}`;
-}
 
 /**
  * Genera un UID alfanumérico único para el cluster de traducción (estilo Firebase push ID)

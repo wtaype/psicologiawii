@@ -1,79 +1,91 @@
 // src/feature/inicio/lib/inicioInteractivo.js
 // Módulo de Interactividad Smart Unificado (Diferido vía wiSmart, TBT = 0ms)
-import { imgwii } from '@widev';
+import { imgwii } from '@widev/imgwii.js';
 import { resolverRutaIdioma } from '@idioma';
 
-/**
- * Actualiza la UI de autenticación en Header y MobileDrawer
- */
-export function actualizarAuthUi(smile) {
-  const u = (smile && typeof smile === 'object' && smile.value) ? smile.value : smile;
-  const authBox = document.getElementById('headerAuthContainer');
-  const btnLogin = document.getElementById('headerBtnLogin');
-  const userContainer = document.getElementById('headerUserContainer') || document.getElementById('headerUserPerfil');
-  const userAvatar = document.getElementById('headerUserAvatar');
-  const userNombre = document.getElementById('headerUserNombre');
-  const userBadge = document.getElementById('headerUserBadge');
-  const perfilLink = document.getElementById('headerPerfilLink');
+let _globalsBound = false;
 
-  const drawerBtnLogin = document.getElementById('drawerBtnLogin');
-  const drawerUserPerfil = document.getElementById('drawerUserPerfil');
-  const drawerUserAvatar = document.getElementById('drawerUserAvatar');
-  const drawerUserNombre = document.getElementById('drawerUserNombre');
-  const drawerUserBadge = document.getElementById('drawerUserBadge');
-  const drawerPerfilLink = document.getElementById('drawerPerfilLink');
+const resolverTxt = (val, lang = 'es') => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  return val[lang] || val.es || val.en || '';
+};
 
-  if (u && (u.uid || u.nombre || u.usuario || u.email)) {
-    if (authBox) authBox.classList.add('has-user');
-    if (btnLogin) btnLogin.style.setProperty('display', 'none', 'important');
-    if (userContainer) userContainer.style.setProperty('display', 'inline-flex', 'important');
-    if (drawerBtnLogin) drawerBtnLogin.style.display = 'none';
-    if (drawerUserPerfil) drawerUserPerfil.style.display = 'flex';
-
-    const foto = (!u.avatar && !u.foto && !u.photoURL) || (u.avatar && u.avatar.includes('smile.webp')) 
-      ? '/smile.avif' 
-      : (u.avatar || u.foto || u.photoURL);
-    if (userAvatar) userAvatar.src = foto;
-    if (drawerUserAvatar) drawerUserAvatar.src = foto;
-
-    const nombreCorto = (u.nombre || u.usuario || 'Usuario').trim().split(' ')[0];
-    if (userNombre) userNombre.textContent = nombreCorto;
-    if (drawerUserNombre) drawerUserNombre.textContent = nombreCorto;
-
-    const rol = (u.rol || 'cliente').toLowerCase();
-    const esStaff = ['personal', 'gestor', 'admin', 'colaborador'].includes(rol);
-    const rolBadge = esStaff ? (u.cargo || 'Especialista') : 'Paciente';
-
-    if (userBadge) userBadge.textContent = rolBadge;
-    if (drawerUserBadge) drawerUserBadge.textContent = rolBadge;
-
-    const rutaDestino = esStaff ? '/personal' : '/cliente';
-    if (perfilLink) perfilLink.href = rutaDestino;
-    if (drawerPerfilLink) drawerPerfilLink.href = rutaDestino;
-  } else {
-    if (authBox) authBox.classList.remove('has-user');
-    if (btnLogin) {
-      btnLogin.style.removeProperty('display');
-      btnLogin.style.display = 'inline-flex';
-    }
-    if (userContainer) {
-      userContainer.style.setProperty('display', 'none', 'important');
-    }
-    if (drawerBtnLogin) drawerBtnLogin.style.display = 'flex';
-    if (drawerUserPerfil) drawerUserPerfil.style.display = 'none';
+export function actualizarAuthUi(smileRaw = undefined) {
+  let parsed = smileRaw;
+  if (parsed === undefined) {
+    try { parsed = JSON.parse(localStorage.getItem('wiSmile') || 'null'); } catch { parsed = null; }
   }
+  if (parsed?.expiry && Date.now() > parsed.expiry) {
+    try { localStorage.removeItem('wiSmile'); } catch {}
+    parsed = null;
+  }
+  const u = parsed?.value || parsed;
+  const valido = Boolean(u && (u.uid || u.nombre || u.usuario || u.email));
+  document.documentElement.classList.toggle('wi-has-user', valido);
+
+  const q = (id) => document.getElementById(id);
+  const authBox = q('headerAuthContainer');
+  const btnLogin = q('headerBtnLogin');
+  const uContainer = q('headerUserContainer') || q('headerUserPerfil');
+  const userDrop = q('headerUserDropdownMenu');
+  const userBtn = q('headerUserBtn');
+  const dBtnLogin = q('drawerBtnLogin');
+  const dUserPerfil = q('drawerUserPerfil');
+  const btnCrearNoticia = q('noticiasBtnCrear');
+
+  if (!valido) {
+    authBox?.classList.remove('has-user');
+    if (btnLogin) { btnLogin.classList.remove('is-hidden'); btnLogin.style.removeProperty('display'); }
+    if (uContainer) uContainer.style.setProperty('display', 'none', 'important');
+    userDrop?.classList.remove('active');
+    userBtn?.classList.remove('open');
+    if (dBtnLogin) dBtnLogin.style.display = 'flex';
+    if (dUserPerfil) dUserPerfil.style.display = 'none';
+    btnCrearNoticia?.classList.remove('is-auth-visible');
+    return;
+  }
+
+  const rol = (u.rol || 'cliente').toLowerCase();
+  const esStaff = ['personal', 'gestor', 'admin', 'colaborador'].includes(rol);
+  const langMatch = location.pathname.match(/^\/([a-z]{2})(\/|$)/);
+  const prefixLang = (langMatch && langMatch[1] !== 'es') ? `/${langMatch[1]}` : '';
+  const rutaFinal = `${prefixLang}${esStaff ? '/personal' : '/cliente'}`;
+  const primerNombre = (u.nombre || u.usuario || 'Usuario').trim().split(' ')[0];
+  const nombreCompleto = u.nombreCompleto || u.nombre || primerNombre;
+  const foto = (!u.avatar && !u.foto && !u.photoURL) || u.avatar?.includes('smile.webp')
+    ? '/smile.avif'
+    : (u.avatar || u.foto || u.photoURL);
+
+  authBox?.classList.add('has-user');
+  if (btnLogin) { btnLogin.classList.add('is-hidden'); btnLogin.style.setProperty('display', 'none', 'important'); }
+  if (uContainer) { uContainer.style.removeProperty('display'); uContainer.style.display = 'inline-flex'; }
+  if (q('headerUserNombre')) q('headerUserNombre').textContent = primerNombre;
+  if (q('headerUserAvatar')) { q('headerUserAvatar').src = foto; q('headerUserAvatar').alt = primerNombre; }
+  if (q('headerDropdownNombre')) q('headerDropdownNombre').textContent = nombreCompleto;
+  if (q('headerDropdownEmail')) q('headerDropdownEmail').textContent = u.email || u.correo || 'Cuenta activa';
+  if (q('headerDropdownLinkCuenta')) q('headerDropdownLinkCuenta').href = rutaFinal;
+  if (q('headerDropdownTextCuenta')) q('headerDropdownTextCuenta').textContent = esStaff ? 'Consola de Gestión' : 'Mi Portal Paciente';
+  if (q('headerDropdownLinkAccion')) q('headerDropdownLinkAccion').href = `${prefixLang}${esStaff ? '/personal/dashboard' : '/cliente'}`;
+  if (q('headerDropdownTextAccion')) q('headerDropdownTextAccion').textContent = esStaff ? 'Citas & Agenda' : 'Mis Consultas';
+
+  if (dBtnLogin) dBtnLogin.style.display = 'none';
+  if (dUserPerfil) dUserPerfil.style.display = 'flex';
+  if (q('drawerPerfilLink')) q('drawerPerfilLink').href = rutaFinal;
+  if (q('drawerUserNombre')) q('drawerUserNombre').textContent = primerNombre;
+  if (q('drawerUserBadge')) q('drawerUserBadge').textContent = esStaff ? (u.cargo || 'Especialista / Staff') : 'Paciente';
+  if (q('drawerUserAvatar')) { q('drawerUserAvatar').src = foto; q('drawerUserAvatar').alt = primerNombre; }
+  btnCrearNoticia?.classList.add('is-auth-visible');
 }
 
-/**
- * Switcher de idiomas dinámico preservando ruta, clusters langId de blog y anclas
- */
 function initLanguageSwitcher() {
   document.querySelectorAll('.header-pill-group a[data-lang]').forEach((btn) => {
+    if (btn.dataset.langBound === '1') return;
+    btn.dataset.langBound = '1';
     btn.addEventListener('click', (e) => {
       const targetLang = btn.getAttribute('data-lang');
       if (!targetLang) return;
 
-      // 1. Detección prioritaria de lectura de artículo de blog (.po_wrap)
       const postEl = document.querySelector('.po_wrap');
       if (postEl) {
         e.preventDefault();
@@ -85,255 +97,252 @@ function initLanguageSwitcher() {
         const tSlug = postEl.getAttribute('data-translation-slug');
         const partnerLang = postEl.getAttribute('data-partner-lang');
 
-        // A. Buscar en localStorage si hay un hermano activo con el mismo langId o cluster
         let targetSlug = '';
         if (currentLangId || currentPostId) {
           try {
-            const raw = localStorage.getItem('wi_blogs_data_v8');
-            if (raw) {
-              const blogs = JSON.parse(raw);
-              if (Array.isArray(blogs)) {
-                const partner = blogs.find(b => 
-                  b.activo !== false && 
-                  b.lang === targetLang && 
-                  (
-                    (currentLangId && b.langId === currentLangId) || 
-                    (currentLangId && b.id === currentLangId) || 
-                    (currentPostId && b.langId === currentPostId)
-                  )
-                );
-                if (partner && (partner.slug || partner.id)) {
-                  targetSlug = partner.slug || partner.id;
-                }
-              }
+            const blogs = JSON.parse(localStorage.getItem('wi_blogs_data_v8') || '[]');
+            if (Array.isArray(blogs)) {
+              const partner = blogs.find((b) => b.activo !== false && b.lang === targetLang &&
+                ((currentLangId && (b.langId === currentLangId || b.id === currentLangId)) || (currentPostId && b.langId === currentPostId)));
+              if (partner?.slug || partner?.id) targetSlug = partner.slug || partner.id;
             }
-          } catch (err) {}
+          } catch {}
         }
-
-        // B. Si no está en localStorage, verificar el data-translation-slug del build
-        if (!targetSlug && tSlug && partnerLang === targetLang) {
-          targetSlug = tSlug;
-        }
-
-        // C. Si no está en datos de post, revisar si el propio botón ya tiene un href válido de build time
+        if (!targetSlug && tSlug && partnerLang === targetLang) targetSlug = tSlug;
         if (!targetSlug) {
           const btnHref = btn.getAttribute('href');
           if (btnHref && btnHref !== '#' && btnHref !== '/' && btnHref !== '/en' && !btnHref.includes('/' + (postEl.getAttribute('data-slug') || ''))) {
-            window.location.href = btnHref;
+            location.href = btnHref;
             return;
           }
         }
-
-        // D. Redirección final segura: al artículo hermano en el idioma destino o al catálogo
-        if (targetSlug) {
-          const dest = targetLang === 'es' ? `/${targetSlug}` : `/${targetLang}/${targetSlug}`;
-          window.location.href = dest;
-        } else {
-          // Si no existe traducción para este artículo, ir al catálogo de ese idioma (Cero 404)
-          const dest = targetLang === 'es' ? '/blog' : `/${targetLang}/blog`;
-          window.location.href = dest;
-        }
+        location.href = targetSlug
+          ? (targetLang === 'es' ? `/${targetSlug}` : `/${targetLang}/${targetSlug}`)
+          : (targetLang === 'es' ? '/blog' : `/${targetLang}/blog`);
         return;
       }
 
-      // 2. Si el botón ya tiene un href explícito (p.ej. rutasIdioma en otras páginas)
       const explicitHref = btn.getAttribute('href');
-      const hash = window.location.hash || '';
-
+      const hash = location.hash || '';
       if (explicitHref && explicitHref !== '#' && !explicitHref.startsWith('javascript:')) {
         e.preventDefault();
-        const urlDest = explicitHref.includes('#') || !hash ? explicitHref : (explicitHref + hash);
-        window.location.href = urlDest;
+        location.href = explicitHref.includes('#') || !hash ? explicitHref : (explicitHref + hash);
         return;
       }
-
-      // 3. Fallback estándar para páginas generales con preservación de anclas vía @idioma
       e.preventDefault();
-      window.location.href = resolverRutaIdioma(window.location.pathname, targetLang) + hash;
+      location.href = resolverRutaIdioma(location.pathname, targetLang) + hash;
     });
   });
 }
 
-/**
- * Hidrata elementos del Hero con datos reactivos de negocio
- */
-function hidratarHeroDesdeNegocio(datos) {
-  if (!datos || typeof datos !== 'object') return;
-
-  const dir = datos.ubicacion?.direccion || '';
-  const maps = datos.ubicacion?.mapsUrl || '';
-  const tel = datos.contacto?.telefono || '';
-  const telLimpio = datos.contacto?.telefonoLimpio || tel.replace(/\D/g, '');
-
-  if (dir) {
-    document.querySelectorAll('[data-negocio-direccion], [data-negocio-direccion-sede], [data-negocio-direccion-origen]').forEach(el => {
-      el.textContent = dir;
-    });
-  }
-
-  if (maps) {
-    document.querySelectorAll('[data-negocio-maps]').forEach(a => {
-      a.setAttribute('href', maps);
-    });
-  }
-
-  if (tel) {
-    document.querySelectorAll('[data-negocio-tel-text]').forEach(el => el.textContent = tel);
-  }
-  if (telLimpio) {
-    document.querySelectorAll('[data-negocio-tel-link]').forEach(a => a.setAttribute('href', `tel:${telLimpio}`));
-  }
-
-  const horario = datos.contacto?.horario || '';
-  if (horario) {
-    document.querySelectorAll('[data-negocio-horario]').forEach(el => el.textContent = horario);
-  }
-}
-
-/**
- * Selector interactivo de temas clínicos en Hero (Psicología América)
- */
-function initSelectorTemas() {
-  const grid = document.getElementById('temaSelector') || document.getElementById('districtSelector');
-  const info = document.getElementById('temaActualInfo') || document.getElementById('distritoActualInfo');
-  const btnWsp = document.getElementById('btnHeroWsp');
-  if (!grid) return;
-
-  const botones = grid.querySelectorAll('.hero-district-btn');
-  botones.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      botones.forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      const infoText = btn.getAttribute('data-info') || '';
-      const labelText = btn.getAttribute('data-label') || btn.querySelector('.hero-district-name')?.textContent?.trim() || '';
-      const tema = btn.getAttribute('data-tema') || '';
-
-      if (info) {
-        info.textContent = infoText;
-      }
-
-      if (btnWsp) {
-        btnWsp.setAttribute('data-tema', tema);
-      }
-
-      try {
-        localStorage.setItem('psicologia_motivo_activo', tema);
-      } catch (e) {}
-    });
-  });
-}
-
-/**
- * Reconciliación Reactiva Local-First de precios de servicios (0ms latencia)
- */
 export function reconciliarServiciosUI(lista = null) {
   try {
     let prods = lista;
-    if (!Array.isArray(prods) || prods.length === 0) {
-      const local = localStorage.getItem('wi_servicios') || localStorage.getItem('wi_productos');
+    if (!Array.isArray(prods) || !prods.length) {
+      const local = localStorage.getItem('wi_servicios');
       if (!local) return;
       const parsed = JSON.parse(local);
       prods = Array.isArray(parsed) ? parsed : (parsed?.value || []);
     }
-    if (!Array.isArray(prods) || prods.length === 0) return;
-
     prods.forEach((p) => {
       const id = p.id || p.slug;
-      if (!id) return;
       const precioNum = Number(p.precioPEN ?? p.precio ?? 0);
-      if (precioNum <= 0) return;
-
-      document.querySelectorAll(`[data-price-id="${id}"]`).forEach(el => {
-        el.textContent = precioNum.toFixed(2);
-      });
+      if (id && precioNum > 0) {
+        document.querySelectorAll(`[data-price-id="${id}"]`).forEach((el) => { el.textContent = precioNum.toFixed(2); });
+      }
     });
-  } catch (e) {}
+  } catch {}
 }
 
-function initReconciliacionProductos() {
-  reconciliarServiciosUI();
-
-  // Escuchar eventos en vivo emitidos desde /personal
-  window.addEventListener('psicologia:servicios-actualizado', (e) => {
-    reconciliarServiciosUI(e.detail);
-  });
-  window.addEventListener('wi:servicios-actualizado', (e) => {
-    reconciliarServiciosUI(e.detail);
-  });
-  window.addEventListener('wi:productos-actualizado', (e) => {
-    reconciliarServiciosUI(e.detail);
-  });
-
-  // Escuchar cambios entre pestañas del navegador (StorageEvent)
-  window.addEventListener('storage', (e) => {
-    if (e.key === 'wi_servicios' || e.key === 'wi_productos') {
-      reconciliarServiciosUI();
-    }
-  });
-}
-
-/**
- * Inicializador Maestro diferido por wiSmart()
- */
-export function initInicioInteractivo() {
-  // 1. Activar lazy loading inteligente de imágenes
-  imgwii.ver();
-
-  // 2. Reactividad de sesión en Header y Drawer
+export function hidratarNoticiasDOM(lista = null) {
+  const sec = document.getElementById('noticias');
+  if (!sec) return;
   try {
-    const raw = localStorage.getItem('wiSmile');
-    if (raw) actualizarAuthUi(JSON.parse(raw));
-  } catch (e) {}
+    if (!Array.isArray(lista) || !lista.length) {
+      const raw = localStorage.getItem('wi_noticias');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      lista = Array.isArray(parsed) ? parsed : (parsed?.value || []);
+    }
+    if (!Array.isArray(lista) || !lista.length) return;
 
-  window.addEventListener('gaswii:auth-change', (e) => {
-    actualizarAuthUi(e.detail);
-  });
+    const idioma = sec.getAttribute('data-idioma') || 'es';
+    const waNumGlobal = sec.getAttribute('data-wa-num') || '51960332958';
+    const ul = sec.querySelector('.noticias-meta-feed__list');
+    const counter = sec.querySelector('.noticias-meta-feed__counter');
+    if (counter) counter.textContent = String(lista.length);
+    if (!ul) return;
 
-  window.cerrarSesionHeader = async () => {
-    const { salir } = await import('@feature/auth/sesion.js');
-    await salir();
-    actualizarAuthUi(null);
-  };
+    ul.innerHTML = lista.map((ad, index) => {
+      const isActivo = ad.activo !== false;
+      const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+      const fechaTxt = resolverTxt(ad.fecha, idioma);
+      const estadoTxt = resolverTxt(ad.estado, idioma);
+      const tituloTxt = resolverTxt(ad.titulo, idioma);
+      const descTxt = resolverTxt(ad.descripcion, idioma);
+      const badgeTxt = resolverTxt(ad.badge, idioma);
+      const wsTxt = resolverTxt(ad.wsMsg, idioma);
 
-  // 3. Switcher de idiomas
+      return `
+        <li>
+          <div
+            class="noticia-meta-item ${index === 0 ? 'is-selected' : ''}"
+            role="button"
+            tabindex="0"
+            data-nt-id="${ad.id}"
+            data-flyer="${ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'}"
+            data-titulo="${tituloTxt}"
+            data-desc="${descTxt}"
+            data-badge="${badgeTxt}"
+            data-fecha="${fechaTxt}"
+            data-estado="${estadoTxt}"
+            data-pin="${Boolean(ad.pin)}"
+            data-ws-msg="${wsTxt}"
+            data-wa-num="${waNumGlobal}"
+          >
+            <div class="noticia-meta-item__thumb-wrap">
+              <img src="${ad.thumbImg || ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'}" alt="${tituloTxt}" class="noticia-meta-item__thumb" loading="lazy" />
+              ${isActivo ? '<span class="noticia-meta-item__check-icon" aria-label="Activo"><i class="fa-solid fa-check" aria-hidden="true"></i></span>' : ''}
+            </div>
+            <div class="noticia-meta-item__content">
+              <div class="noticia-meta-item__created">${fechaTxt}</div>
+              <div class="noticia-meta-item__status noticia-meta-item__status--${estadoTipo}">${estadoTxt}</div>
+              <div class="noticia-meta-item__badge"><i class="fa-solid fa-certificate" aria-hidden="true"></i><span>${badgeTxt}</span></div>
+            </div>
+            <div class="noticia-meta-item__action" aria-label="Ver noticia"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></div>
+          </div>
+        </li>`;
+    }).join('');
+
+    const destacado = lista.find((a) => a.activo !== false) || lista[0];
+    if (destacado) {
+      const q = (id) => document.getElementById(id);
+      const img = q('showcase-img');
+      const btnWa = q('showcase-btn-wa');
+      if (img) img.src = destacado.flyerImg || '/imgwii/psicologa-sofia-consulta.webp';
+      if (q('showcase-titulo')) q('showcase-titulo').textContent = resolverTxt(destacado.titulo, idioma);
+      if (q('showcase-desc')) q('showcase-desc').textContent = resolverTxt(destacado.descripcion, idioma);
+      if (q('showcase-badge')) q('showcase-badge').textContent = resolverTxt(destacado.badge, idioma);
+      if (q('showcase-fecha')) q('showcase-fecha').textContent = resolverTxt(destacado.fecha, idioma);
+      if (q('showcase-status-text')) q('showcase-status-text').textContent = resolverTxt(destacado.estado, idioma);
+      if (q('showcase-vigencia')) q('showcase-vigencia').textContent = resolverTxt(destacado.fecha, idioma);
+      if (btnWa) btnWa.href = `https://wa.me/${waNumGlobal}?text=${encodeURIComponent(resolverTxt(destacado.wsMsg, idioma))}`;
+    }
+  } catch {}
+}
+
+export function hidratarBlogGrid(posts = null) {
+  const sec = document.getElementById('blog');
+  const grid = document.getElementById('blogInicioGrid');
+  if (!sec || !grid) return;
+  try {
+    if (!Array.isArray(posts) || !posts.length) {
+      const raw = localStorage.getItem('wi_blogs_data_v8');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      posts = Array.isArray(parsed) ? parsed : (parsed?.value || []);
+    }
+    if (!Array.isArray(posts) || !posts.length) return;
+
+    const idioma = sec.getAttribute('data-idioma') || 'es';
+    const vistasLabel = sec.getAttribute('data-vistas-label') || 'vistas';
+    const filtrados = posts
+      .filter((b) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.activo !== false)
+      .slice(0, 8);
+    if (!filtrados.length) return;
+
+    grid.innerHTML = filtrados.map((art) => {
+      const linkArticulo = (idioma && idioma !== 'es') ? `/${idioma}/${art.slug}` : `/${art.slug}`;
+      const tituloTxt = resolverTxt(art.titulo, idioma);
+      const descTxt = resolverTxt(art.descripcion, idioma);
+      const catTxt = resolverTxt(art.categoria || 'General', idioma);
+      const fechaTxt = art.publicado || '2026-10-26';
+      const numVistas = art.vistas ?? 0;
+      const numLikes = art.likes ?? 0;
+      const img = art.imagen || art.imagenTop || '/imgwii/consultorio-interior.webp';
+
+      return `
+        <article class="blog-card-item">
+          <div class="blog-image-box">
+            <img src="${img}" alt="${tituloTxt}" class="blog-img" width="400" height="250" loading="lazy" decoding="async" />
+          </div>
+          <div class="blog-content-body">
+            <span class="blog-badge-cat">${catTxt}</span>
+            <h3 class="blog-title-h3" title="${tituloTxt}">
+              <a href="${linkArticulo}" class="blog-card-item__link">${tituloTxt}</a>
+            </h3>
+            <p class="blog-excerpt-para">${descTxt}</p>
+            <div class="blog-footer-row">
+              <span class="blog-date-col"><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>${fechaTxt}</span></span>
+              <div class="blog-stats-cluster">
+                <span class="blog-stat-item blog-stat-item--views" title="${numVistas} ${vistasLabel}"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>${numVistas}</span></span>
+                <span class="blog-stat-item blog-stat-item--likes" title="${numLikes} me gusta"><i class="fa-regular fa-heart" aria-hidden="true"></i><span>${numLikes}</span></span>
+              </div>
+            </div>
+          </div>
+        </article>`;
+    }).join('');
+  } catch {}
+}
+
+function refrescarVista() {
+  imgwii.ver();
+  actualizarAuthUi();
   initLanguageSwitcher();
+  reconciliarServiciosUI();
+  hidratarNoticiasDOM();
+  hidratarBlogGrid();
+}
 
-  // 4. Selector interactivo de temas clínicos en Hero
-  initSelectorTemas();
+export function initInicioInteractivo() {
+  refrescarVista();
+  if (_globalsBound) return;
+  _globalsBound = true;
 
-  // 5. Sincronización Local-First de servicios + refresco silencioso Edge D1 en idle (0ms bloqueo)
-  initReconciliacionProductos();
+  window.sincronizarAuthHeader = () => actualizarAuthUi();
+  window.addEventListener('wi-auth-cambio', () => actualizarAuthUi());
+  window.addEventListener('wi:servicios-actualizado', (e) => reconciliarServiciosUI(e.detail));
+  window.addEventListener('wi:noticias-actualizado', (e) => {
+    if (Array.isArray(e.detail)) hidratarNoticiasDOM(e.detail);
+  });
+  window.addEventListener('wi:blogs-actualizado', (e) => {
+    if (Array.isArray(e.detail)) hidratarBlogGrid(e.detail);
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'wiSmile') actualizarAuthUi();
+    else if (e.key === 'wi_servicios') reconciliarServiciosUI();
+    else if (e.key === 'wi_noticias') hidratarNoticiasDOM();
+    else if (e.key === 'wi_blogs_data_v8') hidratarBlogGrid();
+  });
+  document.addEventListener('astro:page-load', refrescarVista);
+
   const syncIdle = () => {
     try {
-      const last = Number(sessionStorage.getItem('wi_sync_bootstrap_ts') || 0);
-      if (Date.now() - last < 180000) return;
+      if (Date.now() - Number(sessionStorage.getItem('wi_sync_bootstrap_ts') || 0) < 180_000) return;
       fetch('/api/public/psicologiawii', { headers: { Accept: 'application/json' } })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (!d?.ok) return;
           sessionStorage.setItem('wi_sync_bootstrap_ts', String(Date.now()));
+          if (d.negocio && typeof d.negocio === 'object') {
+            localStorage.setItem('wi_negocio', JSON.stringify(d.negocio));
+          }
           if (Array.isArray(d.servicios) && d.servicios.length) {
             localStorage.setItem('wi_servicios', JSON.stringify(d.servicios));
             reconciliarServiciosUI(d.servicios);
           }
+          if (Array.isArray(d.noticias) && d.noticias.length) {
+            localStorage.setItem('wi_noticias', JSON.stringify(d.noticias));
+            hidratarNoticiasDOM(d.noticias);
+          }
           if (Array.isArray(d.blogs) && d.blogs.length) {
             localStorage.setItem('wi_blogs_data_v8', JSON.stringify(d.blogs));
+            hidratarBlogGrid(d.blogs);
           }
         })
         .catch(() => {});
     } catch {}
   };
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(syncIdle, { timeout: 3000 });
-  } else {
-    setTimeout(syncIdle, 1500);
-  }
-
-  // 7. Accesibilidad: Cerrar Drawer con tecla Escape
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      window.cerrarDrawer?.();
-    }
-  });
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(syncIdle, { timeout: 3000 });
+  else setTimeout(syncIdle, 1500);
 }

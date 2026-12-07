@@ -375,7 +375,7 @@ export function inicializarModuloPersonal() {
       btn.addEventListener('click', () => {
         const cel = btn.getAttribute('data-cel')?.replace(/\D/g, '') || '';
         const nom = btn.getAttribute('data-nombre') || 'Colaborador';
-        const neg = getls('wi_negocio') || getls('minegocio') || {};
+        const neg = getls('wi_negocio') || {};
         const nombreEstudio = neg.identidad?.nombre || neg.identidad?.nombreCorto || 'nuestro equipo';
         const url = `https://wa.me/51${cel}?text=${encodeURIComponent(`Hola ${nom}, te saludo desde el portal de ${nombreEstudio}.`)}`;
         window.open(url, '_blank');

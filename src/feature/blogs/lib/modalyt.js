@@ -1,6 +1,6 @@
 // src/feature/blog/lib/modalyt.js
 // Lightbox Modal para Videos de YouTube (WPO: 0KB inicial)
-// Extraído de la arquitectura Workwii para Gaswii
+// Arquitectura Workwii — Reproductor YouTube Ligero
 
 let _ytClickRef = null;
 

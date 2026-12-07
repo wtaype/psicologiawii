@@ -2,8 +2,8 @@
 // Controlador de eventos del DOM y orquestador visual bajo demanda
 // Capa de Autenticación Universal
 
-import './login.css';
-import { wiTip } from '@widev';
+import loginCss from './login.css?inline';
+import { wiTip } from '@widev/witip.js';
 import { wiAuth, entrar, ROL_PATH, salir } from './sesion.js';
 import { tplLogin, tplUsername, tplActivarCuenta, checkLoginBtn, checkGoogleBtn, checkActivarBtn, iniciarGoogleSSO, iniciarSesionOrdinaria, completarRegistroGoogle, activarCuentaDesdeToken } from './components/ingresar.js';
 import { tplRegistrar, checkRegisterBtn, checkField, registrarUsuario, reglas } from './components/registrar.js';
@@ -82,6 +82,12 @@ export const cerrarModalAuth = () => {
 };
 
 export const abrirLogin = (vista = 'login') => {
+  if (!document.getElementById('wiLoginCss')) {
+    const st = document.createElement('style');
+    st.id = 'wiLoginCss';
+    st.textContent = loginCss;
+    document.head.appendChild(st);
+  }
   document.getElementById('wi_auth_modal')?.remove();
 
   const wrapper = document.createElement('div');

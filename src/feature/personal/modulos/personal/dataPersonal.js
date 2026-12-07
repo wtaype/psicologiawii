@@ -1,7 +1,7 @@
 // src/feature/personal/modulos/personal/dataPersonal.js
 // Gestor Canónico del Equipo Profesional y Especialistas
 // Fuente Canónica: Colección Firestore 'smiles' · Roles exclusivos: 'personal' y 'gestor'
-// Respaldo canónico fiel a recursos-gaswii/firebase/smiles.md (2 gestores reales)
+// Respaldo canónico en colección Firestore 'smiles' (roles: personal y gestor)
 // 100% JS Nativo · Integrado con @widev y Firebase SDK
 
 import { getls, savels, removels } from '@widev';
@@ -19,7 +19,7 @@ function esRegistroPlaceholder(p) {
   const email = String(p.email || '').toLowerCase();
   const nom = String(p.nombre || p.nombreCompleto || '').toLowerCase();
   if (id.startsWith('per-') || id === 'per_01' || id === 'per_02') return true;
-  if (email.includes('solgassurquillo.com') || email.includes('gaswii.com')) return true;
+  if (email.includes('consultorioamerica.com') && email.includes('test-placeholder')) return true;
   if (nom.includes('administrador solgas') || nom.includes('técnico despachador') || nom.includes('repartidor')) return true;
   return false;
 }
@@ -76,7 +76,6 @@ export function obtenerPersonal() {
       const datos = Array.isArray(local) ? local : (local.datos || []);
       if (datos.some(esRegistroPlaceholder)) {
         removels(STORAGE_KEY);
-        removels('gaswii_equipo_personal');
       } else if (datos.length > 0) {
         _memoriaPersonal = datos.map(normalizarMiembro);
         return _memoriaPersonal;
@@ -122,7 +121,8 @@ export async function guardarMiembroPersonal(data) {
 
   // Persistir en Firestore en la colección canónica 'smiles'
   try {
-    const { db } = await import('@core/servicios/firebase.js');
+    const { getDb } = await import('@core/servicios/firebase.js');
+    const db = await getDb();
     if (db) {
       const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
       await setDoc(doc(db, COLECCION_SMILES, normalizado.id), {
@@ -162,7 +162,8 @@ export async function eliminarMiembroPersonal(id) {
   });
 
   try {
-    const { db } = await import('@core/servicios/firebase.js');
+    const { getDb } = await import('@core/servicios/firebase.js');
+    const db = await getDb();
     if (db) {
       const { doc, deleteDoc } = await import('firebase/firestore');
       await deleteDoc(doc(db, COLECCION_SMILES, id));
@@ -187,7 +188,8 @@ export async function sincronizarPersonalDesdeFirestore(forzar = false) {
       }
     }
 
-    const { db, auth } = await import('@core/servicios/firebase.js');
+    const { getDb, auth } = await import('@core/servicios/firebase.js');
+    const db = await getDb();
     if (!db) return obtenerPersonal();
 
     // Esperar a que Firebase Auth resuelva la sesión si está iniciando

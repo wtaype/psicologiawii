@@ -37,10 +37,7 @@ export {
 };
 
 export const STORAGE_KEY_NEGOCIO = 'wi_negocio';
-export const OLD_STORAGE_KEY_NEGOCIO = 'psicologia_negocio';
-export const LEGACY_STORAGE_KEY_NEGOCIO = 'minegocio';
 export const STORAGE_KEY_PRODUCTOS = 'wi_servicios';
-export const OLD_STORAGE_KEY_PRODUCTOS = 'psicologia_servicios';
 export const COLECCION_NEGOCIO = 'negocio';
 export const COLECCION_SERVICIOS = 'servicios';
 export const STORAGE_KEY_NOTICIAS = 'wi_noticias';
@@ -48,6 +45,16 @@ export const COLECCION_NOTICIAS = 'noticias';
 export const STORAGE_KEY_BLOGS = 'wi_blogs_data_v8';
 export const COLECCION_BLOGS = 'blogs';
 export const DOC_NEGOCIO_ID = 'principal';
+
+export function resolverUrlCompleta(ruta = '') {
+  const u = String(ruta || '').trim();
+  if (!u) return '';
+  if (/^https?:\/\//i.test(u)) return u;
+  const origen = (typeof window !== 'undefined' && window.location?.origin)
+    ? window.location.origin
+    : linkweb.replace(/\/+$/, '');
+  return `${origen}${u.startsWith('/') ? u : `/${u}`}`;
+}
 
 // Medios de pago aceptados oficiales
 export const MEDIOS_PAGO_BASE = [
@@ -58,28 +65,7 @@ export const MEDIOS_PAGO_BASE = [
 ];
 
 // =============================================================================
-// 1. PARSER CANÓNICO (Retrocompatibilidad)
-// =============================================================================
-export function parseFirestoreDoc(fields = {}) {
-  const res = {};
-  for (const [k, v] of Object.entries(fields)) {
-    if (v?.stringValue !== undefined) res[k] = v.stringValue;
-    else if (v?.integerValue !== undefined) res[k] = parseInt(v.integerValue, 10);
-    else if (v?.doubleValue !== undefined) res[k] = parseFloat(v.doubleValue);
-    else if (v?.booleanValue !== undefined) res[k] = v.booleanValue;
-    else if (v?.timestampValue !== undefined) res[k] = v.timestampValue;
-    else if (v?.mapValue) res[k] = parseFirestoreDoc(v.mapValue.fields || {});
-    else if (v?.arrayValue) {
-      res[k] = (v.arrayValue.values || []).map(item =>
-        item?.mapValue ? parseFirestoreDoc(item.mapValue.fields || {}) : Object.values(item || {})[0]
-      );
-    }
-  }
-  return res;
-}
-
-// =============================================================================
-// 2. NORMALIZADOR COMPACTO DE NEGOCIO (Cascada: Entrada -> Semilla -> Vacío "")
+// 1. NORMALIZADOR COMPACTO DE NEGOCIO (Cascada: Entrada -> Semilla -> Vacío "")
 // =============================================================================
 export function normalizarConfig(c = {}) {
   const cfg = c && typeof c === 'object' ? c : {};
@@ -245,8 +231,8 @@ export function resolverTexto(campo, idioma = 'es') {
  * Normaliza cualquier servicio/taller
  */
 export function normalizarProductoFirestore(docRaw = {}) {
-  const item = docRaw.fields ? parseFirestoreDoc(docRaw.fields || {}) : docRaw;
-  const id = item.id || (docRaw.name ? docRaw.name.split('/').pop() : '');
+  const item = docRaw || {};
+  const id = item.id || '';
   const precio = Number(item.precioPEN ?? item.precio ?? item.price ?? 85);
 
   const getTxt = (v) => typeof v === 'object' && v !== null ? (v.es || '') : (v || '');
@@ -283,8 +269,8 @@ export function normalizarProductoFirestore(docRaw = {}) {
  * Normaliza cualquier noticia/campaña
  */
 export function normalizarNoticiaFirestore(docRaw = {}) {
-  const item = docRaw.fields ? parseFirestoreDoc(docRaw.fields || {}) : docRaw;
-  const id = item.id || (docRaw.name ? docRaw.name.split('/').pop() : '');
+  const item = docRaw || {};
+  const id = item.id || '';
 
   const toMap = (v, defaultEs = '', defaultEn = '') => {
     if (typeof v === 'object' && v !== null) {
@@ -459,7 +445,7 @@ if (typeof window === 'undefined') {
 export function obtenerDatosNegocio() {
   if (typeof window !== 'undefined') {
     try {
-      const local = localStorage.getItem(STORAGE_KEY_NEGOCIO) || localStorage.getItem(OLD_STORAGE_KEY_NEGOCIO) || localStorage.getItem(LEGACY_STORAGE_KEY_NEGOCIO);
+      const local = localStorage.getItem(STORAGE_KEY_NEGOCIO);
       if (local) {
         const parsed = JSON.parse(local);
         const data = parsed?.value || parsed;
@@ -483,7 +469,7 @@ export async function consultarProductosFirestoreFresco(forzar = false) {
     try {
       const lastSync = sessionStorage.getItem('wi_sync_servicios_ts');
       if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS) {
-        const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS) || localStorage.getItem(OLD_STORAGE_KEY_PRODUCTOS);
+        const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS);
         if (local) {
           const parsed = JSON.parse(local);
           const lista = arrayizarBlogsLocal(parsed);

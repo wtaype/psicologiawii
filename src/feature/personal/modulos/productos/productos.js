@@ -379,24 +379,8 @@ export function inicializarProductos() {
     renderizarConDebounce();
   });
 
-  // Escuchar actualizaciones globales de productos en 0 ms
-  window.addEventListener('psicologia:servicios-actualizado', (e) => {
-    if (Array.isArray(e.detail) && e.detail.length > 0) {
-      renderizarConDebounce(e.detail);
-    } else {
-      renderizarConDebounce();
-    }
-  });
-
-  window.addEventListener('wi:productos-actualizado', (e) => {
-    if (Array.isArray(e.detail) && e.detail.length > 0) {
-      renderizarConDebounce(e.detail);
-    } else {
-      renderizarConDebounce();
-    }
-  });
-
-  window.addEventListener('gaswii:productos-actualizado', (e) => {
+  // Escuchar actualizaciones globales de servicios en 0 ms
+  window.addEventListener('wi:servicios-actualizado', (e) => {
     if (Array.isArray(e.detail) && e.detail.length > 0) {
       renderizarConDebounce(e.detail);
     } else {
