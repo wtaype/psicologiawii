@@ -41,6 +41,10 @@ export const TABLA_BLOGS = {
   indices: [
     'CREATE INDEX IF NOT EXISTS idx_blogs_tipo_lang ON blogs(tipo, lang, activo, pin DESC, creado DESC)',
     'CREATE INDEX IF NOT EXISTS idx_blogs_slug ON blogs(lang, slug)'
+  ],
+  migraciones: [
+    `DELETE FROM blogs WHERE tipo = 'blog' AND id = '00000002' AND slug = 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution'`,
+    `UPDATE blogs SET id = '10001', post_id = '10001', vistas = CASE WHEN vistas >= 1240 THEN vistas - 1240 ELSE vistas END, likes = CASE WHEN likes >= 185 THEN likes - 185 ELSE likes END WHERE tipo = 'blog' AND id = '00000001' AND slug = 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos' AND NOT EXISTS (SELECT 1 FROM blogs b2 WHERE b2.id = '10001')`
   ]
 };
 
@@ -145,8 +149,9 @@ export async function guardarBlogD1(db, item = {}, uid = '') {
     user_id: String(item.userId || uid),
     creado: creadoMs,
     actualizado: now
-  });
-  return { ...item, id, actualizado: now };
+  }, ['vistas', 'likes']);
+  const metrics = await db.prepare(`SELECT vistas, likes FROM blogs WHERE id = ? LIMIT 1`).bind(id).first().catch(() => null);
+  return { ...item, id, vistas: Number(metrics?.vistas ?? item.vistas ?? 0), likes: Number(metrics?.likes ?? item.likes ?? 0), actualizado: now };
 }
 
 export async function guardarNoticiaD1(db, item = {}, uid = '') {

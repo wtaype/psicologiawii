@@ -229,7 +229,7 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
     // Comprobar dinámicamente en localStorage (wi_blogs_data_v8) si hay un artículo hermano por langId
     if (currentLangId) {
       try {
-        const localBlogs = getls('wi_blogs_data_v8') || [];
+        const localBlogs = getls('wi_blogs_data_v9') || [];
         if (Array.isArray(localBlogs) && localBlogs.length > 0) {
           const partner = localBlogs.find((b: any) => 
             b.activo !== false && 
@@ -258,13 +258,13 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
         el.textContent = String(likesVal);
       });
       try {
-        const list = getls('wi_blogs_data_v8');
+        const list = getls('wi_blogs_data_v9');
         if (Array.isArray(list)) {
           const item = list.find((b: any) => b.id === postIdentificador || b.postId === postIdentificador || b.slug === slug);
           if (item) {
             item.vistas = vistasVal;
             item.likes = likesVal;
-            savels('wi_blogs_data_v8', list, 24);
+            savels('wi_blogs_data_v9', list, 24);
             window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: list }));
           }
         }

@@ -14,6 +14,7 @@ import {
   crearFormularioD1,
   normalizarFilaForm
 } from './src/semillas/tablas/tablas.js';
+import blogsSemilla from './src/semillas/blogs.js';
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
@@ -204,6 +205,7 @@ async function guardarGaleriaR2(env, items = []) {
 // 1. ENDPOINTS PÚBLICOS (/api/public/*)
 // =============================================================================
 async function leerBootstrapD1(env) {
+  await prepararBaseD1(env.DB);
   let negBatch, srvBatch, blgBatch;
   try {
     [negBatch, srvBatch, blgBatch] = await env.DB.batch([
@@ -257,6 +259,13 @@ async function handlePublicBootstrap(request, env, url, ctx) {
   return response;
 }
 
+function buscarBlogSemilla(rawId = '') {
+  const q = String(rawId || '').trim();
+  if (!q) return null;
+  const lista = Array.isArray(blogsSemilla) ? blogsSemilla : Object.values(blogsSemilla || {});
+  return lista.find((b) => b && (String(b.id) === q || String(b.postId) === q || String(b.slug) === q)) || null;
+}
+
 async function handlePublicBlogStats(request, env, url, ctx) {
   if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
   await prepararBaseD1(env.DB);
@@ -265,7 +274,11 @@ async function handlePublicBlogStats(request, env, url, ctx) {
     const id = String(url.searchParams.get('id') || '').trim().slice(0, 80);
     if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
     const row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(id, id, id).first();
-    if (!row) return json({ ok: false, error: 'Artículo no encontrado' }, 404);
+    if (!row) {
+      const seed = buscarBlogSemilla(id);
+      if (seed) return json({ ok: true, id: String(seed.id), vistas: 0, likes: 0 });
+      return json({ ok: false, error: 'Artículo no encontrado' }, 404);
+    }
     return json({ ok: true, id: row.id, vistas: Number(row.vistas || 0), likes: Number(row.likes || 0) });
   }
 
@@ -276,8 +289,16 @@ async function handlePublicBlogStats(request, env, url, ctx) {
     const accion = String(body?.accion || '').trim().toLowerCase();
     if (!rawId || !['vista', 'like', 'unlike'].includes(accion)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
 
-    const row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(rawId, rawId, rawId).first();
-    if (!row) return json({ ok: false, error: 'Artículo no encontrado' }, 404);
+    let row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(rawId, rawId, rawId).first();
+    if (!row) {
+      const seed = buscarBlogSemilla(rawId);
+      if (seed) {
+        await guardarBlogD1(env.DB, { ...seed, vistas: 0, likes: 0 });
+        row = { id: String(seed.id), vistas: 0, likes: 0 };
+      } else {
+        return json({ ok: false, error: 'Artículo no encontrado' }, 404);
+      }
+    }
 
     const sql = accion === 'vista'
       ? `UPDATE blogs SET vistas = COALESCE(vistas, 0) + 1 WHERE id = ? RETURNING id, vistas, likes`

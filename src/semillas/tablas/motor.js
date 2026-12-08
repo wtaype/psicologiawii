@@ -39,13 +39,13 @@ export function detectarIdiomas(obj = {}, extraMaps = []) {
   return [...set];
 }
 
-// UPSERT genérico para cualquier tabla SQL plana (PK simple o compuesta)
-export async function upsertFilaPlana(db, tabla, pkCols, filaObj) {
+// UPSERT genérico para cualquier tabla SQL plana (PK simple o compuesta, opcional preserveCols en UPDATE)
+export async function upsertFilaPlana(db, tabla, pkCols, filaObj, preserveCols = []) {
   const cols = Object.keys(filaObj);
   const pks = Array.isArray(pkCols) ? pkCols : [pkCols];
-  const pkSet = new Set(pks);
+  const skipSet = new Set([...pks, ...preserveCols]);
   const placeholders = cols.map(() => '?').join(', ');
-  const updates = cols.filter((c) => !pkSet.has(c)).map((c) => `${c} = excluded.${c}`).join(', ');
+  const updates = cols.filter((c) => !skipSet.has(c)).map((c) => `${c} = excluded.${c}`).join(', ');
   const sql = `INSERT INTO ${tabla} (${cols.join(', ')}) VALUES (${placeholders}) ON CONFLICT(${pks.join(', ')}) DO UPDATE SET ${updates}`;
   await db.prepare(sql).bind(...cols.map((c) => filaObj[c])).run();
 }
@@ -107,6 +107,16 @@ export async function asegurarEsquemaD1(db, definiciones = [], forzar = false) {
 
     if (alterStmts.length) {
       await db.batch(alterStmts);
+    }
+
+    const migStmts = [];
+    for (const def of definiciones) {
+      for (const migSql of def.migraciones || []) {
+        migStmts.push(db.prepare(migSql));
+      }
+    }
+    if (migStmts.length) {
+      await db.batch(migStmts);
     }
     _esquemaListo = true;
   })().finally(() => {

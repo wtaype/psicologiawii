@@ -5,6 +5,7 @@ import { consultarJsonGemini } from '@servicios/gemini.js';
 import { Notificacion as showNotificacion, wiSelect, wiTip } from '@widev';
 import { wiInit } from '@widev/wiinit.js';
 import { datosNegocio } from '@/negocio.js';
+import { leerD1 } from '@core/servicios/actualizar.js';
 import { 
   obtenerBlogs, 
   guardarBlog, 
@@ -13,6 +14,7 @@ import {
   toggleActivoBlog, 
   obtenerPostsOpuestos,
   sincronizarConSemilla,
+  reconciliarBlogsDesdeD1,
   generarSiguientePostId,
   validarDisponibilidadPostId,
   generarClusterUid,
@@ -191,7 +193,7 @@ export function inicializarBlogs() {
   btnTabPublicaciones?.addEventListener('click', () => activarTab('publicaciones', true));
 
   // ════════════════════════════════════════════════════════════
-  // 2. VALIDACIÓN EN TIEMPO REAL DEL postId (8 DÍGITOS)
+  // 2. VALIDACIÓN EN TIEMPO REAL DEL postId (DESDE 10001)
   // ════════════════════════════════════════════════════════════
   function validarIdEnTiempoReal() {
     if (!inPostId) return true;
@@ -219,10 +221,11 @@ export function inicializarBlogs() {
 
   inPostId?.addEventListener('input', validarIdEnTiempoReal);
   inPostId?.addEventListener('blur', () => {
-    if (inPostId.value.trim()) {
-      inPostId.value = inPostId.value.trim().padStart(8, '0');
-      validarIdEnTiempoReal();
+    const clean = inPostId.value.trim().replace(/^0+/, '');
+    if (clean !== inPostId.value.trim()) {
+      inPostId.value = clean;
     }
+    if (inPostId.value) validarIdEnTiempoReal();
   });
 
   // ════════════════════════════════════════════════════════════
@@ -322,7 +325,7 @@ export function inicializarBlogs() {
     if (wiSelect) {
       instSelectLangId = wiSelect(inLangId, {
         placeholder: '-- Sin vincular (Base original) --',
-        searchPlaceholder: 'Buscar por ID (ej: 00000002) o título...'
+        searchPlaceholder: 'Buscar por ID (ej: 10002) o título...'
       });
       if (preselectedPartnerId && instSelectLangId) {
         instSelectLangId.setValue(preselectedPartnerId);
@@ -727,7 +730,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
     isEditing = false;
     currentEditingPostId = '';
 
-    // Auto-generación del siguiente postId disponible (ej. si hay 5, genera 00000006)
+    // Auto-generación del siguiente postId disponible desde 10001 (ej. 10001, 10002...)
     const blogs = obtenerBlogs();
     const nextPostId = generarSiguientePostId(blogs);
     const newClusterUid = generarClusterUid();
@@ -797,7 +800,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
       return;
     }
 
-    const candidatePostId = (inPostId?.value || inId?.value || '').trim().padStart(8, '0');
+    const candidatePostId = (inPostId?.value || inId?.value || '').trim();
     const clusterUid = currentClusterUid || generarClusterUid();
 
     // Si el botón muestra 'Publicar' o el usuario pulsó publicar en un borrador, se activa canónicamente
@@ -865,8 +868,9 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
   // ════════════════════════════════════════════════════════════
   function cargarParaEditar(id, { silent = false } = {}) {
     const blogs = obtenerBlogs();
-    const idStr = String(id).padStart(8, '0');
-    const post = blogs.find(b => b.id === id || b.id === idStr || b.postId === id || b.postId === idStr);
+    const idRaw = String(id || '').trim();
+    const idNum = /^\d+$/.test(idRaw) ? String(parseInt(idRaw, 10)) : idRaw;
+    const post = blogs.find(b => b.id === idRaw || b.postId === idRaw || b.id === idNum || b.postId === idNum || (idNum === '1' && (b.id === '10001' || b.postId === '10001')));
     if (!post) return;
 
     isEditing = true;
@@ -1207,6 +1211,14 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
     limpiarFormulario();
     activarTab('redactor', false);
   }
+
+  // Sincronización silenciosa con D1 para traer vistas, likes y artículos reales más recientes
+  leerD1('blogs').then((items) => {
+    if (Array.isArray(items) && items.length > 0) {
+      reconciliarBlogsDesdeD1(items);
+      renderizarPublicaciones();
+    }
+  }).catch(() => {});
 }
 
 // Inicialización idempotente gestionada vía wiInit

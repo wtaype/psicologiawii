@@ -101,7 +101,7 @@ function initLanguageSwitcher() {
         let targetSlug = '';
         if (currentLangId || currentPostId) {
           try {
-            const blogs = getls('wi_blogs_data_v8');
+            const blogs = getls('wi_blogs_data_v9');
             if (Array.isArray(blogs)) {
               const partner = blogs.find((b) => b.activo !== false && b.lang === targetLang &&
                 ((currentLangId && (b.langId === currentLangId || b.id === currentLangId)) || (currentPostId && b.langId === currentPostId)));
@@ -235,7 +235,7 @@ export function hidratarBlogGrid(posts = null) {
   if (!sec || !grid) return;
   try {
     if (!Array.isArray(posts) || !posts.length) {
-      const local = getls('wi_blogs_data_v8');
+      const local = getls('wi_blogs_data_v9');
       posts = Array.isArray(local) ? local : [];
     }
     if (!Array.isArray(posts) || !posts.length) return;
@@ -308,7 +308,7 @@ export function initInicioInteractivo() {
     if (e.key === 'wiSmile') actualizarAuthUi();
     else if (e.key === 'wi_servicios') reconciliarServiciosUI();
     else if (e.key === 'wi_noticias') hidratarNoticiasDOM();
-    else if (e.key === 'wi_blogs_data_v8') hidratarBlogGrid();
+    else if (e.key === 'wi_blogs_data_v9') hidratarBlogGrid();
   });
   document.addEventListener('astro:page-load', refrescarVista);
 
@@ -332,7 +332,7 @@ export function initInicioInteractivo() {
             hidratarNoticiasDOM(d.noticias);
           }
           if (Array.isArray(d.blogs) && d.blogs.length) {
-            savels('wi_blogs_data_v8', d.blogs, 24);
+            savels('wi_blogs_data_v9', d.blogs, 24);
             hidratarBlogGrid(d.blogs);
           }
         })

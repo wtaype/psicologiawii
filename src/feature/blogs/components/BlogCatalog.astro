@@ -131,7 +131,7 @@ function formatearMetrica(n: number | string = 0) {
   </div>
 
   <!-- 4. Estado Vacío -->
-  <div class="bl_empty_state" id="blEmptyState" style="display: none;">
+  <div class="bl_empty_state" id="blEmptyState" style={posts.length === 0 ? '' : 'display: none;'}>
     <div class="bl_empty_icon">
       <i class="fa-regular fa-folder-open"></i>
     </div>
@@ -253,7 +253,17 @@ function formatearMetrica(n: number | string = 0) {
       if (!grid) return;
 
       const filtrados = posts.filter((p: any) => (p.lang === idioma || (!p.lang && idioma === 'es')) && p.activo !== false);
-      if (filtrados.length === 0) return;
+      if (filtrados.length === 0) {
+        if (categoryContainer) {
+          categoryContainer.innerHTML =
+            '<button type="button" class="bl_cat_pill active" data-cat="all">' +
+            '  <i class="fa-solid fa-layer-group"></i> <span>' + lblTodos + '</span> <span class="bl_cat_count">(0)</span>' +
+            '</button>';
+        }
+        grid.innerHTML = '';
+        filterPosts();
+        return;
+      }
 
       // Actualizar pills de categorías
       const categorias = Array.from(new Set(filtrados.map((p: any) => p.categoria).filter(Boolean)));

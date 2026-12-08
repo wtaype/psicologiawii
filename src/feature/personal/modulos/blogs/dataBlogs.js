@@ -8,8 +8,23 @@ import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.j
 import { datosNegocio, resolverUrlCompleta, arrayizarBlogs } from '@/negocio.js';
 export { resolverUrlCompleta, arrayizarBlogs };
 
-export const STORAGE_KEY = 'wi_blogs_data_v8';
+export const STORAGE_KEY = 'wi_blogs_data_v9';
 export const SEED_FP_KEY = 'wi_blogs_seed_fp';
+export const BASE_POST_ID = 10001;
+
+// Normaliza un ID numérico de publicación sin ceros a la izquierda (10001+)
+export function normalizarIdPost(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d+$/.test(s)) {
+    const n = parseInt(s, 10);
+    if (!isNaN(n) && n > 0 && n < BASE_POST_ID && /^0+\d+$/.test(s)) {
+      return String(BASE_POST_ID + n - 1);
+    }
+    return String(n);
+  }
+  return s;
+}
 
 // Memoria volátil en sesión
 let _memoriaBlogs = null;
@@ -25,21 +40,21 @@ export function generarClusterUid() {
 }
 
 /**
- * Genera el siguiente ID numérico único de 8 dígitos (ej: "00000001", "00000002")
- * Si hay 5 blogs, genera automáticamente "00000006"
+ * Genera el siguiente ID numérico único desde 10001 (ej: "10001", "10002")
+ * Evita ceros a la izquierda que Excel o planillas eliminan automáticamente.
  */
 export function generarSiguientePostId(blogs = []) {
   const lista = (blogs && blogs.length) ? blogs : (obtenerBlogs() || []);
   const nums = lista
     .map(b => parseInt(b.postId || b.id, 10))
-    .filter(n => !isNaN(n) && n > 0);
-  const max = nums.length > 0 ? Math.max(...nums) : 0;
-  return String(max + 1).padStart(8, '0');
+    .filter(n => !isNaN(n) && n >= BASE_POST_ID);
+  const max = nums.length > 0 ? Math.max(...nums) : (BASE_POST_ID - 1);
+  return String(max + 1);
 }
 export const generarSiguienteBlogId = generarSiguientePostId;
 
 /**
- * Valida si un ID numérico de 8 dígitos está disponible o ya está ocupado por otro artículo
+ * Valida si un ID numérico (desde 10001, sin ceros a la izquierda) está disponible
  */
 export function validarDisponibilidadPostId(candidateId = '', postActualId = '') {
   const limpia = String(candidateId || '').trim();
@@ -47,14 +62,21 @@ export function validarDisponibilidadPostId(candidateId = '', postActualId = '')
     return { disponible: false, idNormalizado: '', mensaje: 'El ID no puede estar vacío.' };
   }
   if (!/^\d{1,8}$/.test(limpia)) {
-    return { disponible: false, idNormalizado: limpia, mensaje: 'El ID debe contener solo dígitos numéricos (máx. 8 dígitos).' };
+    return { disponible: false, idNormalizado: limpia, mensaje: 'El ID debe contener solo dígitos numéricos (ej: 10001).' };
+  }
+  if (/^0/.test(limpia) || Number(limpia) < BASE_POST_ID) {
+    return {
+      disponible: false,
+      idNormalizado: limpia,
+      mensaje: `El ID debe comenzar desde ${BASE_POST_ID} sin ceros a la izquierda (compatible con Excel).`
+    };
   }
 
-  const idNormalizado = limpia.padStart(8, '0');
+  const idNormalizado = String(parseInt(limpia, 10));
   const blogs = obtenerBlogs();
+  const actualId = normalizarIdPost(postActualId);
   const ocupado = blogs.find(b => {
-    const bId = String(b.postId || b.id || '').padStart(8, '0');
-    const actualId = String(postActualId || '').padStart(8, '0');
+    const bId = normalizarIdPost(b.postId || b.id);
     return bId === idNormalizado && bId !== actualId;
   });
 
@@ -75,7 +97,7 @@ export function validarDisponibilidadPostId(candidateId = '', postActualId = '')
 }
 
 /**
- * Normaliza un artículo de blog al esquema unificado Workwii con postId de 8 dígitos y langId como Cluster UID alfanumérico
+ * Normaliza un artículo de blog al esquema unificado Workwii con postId desde 10001 y langId como Cluster UID alfanumérico
  */
 export function normalizarBlog(p = {}) {
   const md = p.contenidoMD || p.contenido || '';
@@ -84,10 +106,7 @@ export function normalizarBlog(p = {}) {
   const fechaHoy = new Date().toISOString().split('T')[0].replace(/-/g, '/'); // YYYY/MM/DD
 
   const idRaw = p.postId || p.id;
-  let idFinal = idRaw ? String(idRaw).padStart(8, '0') : generarSiguientePostId(_memoriaBlogs || arrayizarBlogs(blogsSemilla) || []);
-  if (/^\d+$/.test(String(idFinal))) {
-    idFinal = String(idFinal).padStart(8, '0');
-  }
+  const idFinal = idRaw ? normalizarIdPost(idRaw) : generarSiguientePostId(_memoriaBlogs || arrayizarBlogs(blogsSemilla) || []);
 
   // Pre-renderizado HTML instantáneo para Web (0ms)
   let html = p.contenido || '';
@@ -173,6 +192,7 @@ export function obtenerBlogs(force = false) {
 
   if (!force) {
     try {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem('wi_blogs_data_v8');
       const storedSeedFp = getls(SEED_FP_KEY);
       const local = getls(STORAGE_KEY);
       const listaLocal = arrayizarBlogs(local);
@@ -184,12 +204,12 @@ export function obtenerBlogs(force = false) {
           return _memoriaBlogs;
         }
 
-        // Reconciliación automática ante cambios en blogs.json:
-        // 1. Conservar semillas frescas actuales
+        // Reconciliación automática ante cambios en semillas:
+        // 1. Conservar semillas frescas actuales (respetando métricas reales si ya existían en local)
         const listaReconciliada = [];
         semillas.forEach(s => {
           const id = String(s.postId || s.id);
-          const localMatch = listaLocal.find(l => String(l.postId || l.id) === id);
+          const localMatch = listaLocal.find(l => normalizarIdPost(l.postId || l.id) === id);
           if (localMatch) {
             listaReconciliada.push(normalizarBlog({
               ...s,
@@ -201,10 +221,12 @@ export function obtenerBlogs(force = false) {
           }
         });
 
-        // 2. Conservar posts creados/traducidos por el usuario que no son semillas
+        // 2. Conservar posts creados/traducidos por el usuario que no son la semilla retirada
         listaLocal.forEach(l => {
-          const id = String(l.postId || l.id);
-          if (!seedIdsSet.has(id)) {
+          const rawId = String(l.postId || l.id || '');
+          const normId = normalizarIdPost(rawId);
+          if (rawId === '00000002' || l.slug === 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution') return;
+          if (!seedIdsSet.has(normId)) {
             listaReconciliada.push(normalizarBlog(l));
           }
         });
@@ -234,6 +256,24 @@ export function sincronizarConSemilla() {
 }
 
 /**
+ * Sincroniza la lista local con filas vivas provenientes de Cloudflare D1
+ * para asegurar vistas, likes y traducciones 100% reales.
+ */
+export function reconciliarBlogsDesdeD1(itemsD1 = []) {
+  if (!Array.isArray(itemsD1) || itemsD1.length === 0) return obtenerBlogs();
+  const limpios = itemsD1
+    .filter(item => item && item.slug !== 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution')
+    .map(normalizarBlog);
+  if (limpios.length === 0) return obtenerBlogs();
+  _memoriaBlogs = limpios;
+  savels(STORAGE_KEY, _memoriaBlogs);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: _memoriaBlogs }));
+  }
+  return _memoriaBlogs;
+}
+
+/**
  * Guarda o actualiza un artículo de blog
  */
 export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
@@ -245,7 +285,11 @@ export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
 
   let actualizados;
   if (idx >= 0) {
-    blogs[idx] = { ...blogs[idx], ...normalizado };
+    const prev = blogs[idx];
+    // Conservar métricas reales cuando el editor guarda contenido sin incluir vistas/likes
+    if (blogData.vistas === undefined) normalizado.vistas = Number(prev.vistas || 0);
+    if (blogData.likes === undefined) normalizado.likes = Number(prev.likes || 0);
+    blogs[idx] = { ...prev, ...normalizado };
     actualizados = [...blogs];
   } else {
     actualizados = [normalizado, ...blogs];

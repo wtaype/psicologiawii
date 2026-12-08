@@ -43,7 +43,7 @@ export const COLECCION_NEGOCIO = 'negocio';
 export const COLECCION_SERVICIOS = 'servicios';
 export const STORAGE_KEY_NOTICIAS = 'wi_noticias';
 export const COLECCION_NOTICIAS = 'noticias';
-export const STORAGE_KEY_BLOGS = 'wi_blogs_data_v8';
+export const STORAGE_KEY_BLOGS = 'wi_blogs_data_v9';
 export const COLECCION_BLOGS = 'blogs';
 export const DOC_NEGOCIO_ID = 'principal';
 
@@ -391,7 +391,20 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
         _noticiasBuildFirestore = ordenarNoticias(data.noticias.map(d => normalizarNoticiaFirestore(d)));
       }
       if (Array.isArray(data.blogs) && data.blogs.length > 0) {
-        const activos = data.blogs.filter(b => b && b.activo !== false);
+        const activos = data.blogs
+          .filter(b => b && b.activo !== false && b.id !== '00000002' && b.slug !== 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution')
+          .map(b => {
+            if (b.id === '00000001' && b.slug === 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos') {
+              return {
+                ...b,
+                id: '10001',
+                postId: '10001',
+                vistas: Number(b.vistas || 0) >= 1240 ? Number(b.vistas) - 1240 : Number(b.vistas || 0),
+                likes: Number(b.likes || 0) >= 185 ? Number(b.likes) - 185 : Number(b.likes || 0)
+              };
+            }
+            return b;
+          });
         if (activos.length > 0) _blogsBuildFirestore = activos;
       }
 
