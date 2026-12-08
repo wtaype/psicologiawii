@@ -57,15 +57,8 @@ export function inicializarBlogs() {
   // Activar tooltips globales de Widev
   wiTip();
 
-  // 1. Guard contra inicializaciones duplicadas / fuga de memoria
-  if (root.dataset.blInitialized === 'true') {
-    const tableBody = document.getElementById('blTablePublicacionesBody');
-    if (tableBody) {
-      // Solo refrescar la tabla sin duplicar event listeners
-      actualizarListaPublicaciones();
-    }
-    return;
-  }
+  // 1. Guard de re-inicialización seguro (declara refs antes para evitar ReferenceError TDZ)
+  const yaIniciado = root.dataset.blInitialized === 'true';
   root.dataset.blInitialized = 'true';
 
   // 2. Elementos de Pestañas Principales (Solo 2 pestañas)
@@ -148,6 +141,11 @@ export function inicializarBlogs() {
   let currentEditingPostId = '';
   let currentClusterUid = '';
   let isIdValid = true;
+
+  if (yaIniciado) {
+    renderizarPublicaciones();
+    return;
+  }
 
   // ════════════════════════════════════════════════════════════
   // 0. SINCRONIZADOR DE URL (?id=... &tab=...)
@@ -237,7 +235,7 @@ export function inicializarBlogs() {
       if (btnTraducirIA) {
         btnTraducirIA.disabled = true;
         btnTraducirIA.classList.remove('is-ready');
-        btnTraducirIA.setAttribute('data-witip', 'Publica primero el artículo para poder traducirlo y vincularlo con IA');
+        btnTraducirIA.setAttribute('data-witip', 'Guarda primero el artículo para poder traducirlo y vincularlo con IA');
       }
       if (langStatusBadge) {
         langStatusBadge.style.display = 'none';
@@ -412,6 +410,14 @@ export function inicializarBlogs() {
 
     Notificacion(`Traduciendo artículo al ${targetLangName} con Gemini IA...`, 'info');
 
+    const liveTitulo = inTitulo?.value.trim() || currentPost.titulo;
+    const liveResumen = inResumen?.value.trim() || currentPost.descripcion || '';
+    const liveKeywords = inKeywords?.value.trim() || (Array.isArray(currentPost.keywords) ? currentPost.keywords.join(', ') : (currentPost.keywords || ''));
+    const liveCategoria = inCategoria?.value.trim() || currentPost.categoria || 'General';
+    const liveContenido = inContenido?.value.trim() || currentPost.contenidoMD || currentPost.contenido || '';
+    const liveImagen = inImagen?.value.trim() || currentPost.imagen;
+    const liveImagenTop = inImagenTop?.value.trim() || inImagen?.value.trim() || currentPost.imagenTop;
+
     const promptTraduccion = `
 Eres un traductor y psicólogo clínico profesional bilingüe (español e inglés).
 Traduce el siguiente artículo del idioma actual (${curLang.toUpperCase()}) al idioma destino (${targetLang.toUpperCase()}).
@@ -419,19 +425,19 @@ Mantén estrictamente el formato Markdown, los encabezados, citas, listas, llama
 Adapta el título y genera un slug SEO amigable en ${targetLangName}.
 
 TÍTULO ORIGINAL:
-${currentPost.titulo}
+${liveTitulo}
 
 DESCRIPCIÓN / RESUMEN:
-${currentPost.descripcion}
+${liveResumen}
 
 PALABRAS CLAVE:
-${Array.isArray(currentPost.keywords) ? currentPost.keywords.join(', ') : (currentPost.keywords || '')}
+${liveKeywords}
 
 CATEGORÍA:
-${currentPost.categoria}
+${liveCategoria}
 
 CONTENIDO MARKDOWN COMPLETO:
-${currentPost.contenidoMD || currentPost.contenido}
+${liveContenido}
 
 Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
 {
@@ -470,12 +476,12 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
           keywords: typeof data.keywords === 'string' ? data.keywords : (data.keywords || []).join(', '),
           alt: data.titulo
         };
-        counterpartPost.categoria = data.categoria || currentPost.categoria;
+        counterpartPost.categoria = data.categoria || liveCategoria;
         counterpartPost.tags = Array.isArray(data.tags) ? data.tags : currentPost.tags;
         counterpartPost.contenido = data.contenido || '';
         counterpartPost.contenidoMD = data.contenido || '';
-        counterpartPost.imagen = currentPost.imagen;
-        counterpartPost.imagenTop = currentPost.imagenTop;
+        counterpartPost.imagen = liveImagen;
+        counterpartPost.imagenTop = liveImagenTop;
         counterpartPost.lang = targetLang;
         counterpartPost.langId = clusterUid;
         counterpartPost = await guardarBlog(counterpartPost, { forzarWrite: true });
@@ -496,8 +502,8 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
           titulo: data.titulo,
           descripcion: data.resumen || '',
           categoria: data.categoria || currentPost.categoria,
-          imagen: currentPost.imagen,
-          imagenTop: currentPost.imagenTop,
+          imagen: liveImagen,
+          imagenTop: liveImagenTop,
           tags: Array.isArray(data.tags) ? data.tags : currentPost.tags,
           keywords: typeof data.keywords === 'string' ? data.keywords.split(',').map(s=>s.trim()) : data.keywords,
           metaSEO: {
@@ -1073,9 +1079,9 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
           </td>
           <td>
             <div style="display:flex; align-items:center;">
-              <span class="bl-badge-status ${(b.activo && b.estado !== 'borrador') ? 'bl-badge-active' : 'bl-badge-draft'}">
+              <button type="button" class="bl-badge-status bl-btn-toggle-status ${(b.activo && b.estado !== 'borrador') ? 'bl-badge-active' : 'bl-badge-draft'}" data-toggle-id="${b.id}" data-witip="Cambiar estado entre Borrador y Publicado" data-wtipo="top">
                 ${(b.activo && b.estado !== 'borrador') ? 'Publicado' : 'Borrador'}
-              </span>
+              </button>
               ${b.pin ? '<span class="bl-badge-pin" data-witip="Fijado en portada" data-wtipo="top"><i class="fa-solid fa-thumbtack"></i></span>' : ''}
             </div>
           </td>
@@ -1132,6 +1138,15 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-edit-id');
         if (id) cargarParaEditar(id, { silent: false });
+      });
+    });
+
+    tableBody.querySelectorAll('.bl-btn-toggle-status').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-toggle-id');
+        if (!id) return;
+        await toggleActivoBlog(id);
+        renderizarPublicaciones();
       });
     });
 

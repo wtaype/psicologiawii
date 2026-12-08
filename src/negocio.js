@@ -390,22 +390,26 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
       if (Array.isArray(data.noticias) && data.noticias.length > 0) {
         _noticiasBuildFirestore = ordenarNoticias(data.noticias.map(d => normalizarNoticiaFirestore(d)));
       }
-      if (Array.isArray(data.blogs) && data.blogs.length > 0) {
+      if (Array.isArray(data.blogs)) {
         const activos = data.blogs
-          .filter(b => b && b.activo !== false && b.id !== '00000002' && b.slug !== 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution')
+          .filter(b => b && b.id !== '00000002' && b.slug !== 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution')
           .map(b => {
-            if (b.id === '00000001' && b.slug === 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos') {
+            const esSemilla = b.slug === 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos';
+            if ((b.id === '00000001' || b.id === '10001') && esSemilla && Number(b.actualizado || 0) < 1796699740000) {
               return {
                 ...b,
                 id: '10001',
                 postId: '10001',
+                estado: 'borrador',
+                activo: false,
                 vistas: Number(b.vistas || 0) >= 1240 ? Number(b.vistas) - 1240 : Number(b.vistas || 0),
                 likes: Number(b.likes || 0) >= 185 ? Number(b.likes) - 185 : Number(b.likes || 0)
               };
             }
             return b;
-          });
-        if (activos.length > 0) _blogsBuildFirestore = activos;
+          })
+          .filter(b => b.activo !== false);
+        _blogsBuildFirestore = activos;
       }
 
       if (typeof window !== 'undefined') {

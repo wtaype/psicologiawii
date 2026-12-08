@@ -44,7 +44,8 @@ export const TABLA_BLOGS = {
   ],
   migraciones: [
     `DELETE FROM blogs WHERE tipo = 'blog' AND id = '00000002' AND slug = 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution'`,
-    `UPDATE blogs SET id = '10001', post_id = '10001', vistas = CASE WHEN vistas >= 1240 THEN vistas - 1240 ELSE vistas END, likes = CASE WHEN likes >= 185 THEN likes - 185 ELSE likes END WHERE tipo = 'blog' AND id = '00000001' AND slug = 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos' AND NOT EXISTS (SELECT 1 FROM blogs b2 WHERE b2.id = '10001')`
+    `UPDATE blogs SET id = '10001', post_id = '10001', vistas = CASE WHEN vistas >= 1240 THEN vistas - 1240 ELSE vistas END, likes = CASE WHEN likes >= 185 THEN likes - 185 ELSE likes END WHERE tipo = 'blog' AND id = '00000001' AND slug = 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos' AND NOT EXISTS (SELECT 1 FROM blogs b2 WHERE b2.id = '10001')`,
+    `UPDATE blogs SET activo = 0, estado = 'borrador', actualizado = 1796699740000 WHERE tipo = 'blog' AND id = '10001' AND slug = 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos' AND actualizado < 1796699740000`
   ]
 };
 

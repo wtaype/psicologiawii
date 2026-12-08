@@ -591,7 +591,7 @@ async function handleGestorMedia(request, env, url) {
 async function handlePublicAi(request, env, url) {
   if (request.method !== 'POST') return json({ ok: false, error: 'Method Not Allowed' }, 405);
   if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
-  const apiKey = String(env?.GEMINI_API_KEY || '').trim();
+  const apiKey = String(env?.GEMINI_API_KEY || '').replace(/^['"]|['"]$/g, '').trim();
   if (!apiKey) return json({ ok: false, error: 'GEMINI_API_KEY no configurada en el Worker' }, 503);
 
   const body = await request.json().catch(() => null);
@@ -606,14 +606,20 @@ async function handlePublicAi(request, env, url) {
   };
   if (systemInstruction) payload.systemInstruction = { parts: [{ text: systemInstruction.slice(0, 8000) }] };
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify(payload)
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) return json({ ok: false, error: data?.error?.message || `Error Gemini (${res.status})` }, res.status);
+  if (!res.ok) {
+    const rawMsg = data?.error?.message || `Error Gemini (${res.status})`;
+    const msg = (res.status === 403 || data?.error?.status === 'PERMISSION_DENIED')
+      ? `GEMINI_API_KEY sin permiso en Google Gemini API (403). Crea una clave en aistudio.google.com y actualízala en Cloudflare Secrets. (${rawMsg})`
+      : rawMsg;
+    return json({ ok: false, error: msg }, res.status);
+  }
   const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
   if (!text) return json({ ok: false, error: 'Gemini no devolvió ninguna respuesta válida' }, 502);
   return json({ ok: true, text });

@@ -915,8 +915,17 @@
   gap: 5px;
   font-size: 11px;
   font-weight: 700;
-  padding: 4px 9px;
+  padding: 4px 10px;
   border-radius: 0.8vh;
+  border: 1px solid transparent;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.bl-badge-status:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
 }
 .bl-badge-active {
   background: rgba(16, 185, 129, 0.12);
@@ -1793,31 +1802,31 @@
 
 /* Anchos de columnas en tabla de publicaciones */
 .bl-th-post {
-  width: 32%;
+  width: 29%;
 }
 
 .bl-th-lang {
-  width: 22%;
+  width: 19%;
 }
 
 .bl-th-date {
-  width: 16%;
+  width: 13%;
 }
 
 .bl-th-views {
-  width: 8%;
+  width: 7%;
 }
 
 .bl-th-likes {
-  width: 8%;
+  width: 7%;
 }
 
 .bl-th-status {
-  width: 7%;
+  width: 11%;
 }
 
 .bl-th-actions {
-  width: 7%;
+  width: 14%;
   text-align: right;
 }
 
