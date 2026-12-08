@@ -35,3 +35,4 @@ export { wiSugerencias } from './sugerencias.js';
 export { wiAtajo } from './atajos.js';
 export { wiGaleria, abrirGaleria } from './galeria.js';
 export { wiEditor } from './editor.js';
+// gestos.js se importa directo (@widev/gestos.js) desde principal.js: depende de astro:transitions/client

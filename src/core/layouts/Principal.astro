@@ -4,9 +4,8 @@
 import { ClientRouter } from 'astro:transitions';
 import Topbar from '../componentes/Topbar.astro';
 import Header from '../componentes/Header.astro';
-import MobileDrawer from '../componentes/MobileDrawer.astro';
+import Mobile from '../componentes/Mobile.astro';
 import Footer from '../componentes/Footer.astro';
-import StickyBar from '../componentes/StickyBar.astro';
 import Whatsapp from '../componentes/Whatsapp.astro';
 
 import { getMeta, getJsonLd } from '../seo.js';
@@ -219,8 +218,8 @@ const breadcrumbSchema = articleData ? {
   <!-- 2. Header Sticky Bilingüe con Botones de Acción -->
   <Header idioma={idioma} ruta={ruta} rutasIdioma={rutasIdioma} />
 
-  <!-- 3. Drawer Móvil con Navegación y Llamada Rápida -->
-  <MobileDrawer idioma={idioma} ruta={ruta} rutasIdioma={rutasIdioma} />
+  <!-- 3. Movil: header compacto + dock inferior (todo desde configurarSistema.navegacion) -->
+  <Mobile idioma={idioma} ruta={ruta} rutasIdioma={rutasIdioma} />
 
   <!-- 4. Contenido Principal de la Página (Estándar Workwii #wimain) -->
   <main id="wimain">
@@ -230,8 +229,7 @@ const breadcrumbSchema = articleData ? {
   <!-- 5. Footer Institucional -->
   <Footer idioma={idioma} />
 
-  <!-- 6. Barra Sticky Móvil + Flotante WhatsApp Desktop -->
-  <StickyBar idioma={idioma} />
+  <!-- 5b. Flotante WhatsApp (desktop) -->
   {!ruta.startsWith('/personal') && !ruta.startsWith('/cliente') && (
     <Whatsapp idioma={idioma} />
   )}

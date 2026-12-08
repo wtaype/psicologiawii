@@ -15,6 +15,12 @@ interface Props {
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
 const t = getFeatureLang(locales, idioma);
 
+// Temas clinicos del selector (escalable): agregar un objeto + claves i18n motivo_<id> / info_<id>
+const TEMAS = [
+  { id: 'ansiedad', icono: 'fa-solid fa-cloud-bolt',    iconoSub: 'fa-solid fa-brain',         enfoque: 'Enfoque TCC' },
+  { id: 'pareja',   icono: 'fa-solid fa-heart-crack',   iconoSub: 'fa-solid fa-people-arrows', enfoque: 'Terapia Vincular' },
+  { id: 'apoyo',    icono: 'fa-solid fa-comments',      iconoSub: 'fa-solid fa-heart-pulse',   enfoque: 'Escucha Activa' }
+];
 const primerServicio = datosNegocio.servicios[0];
 const precioBase = datosNegocio.hero?.driverPrecio ? datosNegocio.hero.driverPrecio.toFixed(2) : (primerServicio ? primerServicio.precioPEN.toFixed(2) : '85.00');
 const whatsappTexto = datosNegocio.getWhatsappMensaje(idioma) || datosNegocio.whatsappMensaje;
@@ -101,41 +107,20 @@ const partesTitulo = formatearTituloHero(heroTitulo);
           </div>
           
           <div class="hero-district-grid" id="temaSelector">
-            <button 
-              type="button" 
-              class="hero-district-btn active" 
-              data-tema="ansiedad"
-              data-label={t.motivo_ansiedad}
-              data-info={t.info_ansiedad}
-            >
-              <div class="hero-district-name"><i class="fa-solid fa-cloud-bolt"></i> {t.motivo_ansiedad}</div>
-              <div class="hero-district-time"><i class="fa-solid fa-brain"></i> Enfoque TCC</div>
-            </button>
-
-            <button 
-              type="button" 
-              class="hero-district-btn" 
-              data-tema="pareja"
-              data-label={t.motivo_pareja}
-              data-info={t.info_pareja}
-            >
-              <div class="hero-district-name"><i class="fa-solid fa-heart-crack"></i> {t.motivo_pareja}</div>
-              <div class="hero-district-time"><i class="fa-solid fa-people-arrows"></i> Terapia Vincular</div>
-            </button>
-
-            <button 
-              type="button" 
-              class="hero-district-btn" 
-              data-tema="apoyo"
-              data-label={t.motivo_apoyo}
-              data-info={t.info_apoyo}
-            >
-              <div class="hero-district-name"><i class="fa-solid fa-comments"></i> {t.motivo_apoyo}</div>
-              <div class="hero-district-time"><i class="fa-solid fa-heart-pulse"></i> Escucha Activa</div>
-            </button>
+            {TEMAS.map((m, i) => (
+              <button
+                type="button"
+                class={`hero-district-btn${i === 0 ? ' active' : ''}`}
+                data-tema={m.id}
+                data-label={t[`motivo_${m.id}`]}
+                data-info={t[`info_${m.id}`]}
+              >
+                <div class="hero-district-name"><i class={m.icono}></i> {t[`motivo_${m.id}`]}</div>
+                <div class="hero-district-time"><i class={m.iconoSub}></i> {m.enfoque}</div>
+              </button>
+            ))}
           </div>
-
-          <!-- Feedback Dinámico Inmediato -->
+<!-- Feedback Dinámico Inmediato -->
           <div class="hero-district-footer">
             <span class="hero-footer-info">
               <i class="fa-solid fa-shield-halved color-primary"></i> 

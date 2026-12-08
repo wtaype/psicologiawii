@@ -15,17 +15,14 @@ export const configurarSistema = {
   modeloCatalogo: 'servicios', // 'productos' | 'servicios'
 
   // 🧭 Menú de Navegación Dinámico y Desacoplado
+  // ORDEN del array = orden del dock inferior movil y del swipe (gestos.js). Todo item ES dock.
+  // pin:true = boton destacado. href '/ruta' navega; '#ancla' hace scroll. tipo:'whatsapp' abre el chat.
   navegacion: [
-    { id: 'hero',        label: { es: 'Inicio',         en: 'Home' },           href: '#hero',        icono: 'fa-house',            color: 'color-brand-blue' },
-    { id: 'servicios',   label: { es: 'Especialidades', en: 'Specialties' },   href: '#servicios',   icono: 'fa-brain',            color: 'color-primary' },
-    { id: 'talleres',    label: { es: 'Talleres',       en: 'Workshops' },      href: '#talleres',    icono: 'fa-people-group',     color: 'color-emerald' },
-    { id: 'blog',        label: { es: 'Blog Clínico',   en: 'Clinical Blog' },  href: '#blog',        icono: 'fa-newspaper',        color: 'color-primary' },
-    { id: 'confianza',   label: { es: 'Confianza',      en: 'Why Trust Us' },   href: '#confianza',   icono: 'fa-shield-halved',    color: 'color-gold' },
-    { id: 'noticias',    label: { es: 'Noticias',       en: 'News' },           href: '#noticias',    icono: 'fa-bullhorn',         color: 'color-brand-blue' },
-    { id: 'mapa-sede',   label: { es: 'Ubicación',      en: 'Location' },       href: '#mapa-sede',   icono: 'fa-location-dot',     color: 'color-brand-blue' },
-    { id: 'nosotros',    label: { es: 'Especialista',   en: 'Specialist' },     href: '#nosotros',    icono: 'fa-user-doctor',      color: 'color-emerald' },
-    { id: 'faq',         label: { es: 'Preguntas',      en: 'FAQ' },            href: '#faq',         icono: 'fa-circle-question',  color: 'color-gold' },
-    { id: 'redes',       label: { es: 'Enlaces',        en: 'Bio-Link' },       href: '/redes',       icono: 'fa-link',             color: 'color-brand-blue' }
+    { id: 'hero',      label: { es: 'Inicio',    en: 'Home' },     href: '#hero',      icono: 'fa-solid fa-house',          color: 'color-brand-blue' },
+    { id: 'servicios', label: { es: 'Servicios', en: 'Services' }, href: '#servicios', icono: 'fa-solid fa-brain',          color: 'color-primary' },
+    { id: 'citas',     label: { es: 'Agendar',   en: 'Book' },     href: '/citas',     icono: 'fa-solid fa-calendar-check', color: 'color-primary', pin: true },
+    { id: 'blog',      label: { es: 'Blog',      en: 'Blog' },     href: '#blog',      icono: 'fa-solid fa-newspaper',      color: 'color-primary' },
+    { id: 'wsp',       label: { es: 'WhatsApp',  en: 'WhatsApp' }, tipo: 'whatsapp',  icono: 'fa-brands fa-whatsapp',      color: 'color-emerald' }
   ],
 
   // 🚀 Control de Versión, Dominio y Despliegues (MMNNPP: 02.00.00 -> 200000)

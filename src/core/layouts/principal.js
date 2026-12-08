@@ -61,16 +61,16 @@ function syncHeaderLightAuth() {
     const authBox = document.getElementById('headerAuthContainer');
     const btnLogin = document.getElementById('headerBtnLogin');
     const uContainer = document.getElementById('headerUserContainer');
-    const dBtnLogin = document.getElementById('drawerBtnLogin');
-    const dUserPerfil = document.getElementById('drawerUserPerfil');
+    const mLogin = document.getElementById('mobBtnLogin');
+    const mUser = document.getElementById('mobUserLink');
     const btnCrearNoticia = document.getElementById('noticiasBtnCrear');
 
     if (!valido) {
       authBox?.classList.remove('has-user');
       btnLogin?.classList.remove('is-hidden');
       if (uContainer) uContainer.style.setProperty('display', 'none', 'important');
-      if (dBtnLogin) dBtnLogin.style.display = 'flex';
-      if (dUserPerfil) dUserPerfil.style.display = 'none';
+      if (mLogin) mLogin.style.display = '';
+      if (mUser) mUser.style.display = 'none';
       btnCrearNoticia?.classList.remove('is-auth-visible');
       return;
     }
@@ -100,12 +100,13 @@ function syncHeaderLightAuth() {
     if (q('headerDropdownLinkAccion')) q('headerDropdownLinkAccion').href = `${prefixLang}${esStaff ? '/personal/dashboard' : '/cliente'}`;
     if (q('headerDropdownTextAccion')) q('headerDropdownTextAccion').textContent = esStaff ? 'Citas & Agenda' : 'Mis Consultas';
 
-    if (dBtnLogin) dBtnLogin.style.display = 'none';
-    if (dUserPerfil) dUserPerfil.style.display = 'flex';
-    if (q('drawerPerfilLink')) q('drawerPerfilLink').href = rutaFinal;
-    if (q('drawerUserNombre')) q('drawerUserNombre').textContent = primerNombre;
-    if (q('drawerUserBadge')) q('drawerUserBadge').textContent = esStaff ? (u.cargo || 'Especialista / Staff') : 'Paciente';
-    if (q('drawerUserAvatar')) { q('drawerUserAvatar').src = foto; q('drawerUserAvatar').alt = primerNombre; }
+    if (mLogin) mLogin.style.display = 'none';
+    if (mUser) {
+      mUser.style.display = 'inline-flex';
+      mUser.href = rutaFinal;
+      const img = mUser.querySelector('img');
+      if (img) { img.src = foto; img.alt = primerNombre; }
+    }
     btnCrearNoticia?.classList.add('is-auth-visible');
   } catch {}
 }
@@ -176,15 +177,6 @@ function bindGlobalHandlersOnce() {
     import('@feature/inicio/lib/modales/modalHero.js').then((m) => m.cerrarModalTest());
   };
 
-  window.abrirDrawer = () => {
-    document.getElementById('mobileDrawer')?.classList.add('open');
-    document.getElementById('drawerBackdrop')?.classList.add('active');
-  };
-  window.cerrarDrawer = () => {
-    document.getElementById('mobileDrawer')?.classList.remove('open');
-    document.getElementById('drawerBackdrop')?.classList.remove('active');
-  };
-
   window.cerrarSesionHeader = async () => {
     try {
       const { salir } = await import('@feature/auth/sesion.js');
@@ -207,7 +199,6 @@ function bindGlobalHandlersOnce() {
   }, { passive: true });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') window.cerrarDrawer?.();
     const noticiaItem = e.target?.closest?.('.noticia-meta-item');
     if (noticiaItem && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -279,6 +270,11 @@ function onPageReady() {
 
 onPageReady();
 document.addEventListener('astro:page-load', onPageReady);
+
+// Gestos moviles (swipe entre accesos del dock, scroll-spy, auto-ocultar): solo tactil, 0 KB en desktop
+if (matchMedia('(max-width: 1100px)').matches && matchMedia('(pointer: coarse)').matches) {
+  import('@widev/gestos.js').then((m) => m.iniciarGestosSwipe()).catch(() => {});
+}
 
 // Carga inteligente en segundo plano (0 KB de Firebase / negocio.js / widev.js en cascada inicial)
 wiSmart({

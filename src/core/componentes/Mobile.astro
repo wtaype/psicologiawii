@@ -1,0 +1,80 @@
+---
+// src/core/componentes/Mobile.astro
+// Experiencia movil (<= 1100px): header compacto + dock inferior. Todo se genera desde configurarSistema.navegacion:
+// el ORDEN del array manda · pin:true = destacado · '/ruta' navega · '#ancla' scroll · tipo:'whatsapp' abre el chat.
+import { datosNegocio } from '@/negocio.js';
+import { configurarSistema } from '@/semillas/configurar.js';
+import { IDIOMAS, buildRuta, resolverRutaIdioma, type Idioma } from '../idioma/idioma';
+
+interface Props {
+  idioma?: Idioma;
+  ruta?: string;
+  rutasIdioma?: Record<string, string>;
+}
+
+const { idioma = 'es', ruta = '/', rutasIdioma } = Astro.props;
+const homeBase = buildRuta('/', idioma);
+const norm = (p: string) => (p || '/').replace(/\/$/, '') || '/';
+const esHome = norm(ruta) === norm(homeBase);
+
+const wsMsg = idioma === 'en'
+  ? 'Hello Lic. Sofia, I would like guidance on which psychological service is most suitable for my case.'
+  : 'Hola Lic. Sofía, me gustaría recibir orientación sobre qué servicio psicológico es el más adecuado para mi caso.';
+const wsLink = `https://wa.me/${datosNegocio.whatsappLimpio || '51960332958'}?text=${encodeURIComponent(wsMsg)}`;
+
+const items = configurarSistema.navegacion.map((n: any, i: number) => {
+  const wa = n.tipo === 'whatsapp';
+  const esAncla = !wa && n.href.startsWith('#');
+  const href = wa ? wsLink : esAncla ? (esHome ? n.href : `${homeBase}${n.href}`) : buildRuta(n.href, idioma);
+  const activo = esAncla ? esHome && i === 0 : !wa && norm(ruta) === norm(href);
+  return { ...n, wa, esAncla, href, activo, label: n.label?.[idioma] || n.label?.es || n.id };
+});
+---
+
+<header class="mob-header">
+  <a href={homeBase} class="mob-brand" aria-label={datosNegocio.nombre}>
+    <img src="/imgwii/logo_full.webp" alt={datosNegocio.nombre} width="132" height="38" fetchpriority="high" />
+  </a>
+
+  <div class="mob-actions">
+    <div class="header-pill-group" title="Idioma / Language">
+      {Object.keys(IDIOMAS).map((code) => (
+        <a
+          href={rutasIdioma?.[code] || resolverRutaIdioma(ruta, code)}
+          data-lang={code}
+          class={`header-pill-btn ${idioma === code ? 'active' : ''}`}
+        >{code.toUpperCase()}</a>
+      ))}
+    </div>
+
+    <button type="button" class="header-theme-toggle" onclick="window.toggleTema && window.toggleTema()" aria-label="Tema" title="Tema">
+      <i class="fa-solid fa-moon" id="icon_theme"></i>
+    </button>
+
+    <!-- Auth: invitado = abre login · sesion activa = avatar al portal (lo sincroniza principal.js) -->
+    <button type="button" id="mobBtnLogin" class="header-theme-toggle" onclick="window.abrirModalLogin && window.abrirModalLogin()" aria-label="Login" title="Login">
+      <i class="fa-solid fa-circle-user"></i>
+    </button>
+    <a id="mobUserLink" href="/cliente" class="mob-user" style="display:none" aria-label="Mi cuenta">
+      <img id="mobUserAvatar" src="/smile.avif" alt="" width="34" height="34" />
+    </a>
+  </div>
+</header>
+
+<nav class="dock" id="dock" aria-label="Menu">
+  {items.map((it) => (
+    <a
+      href={it.href}
+      class={`dock-item${it.activo ? ' is-active' : ''}${it.pin ? ' is-pin' : ''}${it.wa ? ' is-wa' : ''}`}
+      data-dock-ancla={it.esAncla ? it.href : undefined}
+      target={it.wa ? '_blank' : undefined}
+      rel={it.wa ? 'noopener noreferrer' : undefined}
+      data-negocio-ws-link={it.wa ? '' : undefined}
+      data-astro-prefetch={!it.wa && !it.esAncla ? 'viewport' : undefined}
+      aria-current={it.activo ? 'page' : undefined}
+    >
+      <i class={it.icono} aria-hidden="true"></i>
+      <span>{it.label}</span>
+    </a>
+  ))}
+</nav>

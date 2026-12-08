@@ -51,18 +51,9 @@ const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${wsMsgHeader}`
         alt={appNombre} 
         width="44"
         height="44"
-        class="desktop-only header-logo-img"
+        class="header-logo-img"
       />
-      <!-- En Móvil: Logo full horizontal completo con tipografía -->
-      <img 
-        src="/imgwii/logo_full.webp" 
-        alt={appNombre} 
-        width="132"
-        height="38"
-        fetchpriority="high"
-        class="mobile-only header-logo-full-mobile"
-      />
-      <div class="header-brand-text desktop-only">
+      <div class="header-brand-text">
         <span class="header-brand-title">
           {appNombre.split(' ')[0]} <span>{appNombre.split(' ').slice(1).join(' ')}</span>
         </span>
@@ -189,11 +180,6 @@ const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${wsMsgHeader}`
           <i class="fa-solid fa-calendar-check"></i> <span>{t.pedir}</span>
         </a>
       )}
-
-      <!-- Botón Hamburguesa Móvil -->
-      <button class="mobile-only header-btn-mobile-toggle" onclick="window.abrirDrawer && window.abrirDrawer()" aria-label="Abrir Menú">
-        <i class="fa-solid fa-bars"></i>
-      </button>
 
     </div>
 

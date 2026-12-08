@@ -965,32 +965,6 @@ html.wi-has-user .header-auth-box .header-user-container,
   color: #f87171;
 }
 
-/* Logos Responsive */
-.header-logo-full-mobile {
-  height: 38px;
-  max-height: 40px;
-  width: auto;
-  max-width: 175px;
-  object-fit: contain;
-  display: none;
-}
-
-.drawer-logo-full {
-  height: 34px;
-  max-height: 36px;
-  width: auto;
-  max-width: 185px;
-  object-fit: contain;
-  display: block;
-}
-
-@media (max-width: 900px) {
-  .header-brand-text { display: none !important; }
-  .header-logo-full-mobile {
-    display: block !important;
-  }
-}
-
 /* Header Pedir Gas WhatsApp Button */
 .header-btn-whatsapp, .header-btn-order {
   background: linear-gradient(135deg, var(--wa-green) 0%, #15803d 100%);
@@ -1013,239 +987,6 @@ html.wi-has-user .header-auth-box .header-user-container,
   background: linear-gradient(135deg, var(--wa-hover) 0%, #166534 100%);
   transform: translateY(-2px);
   box-shadow: 0 6px 18px rgba(37, 211, 102, 0.45);
-}
-
-.header-btn-mobile-toggle {
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-card);
-  color: var(--text-bright);
-  width: 34px;
-  height: 34px;
-  border-radius: 1vh;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.95rem;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-  box-sizing: border-box !important;
-}
-
-/* 11. DRAWER MÃ“VIL Y BACKDROP */
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  z-index: 2000;
-  opacity: 0;
-  visibility: hidden;
-  transition: all 0.3s ease;
-}
-
-.drawer-backdrop.active {
-  opacity: 1;
-  visibility: visible;
-}
-
-.mobile-drawer {
-  position: fixed;
-  top: 0;
-  right: -320px;
-  width: 290px;
-  height: 100%;
-  background: var(--bg-surface);
-  z-index: 2001;
-  padding: 3vh 5vw;
-  box-shadow: -1vw 0 4vh rgba(0, 0, 0, 0.5);
-  transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  display: flex;
-  flex-direction: column;
-  gap: 2vh;
-  overflow-y: auto;
-}
-
-.mobile-drawer.open {
-  right: 0;
-}
-
-.drawer-brand-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--border-card);
-  padding-bottom: 1.8vh;
-}
-
-.drawer-brand-box {
-  display: flex;
-  align-items: center;
-}
-
-.drawer-logo-img {
-  height: 38px;
-  max-height: 38px;
-  width: auto;
-  object-fit: contain;
-  border-radius: 1vh;
-  box-sizing: border-box !important;
-}
-
-.drawer-close-btn {
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-card);
-  border-radius: 1vh;
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.05rem;
-  color: var(--text-main);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-  box-sizing: border-box !important;
-}
-
-.drawer-close-btn:hover {
-  color: var(--brand-orange);
-  border-color: var(--brand-orange);
-}
-
-.drawer-nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5vh;
-  font-size: 1rem;
-  font-weight: 600;
-  margin-top: 1.5vh;
-}
-
-.drawer-nav-link {
-  display: flex;
-  align-items: center;
-  color: var(--text-main);
-  text-decoration: none;
-  transition: color 0.2s;
-  padding: 0.4rem 0;
-}
-
-.drawer-nav-link:hover {
-  color: var(--brand-orange);
-}
-
-.drawer-nav-icon {
-  margin-right: 0.8rem;
-  width: 20px;
-  text-align: center;
-  color: var(--primary);
-}
-
-.drawer-footer-actions {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1.2vh;
-  padding-top: 2vh;
-  border-top: 1px solid var(--border-card);
-}
-
-.drawer-user-card {
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.8rem 1rem;
-  border-radius: 1.2vh;
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-card);
-}
-
-.drawer-user-link {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  text-decoration: none;
-  color: inherit;
-}
-
-.drawer-user-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--primary);
-}
-
-.drawer-user-name {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--text-bright);
-}
-
-.drawer-user-badge {
-  font-size: 0.75rem;
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.drawer-btn-logout {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 1.1rem;
-  padding: 0.4rem;
-}
-
-/* 12. BARRA STICKY MÃ“VIL (APP FEEL) */
-.mobile-sticky-bar {
-  display: none;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box !important;
-  z-index: 999;
-  background: var(--header-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid var(--border-card);
-  padding: 1vh 4vw;
-  box-shadow: 0 -1vh 3vh rgba(0, 0, 0, 0.3);
-  gap: 2.5vw;
-}
-
-.sticky-btn-call,
-.sticky-btn-test {
-  flex: 1;
-  padding: 1.25vh 1.5vw;
-  font-family: var(--ff_P, 'Poppins', sans-serif);
-  font-size: var(--fz_m2, 0.95rem);
-  font-weight: 800;
-  border-radius: 1vh;
-  justify-content: center;
-  gap: 0.5rem;
-  letter-spacing: 0.01em;
-}
-
-.sticky-btn-order {
-  flex: 1.25;
-  padding: 1.25vh 1.5vw;
-  font-family: var(--ff_P, 'Poppins', sans-serif);
-  font-size: var(--fz_m2, 0.95rem);
-  font-weight: 800;
-  border-radius: 1vh;
-  justify-content: center;
-  border: none;
-  cursor: pointer;
-  gap: 0.5rem;
-  box-shadow: 0 0.5vh 1.5vh rgba(37, 211, 102, 0.35);
-  letter-spacing: 0.01em;
 }
 
 /* 13. FOOTER INSTITUCIONAL */
@@ -1546,10 +1287,10 @@ html.wi-has-user .header-auth-box .header-user-container,
   .desktop-only { display: flex !important; }
   span.desktop-only { display: block !important; }
   .mobile-only { display: none !important; }
-  .mobile-sticky-bar { display: none !important; }
 }
 
 @media (max-width: 1100px) {
+  .header-main { display: none; }
   /* Desactivar scrollbars visibles en móviles para evitar barra cyan flotante */
   html, body {
     scrollbar-width: none !important;
@@ -1561,7 +1302,6 @@ html.wi-has-user .header-auth-box .header-user-container,
 
   .desktop-only { display: none !important; }
   .mobile-only { display: flex !important; }
-  .mobile-sticky-bar { display: flex !important; }
 
   /* Estandarización fluida y simétrica en % y vw (92vw = 4vw margen izq + 4vw der) */
   .page-container,
@@ -1584,7 +1324,7 @@ html.wi-has-user .header-auth-box .header-user-container,
     width: 100% !important;
     max-width: 100% !important;
     overflow-x: clip !important;
-    padding-bottom: 8vh;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
     box-sizing: border-box !important;
   }
   .clean-card {
@@ -1648,8 +1388,7 @@ html.wi-has-user .header-auth-box .header-user-container,
   .header-pill-group {
     height: 34px !important;
   }
-  .header-theme-toggle,
-  .header-btn-mobile-toggle {
+  .header-theme-toggle {
     width: 34px !important;
     height: 34px !important;
   }
@@ -1755,9 +1494,8 @@ html.wi-has-user .header-auth-box .header-user-container,
 .bg-surface-elevated { background: var(--bg-surface-elevated); }
 
 
-/* Botón Header Agendar -> /citas + StickyBar Móvil Agendar (alto contraste día/noche) */
-.header-btn-order.header-btn-agendar,
-.sticky-btn-agendar {
+/* Botón Header Agendar -> /citas (alto contraste día/noche) */
+.header-btn-order.header-btn-agendar {
   background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
   color: #ffffff !important;
   font-family: var(--ff_P, 'Poppins', sans-serif);
@@ -1773,14 +1511,9 @@ html.wi-has-user .header-auth-box .header-user-container,
   transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-.sticky-btn-agendar {
-  flex: 1;
-  padding: 1.25vh 1.5vw;
-  font-size: var(--fz_m2, 0.95rem);
-}
 
-.header-btn-order.header-btn-agendar:hover,
-.sticky-btn-agendar:hover {
+
+.header-btn-order.header-btn-agendar:hover {
   background: linear-gradient(135deg, #0369a1 0%, #0f766e 100%);
   color: #ffffff !important;
   transform: translateY(-1px);
@@ -1848,4 +1581,103 @@ html.wi-has-user .header-auth-box .header-user-container,
   .sb-floats {
     display: none !important;
   }
+}
+
+/* ==========================================================================
+   DOCK MOVIL estilo Android nativo (Material 3): pegado al borde, ancho completo,
+   indicador "pastilla" en el icono activo. Generado desde configurarSistema.navegacion
+   ========================================================================== */
+.dock { display: none; }
+
+@media (max-width: 1100px) {
+  .dock {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 999;
+    padding: 0 0 env(safe-area-inset-bottom);
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-card);
+    box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.12);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .dock::-webkit-scrollbar { display: none; }
+  .dock.dock-hide { transform: translateY(100%); }
+
+  .dock-item {
+    flex: 1 0 0;
+    min-width: 64px;
+    height: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    text-decoration: none;
+    color: var(--tx2);
+    font-family: var(--ff_P, 'Poppins', sans-serif);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    scroll-snap-align: center;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s ease;
+  }
+  .dock-item i {
+    width: 56px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 1.1rem;
+    transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+  }
+  .dock-item:active i { transform: scale(0.9); }
+  .dock-item.is-active { color: var(--mco); font-weight: 700; }
+  .dock-item.is-active i { background: color-mix(in srgb, var(--mco) 18%, transparent); }
+  .dock-item.is-wa { color: #16a34a; }
+  /* pin: el icono lleva la pastilla de marca permanente */
+  .dock-item.is-pin { color: var(--tx); font-weight: 700; }
+  .dock-item.is-pin i { background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%); color: #fff; box-shadow: 0 3px 10px rgba(13, 148, 136, 0.35); }
+
+  /* El flotante sube por encima del dock */
+  .sb-floats { bottom: calc(80px + env(safe-area-inset-bottom)); right: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock, .dock-item, .dock-item i { transition: none; }
+}
+/* Header movil (Mobile.astro): logo + idioma + tema + cuenta */
+.mob-header { display: none; }
+
+@media (max-width: 1100px) {
+  .mob-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    position: sticky;
+    top: 0;
+    z-index: 998;
+    padding: 0.5rem 4vw;
+    background: var(--header-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border-card);
+  }
+  .mob-brand { display: flex; align-items: center; min-width: 0; }
+  .mob-brand img { height: 36px; width: auto; max-width: 150px; object-fit: contain; display: block; }
+  .mob-actions { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
+  .mob-actions .header-theme-toggle,
+  .mob-user { width: 38px; height: 38px; }
+  .mob-actions .header-pill-group { height: 38px; }
+  .mob-user { border-radius: 1vh; overflow: hidden; border: 1px solid var(--border-card); align-items: center; justify-content: center; }
+  .mob-user img { width: 100%; height: 100%; object-fit: cover; display: block; }
 }

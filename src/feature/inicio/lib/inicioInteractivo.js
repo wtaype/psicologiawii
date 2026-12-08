@@ -31,8 +31,8 @@ export function actualizarAuthUi(smileRaw = undefined) {
   const uContainer = q('headerUserContainer') || q('headerUserPerfil');
   const userDrop = q('headerUserDropdownMenu');
   const userBtn = q('headerUserBtn');
-  const dBtnLogin = q('drawerBtnLogin');
-  const dUserPerfil = q('drawerUserPerfil');
+  const mLogin = q('mobBtnLogin');
+  const mUser = q('mobUserLink');
   const btnCrearNoticia = q('noticiasBtnCrear');
 
   if (!valido) {
@@ -41,8 +41,8 @@ export function actualizarAuthUi(smileRaw = undefined) {
     if (uContainer) uContainer.style.setProperty('display', 'none', 'important');
     userDrop?.classList.remove('active');
     userBtn?.classList.remove('open');
-    if (dBtnLogin) dBtnLogin.style.display = 'flex';
-    if (dUserPerfil) dUserPerfil.style.display = 'none';
+    if (mLogin) mLogin.style.display = '';
+    if (mUser) mUser.style.display = 'none';
     btnCrearNoticia?.classList.remove('is-auth-visible');
     return;
   }
@@ -70,12 +70,13 @@ export function actualizarAuthUi(smileRaw = undefined) {
   if (q('headerDropdownLinkAccion')) q('headerDropdownLinkAccion').href = `${prefixLang}${esStaff ? '/personal/dashboard' : '/cliente'}`;
   if (q('headerDropdownTextAccion')) q('headerDropdownTextAccion').textContent = esStaff ? 'Citas & Agenda' : 'Mis Consultas';
 
-  if (dBtnLogin) dBtnLogin.style.display = 'none';
-  if (dUserPerfil) dUserPerfil.style.display = 'flex';
-  if (q('drawerPerfilLink')) q('drawerPerfilLink').href = rutaFinal;
-  if (q('drawerUserNombre')) q('drawerUserNombre').textContent = primerNombre;
-  if (q('drawerUserBadge')) q('drawerUserBadge').textContent = esStaff ? (u.cargo || 'Especialista / Staff') : 'Paciente';
-  if (q('drawerUserAvatar')) { q('drawerUserAvatar').src = foto; q('drawerUserAvatar').alt = primerNombre; }
+  if (mLogin) mLogin.style.display = 'none';
+  if (mUser) {
+    mUser.style.display = 'inline-flex';
+    mUser.href = rutaFinal;
+    const img = mUser.querySelector('img');
+    if (img) { img.src = foto; img.alt = primerNombre; }
+  }
   btnCrearNoticia?.classList.add('is-auth-visible');
 }
 
