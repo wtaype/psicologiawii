@@ -252,7 +252,7 @@ function formatearMetrica(n: number | string = 0) {
       const grid = document.getElementById('blPostsGrid');
       if (!grid) return;
 
-      const filtrados = posts.filter((p: any) => (p.lang === idioma || (!p.lang && idioma === 'es')) && p.activo !== false);
+      const filtrados = posts.filter((p: any) => (p.lang === idioma || (!p.lang && idioma === 'es')) && p.activo !== false && p.estado !== 'borrador');
       if (filtrados.length === 0) {
         if (categoryContainer) {
           categoryContainer.innerHTML =

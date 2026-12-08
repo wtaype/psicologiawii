@@ -1617,6 +1617,7 @@
   border-radius: 0.8vh;
   overflow: hidden;
   flex-shrink: 0;
+  cursor: pointer;
   transition: transform 0.18s ease;
 }
 
@@ -1628,6 +1629,7 @@
   text-decoration: none;
   color: inherit;
   display: inline-block;
+  cursor: pointer;
   transition: color 0.15s ease;
 }
 
@@ -1643,6 +1645,7 @@
   font-family: 'Consolas', monospace;
   font-size: 11px;
   color: var(--muted);
+  cursor: pointer;
   transition: color 0.15s ease;
   white-space: nowrap;
 }

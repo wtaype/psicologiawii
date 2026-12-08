@@ -103,7 +103,7 @@ function initLanguageSwitcher() {
           try {
             const blogs = getls('wi_blogs_data_v9');
             if (Array.isArray(blogs)) {
-              const partner = blogs.find((b) => b.activo !== false && b.lang === targetLang &&
+              const partner = blogs.find((b) => b.activo !== false && b.estado !== 'borrador' && b.lang === targetLang &&
                 ((currentLangId && (b.langId === currentLangId || b.id === currentLangId)) || (currentPostId && b.langId === currentPostId)));
               if (partner?.slug || partner?.id) targetSlug = partner.slug || partner.id;
             }
@@ -243,7 +243,7 @@ export function hidratarBlogGrid(posts = null) {
     const idioma = sec.getAttribute('data-idioma') || 'es';
     const vistasLabel = sec.getAttribute('data-vistas-label') || 'vistas';
     const filtrados = posts
-      .filter((b) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.activo !== false)
+      .filter((b) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.activo !== false && b.estado !== 'borrador')
       .slice(0, 8);
     if (!filtrados.length) return;
 

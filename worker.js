@@ -588,6 +588,40 @@ async function handleGestorMedia(request, env, url) {
   return json({ ok: false, error: 'Method Not Allowed' }, 405);
 }
 
+// Cascada de modelos Gemini ordenada por mayor cuota gratuita (test.md) y caché en isolate
+const MODELOS_GEMINI = [
+  'gemini-3.5-flash-lite', // 15 RPM · 250K TPM · 500 RPD (recomendado Google)
+  'gemini-3.1-flash-lite', // 15 RPM · 250K TPM · 500 RPD
+  'gemini-3.8-flash',      // 5 RPM  · 250K TPM · 20 RPD
+  'gemini-3.6-flash',      // 5 RPM  · 250K TPM · 20 RPD
+  'gemini-4-hydrogen',     // 5 RPM  · 250K TPM · 20 RPD
+  'gemini-3-flash',        // 5 RPM  · 250K TPM · 20 RPD
+  'gemini-2.5-flash-lite'  // 10 RPM · 250K TPM · 20 RPD
+];
+let _modeloGeminiActivo = MODELOS_GEMINI[0];
+
+const esErrorThinkingAi = (status, msg = '') => status === 400 && /thinking|budget|level/i.test(msg);
+const esErrorFatalAi = (status, apiStatus = '', msg = '') =>
+  status === 401 || status === 403 || apiStatus === 'PERMISSION_DENIED' || /api key not valid|api_key_invalid|permission/i.test(msg);
+
+async function postModeloGemini(modelo, apiKey, payload) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data?.error?.message || `Error Gemini (${res.status})`);
+    err.status = res.status;
+    err.apiStatus = data?.error?.status || '';
+    throw err;
+  }
+  const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+  if (!text) throw new Error('Gemini no devolvió ninguna respuesta válida');
+  return text;
+}
+
 async function handlePublicAi(request, env, url) {
   if (request.method !== 'POST') return json({ ok: false, error: 'Method Not Allowed' }, 405);
   if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
@@ -599,30 +633,53 @@ async function handlePublicAi(request, env, url) {
   if (!prompt || prompt.length > 24000) return json({ ok: false, error: 'Prompt inválido o demasiado extenso' }, 400);
 
   const systemInstruction = String(body?.systemInstruction || '').trim();
-  const responseMimeType = body?.responseMimeType === 'application/json' ? 'application/json' : 'text/plain';
-  const payload = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, responseMimeType }
+  const generationConfig = {
+    temperature: 0.2,
+    responseMimeType: body?.responseMimeType === 'application/json' ? 'application/json' : 'text/plain'
   };
+  if (body?.responseSchema && typeof body.responseSchema === 'object') {
+    generationConfig.responseSchema = body.responseSchema;
+  }
+  if (body?.thinkingLevel) {
+    generationConfig.thinkingConfig = { thinkingLevel: String(body.thinkingLevel) };
+  }
+
+  const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig };
   if (systemInstruction) payload.systemInstruction = { parts: [{ text: systemInstruction.slice(0, 8000) }] };
 
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify(payload)
-  });
+  const cola = [_modeloGeminiActivo, ...MODELOS_GEMINI.filter((m) => m !== _modeloGeminiActivo)];
+  let ultimoErr = null;
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const rawMsg = data?.error?.message || `Error Gemini (${res.status})`;
-    const msg = (res.status === 403 || data?.error?.status === 'PERMISSION_DENIED')
-      ? `GEMINI_API_KEY sin permiso en Google Gemini API (403). Crea una clave en aistudio.google.com y actualízala en Cloudflare Secrets. (${rawMsg})`
-      : rawMsg;
-    return json({ ok: false, error: msg }, res.status);
+  for (const modelo of cola) {
+    try {
+      let text;
+      try {
+        text = await postModeloGemini(modelo, apiKey, payload);
+      } catch (err) {
+        if (payload.generationConfig.thinkingConfig && esErrorThinkingAi(err.status, err.message)) {
+          const { thinkingConfig: _, ...sinThinking } = payload.generationConfig;
+          text = await postModeloGemini(modelo, apiKey, { ...payload, generationConfig: sinThinking });
+        } else {
+          throw err;
+        }
+      }
+      _modeloGeminiActivo = modelo;
+      return json({ ok: true, text, model: modelo });
+    } catch (err) {
+      ultimoErr = err;
+      if (esErrorFatalAi(err.status, err.apiStatus, err.message)) {
+        return json({
+          ok: false,
+          error: `GEMINI_API_KEY inválida o sin permisos en Google (${err.status}). Verifica la clave en Cloudflare Secrets. (${err.message})`
+        }, err.status || 403);
+      }
+    }
   }
-  const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-  if (!text) return json({ ok: false, error: 'Gemini no devolvió ninguna respuesta válida' }, 502);
-  return json({ ok: true, text });
+
+  return json({
+    ok: false,
+    error: `Todos los modelos Gemini fallaron (${cola[0]}): ${ultimoErr?.message || 'Error desconocido'}`
+  }, ultimoErr?.status || 502);
 }
 
 // =============================================================================

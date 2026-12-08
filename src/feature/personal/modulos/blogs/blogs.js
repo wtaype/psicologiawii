@@ -1,7 +1,7 @@
 // src/feature/personal/modulos/blogs/blogs.js
 // 🎯 Controlador Cliente del Módulo Blogs en Personal Backoffice
 // Local-First (0ms) + postId Editable con Validación en Vivo + langId Cluster UID + Anti-Fuga de Memoria
-import { consultarJsonGemini } from '@servicios/gemini.js';
+import { consultarJsonGemini, SCHEMA_BLOG_TRADUCCION } from '@servicios/gemini.js';
 import { Notificacion as showNotificacion, wiSelect, wiTip } from '@widev';
 import { wiInit } from '@widev/wiinit.js';
 import { datosNegocio } from '@/negocio.js';
@@ -230,23 +230,19 @@ export function inicializarBlogs() {
   // 3. ACTUALIZACIÓN VISUAL DEL ESTADO DE VINCULACIÓN & CLUSTER UID
   // ════════════════════════════════════════════════════════════
   function actualizarEstadoVinculacion(post) {
+    if (btnTraducirIA) {
+      btnTraducirIA.disabled = false;
+      btnTraducirIA.classList.add('is-ready');
+    }
+
     if (!post || !post.id) {
-      // Modo Nuevo Borrador
-      if (btnTraducirIA) {
-        btnTraducirIA.disabled = true;
-        btnTraducirIA.classList.remove('is-ready');
-        btnTraducirIA.setAttribute('data-witip', 'Guarda primero el artículo para poder traducirlo y vincularlo con IA');
-      }
+      btnTraducirIA?.setAttribute('data-witip', 'Auto-guardará el borrador y traducirá con Gemini IA');
       if (langStatusBadge) {
         langStatusBadge.style.display = 'none';
         langStatusBadge.innerHTML = '';
       }
+      wiTip();
       return;
-    }
-
-    if (btnTraducirIA) {
-      btnTraducirIA.disabled = false;
-      btnTraducirIA.classList.add('is-ready');
     }
 
     const blogs = obtenerBlogs();
@@ -382,24 +378,80 @@ export function inicializarBlogs() {
     Notificacion(`¡Artículo vinculado con éxito con "${partnerPost.titulo}"!`, 'success');
   });
 
+  function setEstadoBotonSubmit(esActualizar, tip = '') {
+    if (btnSubmitText) btnSubmitText.textContent = esActualizar ? 'Actualizar' : 'Publicar';
+    if (btnSubmitIcon) btnSubmitIcon.className = esActualizar ? 'fa-solid fa-floppy-disk' : 'fa-solid fa-paper-plane';
+    btnSubmitPost?.setAttribute('data-witip', tip || (esActualizar ? 'Guardar cambios del artículo' : 'Publicar artículo en vivo y en D1'));
+  }
+
+  function leerPayloadFormulario({ postId, clusterUid, estado, activo }) {
+    const tituloVal = inTitulo?.value.trim() || '';
+    const kwRaw = inKeywords?.value.trim() || '';
+    const contenidoVal = inContenido?.value.trim() || '';
+    const imgThumb = inImagen?.value.trim() || '/smile.avif';
+    return {
+      id: postId,
+      postId,
+      slug: slugify(inSlug?.value.trim() || tituloVal),
+      lang: inLang?.value || 'es',
+      langId: clusterUid,
+      estado,
+      activo,
+      pin: inPin ? inPin.checked : false,
+      userId: 'admin',
+      autor: inAutor?.value.trim() || getAutorPorDefecto(),
+      titulo: tituloVal,
+      descripcion: inResumen?.value.trim() || '',
+      categoria: inCategoria?.value.trim() || 'General',
+      imagen: imgThumb,
+      imagenTop: inImagenTop?.value.trim() || imgThumb,
+      tags: [...currentTags],
+      keywords: kwRaw ? kwRaw.split(',').map(s => s.trim()).filter(Boolean) : [...currentTags],
+      metaSEO: { keywords: kwRaw || currentTags.join(', '), alt: tituloVal },
+      contenido: contenidoVal,
+      contenidoMD: contenidoVal
+    };
+  }
+
   // ════════════════════════════════════════════════════════════
-  // 6. ACCIÓN: TRADUCIR CON IA (HEREDA EL MISMO CLUSTER langId)
+  // 6. ACCIÓN: TRADUCIR CON IA (AUTO-GUARDA BORRADOR + SCHEMA)
   // ════════════════════════════════════════════════════════════
   async function traducirArticuloConIA() {
-    const currentId = inId?.value || inPostId?.value;
-    if (!currentId) {
-      Notificacion('Debes publicar o guardar el artículo antes de traducir.', 'warning');
+    const tituloCheck = inTitulo?.value.trim() || '';
+    const mdCheck = inContenido?.value.trim() || '';
+    if (tituloCheck.length < 5 || mdCheck.length < 20) {
+      Notificacion('Completa un título (5+ chars) y contenido Markdown (20+ chars) antes de traducir.', 'warning');
       return;
     }
 
-    const blogs = obtenerBlogs();
-    const currentPost = blogs.find(b => b.id === currentId || b.postId === currentId);
+    let currentId = (inId?.value || inPostId?.value || '').trim();
+    let blogs = obtenerBlogs();
+    let currentPost = currentId ? blogs.find(b => b.id === currentId || b.postId === currentId) : null;
+
+    // Smart Auto-Save: si es borrador nuevo sin guardar aún, persistirlo primero en local + D1
     if (!currentPost) {
-      Notificacion('No se encontró el artículo en el sistema.', 'error');
-      return;
+      if (!validarIdEnTiempoReal()) {
+        Notificacion('Verifica el ID de publicación antes de traducir.', 'error');
+        return;
+      }
+      const nuevoCluster = currentClusterUid || generarClusterUid();
+      currentClusterUid = nuevoCluster;
+      const baseDraft = leerPayloadFormulario({
+        postId: (inPostId?.value || generarSiguientePostId(blogs)).trim(),
+        clusterUid: nuevoCluster,
+        estado: 'borrador',
+        activo: false
+      });
+      currentPost = await guardarBlog(baseDraft, { forzarWrite: true });
+      isEditing = true;
+      currentEditingPostId = currentPost.id;
+      currentId = currentPost.id;
+      if (inId) inId.value = currentPost.id;
+      if (inPostId) inPostId.value = currentPost.postId || currentPost.id;
+      blogs = obtenerBlogs();
     }
 
-    const curLang = currentPost.lang || 'es';
+    const curLang = inLang?.value || currentPost.lang || 'es';
     const targetLang = curLang === 'es' ? 'en' : 'es';
     const targetLangName = targetLang === 'en' ? 'Inglés' : 'Español';
 
@@ -410,120 +462,87 @@ export function inicializarBlogs() {
 
     Notificacion(`Traduciendo artículo al ${targetLangName} con Gemini IA...`, 'info');
 
-    const liveTitulo = inTitulo?.value.trim() || currentPost.titulo;
-    const liveResumen = inResumen?.value.trim() || currentPost.descripcion || '';
-    const liveKeywords = inKeywords?.value.trim() || (Array.isArray(currentPost.keywords) ? currentPost.keywords.join(', ') : (currentPost.keywords || ''));
-    const liveCategoria = inCategoria?.value.trim() || currentPost.categoria || 'General';
-    const liveContenido = inContenido?.value.trim() || currentPost.contenidoMD || currentPost.contenido || '';
-    const liveImagen = inImagen?.value.trim() || currentPost.imagen;
-    const liveImagenTop = inImagenTop?.value.trim() || inImagen?.value.trim() || currentPost.imagenTop;
+    const liveForm = leerPayloadFormulario({
+      postId: currentPost.postId || currentPost.id,
+      clusterUid: currentPost.langId || currentClusterUid || generarClusterUid(),
+      estado: currentPost.estado || (currentPost.activo ? 'publicado' : 'borrador'),
+      activo: Boolean(currentPost.activo)
+    });
 
-    const promptTraduccion = `
-Eres un traductor y psicólogo clínico profesional bilingüe (español e inglés).
-Traduce el siguiente artículo del idioma actual (${curLang.toUpperCase()}) al idioma destino (${targetLang.toUpperCase()}).
-Mantén estrictamente el formato Markdown, los encabezados, citas, listas, llamadas (> [!NOTE]) y el tono clínico empático.
-Adapta el título y genera un slug SEO amigable en ${targetLangName}.
+    const promptTraduccion = `Traduce este artículo clínico de ${curLang.toUpperCase()} a ${targetLang.toUpperCase()} (${targetLangName}).
+Mantén intacta toda la sintaxis Markdown (##, ###, **, listas, tablas, URLs de imágenes ![alt](url), bloques > [!NOTE], > [!TIP], > [!WARNING]) y el tono profesional empático.
+Adapta titulo (<= 60 chars), slug SEO limpio ASCII (solo minúsculas y guiones), resumen (<= 200 chars), keywords y tags al idioma destino.
 
-TÍTULO ORIGINAL:
-${liveTitulo}
-
-DESCRIPCIÓN / RESUMEN:
-${liveResumen}
-
-PALABRAS CLAVE:
-${liveKeywords}
-
-CATEGORÍA:
-${liveCategoria}
-
-CONTENIDO MARKDOWN COMPLETO:
-${liveContenido}
-
-Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
-{
-  "titulo": "Título traducido en máx 60 caracteres",
-  "slug": "slug-traducido",
-  "resumen": "Resumen traducido de 100 a 200 caracteres",
-  "keywords": "keywords en el idioma destino separadas por comas",
-  "categoria": "Categoría clínica en el idioma destino",
-  "tags": ["tag1", "tag2", "tag3"],
-  "contenido": "Contenido completo en Markdown traducido"
-}
-`;
+JSON Origen (${curLang}):
+${JSON.stringify({
+  titulo: liveForm.titulo,
+  slug: liveForm.slug,
+  resumen: liveForm.descripcion,
+  keywords: liveForm.keywords,
+  categoria: liveForm.categoria,
+  tags: liveForm.tags,
+  contenido: liveForm.contenidoMD
+})}`;
 
     try {
       const data = await consultarJsonGemini({
         prompt: promptTraduccion,
-        systemInstruction: 'Eres un traductor y psicólogo clínico profesional bilingüe (español e inglés). Responde EXCLUSIVAMENTE con el objeto JSON solicitado, sin explicaciones ni markdown envolvente.'
+        systemInstruction: 'Eres psicólogo clínico y redactor SEO bilingüe (ES/EN). Devuelve EXCLUSIVAMENTE JSON válido respetando el esquema.',
+        responseSchema: SCHEMA_BLOG_TRADUCCION,
+        thinkingLevel: 'LOW',
+        timeoutMs: 55000
       });
       if (!data || !data.titulo) {
         throw new Error('La respuesta de Gemini no contiene los campos requeridos');
       }
 
-      // Buscar si ya existe una versión en targetLang dentro del mismo cluster
-      const clusterUid = currentPost.langId || generarClusterUid();
+      const teniaCluster = Boolean(currentPost.langId);
+      const clusterUid = currentPost.langId || liveForm.langId;
       currentPost.langId = clusterUid;
 
       let counterpartPost = blogs.find(b => b.langId === clusterUid && b.lang === targetLang && b.id !== currentPost.id);
+      const kwList = typeof data.keywords === 'string'
+        ? data.keywords.split(',').map(s => s.trim()).filter(Boolean)
+        : (Array.isArray(data.keywords) ? data.keywords : []);
+
+      const baseTraducida = {
+        slug: slugify(data.slug || data.titulo),
+        lang: targetLang,
+        langId: clusterUid,
+        titulo: data.titulo,
+        descripcion: data.resumen || '',
+        categoria: data.categoria || liveForm.categoria,
+        imagen: liveForm.imagen,
+        imagenTop: liveForm.imagenTop,
+        tags: Array.isArray(data.tags) ? data.tags : liveForm.tags,
+        keywords: kwList,
+        metaSEO: { keywords: kwList.join(', '), alt: data.titulo },
+        contenido: data.contenido || '',
+        contenidoMD: data.contenido || ''
+      };
 
       if (counterpartPost) {
-        // Actualizar el counterpart existente en el cluster
-        counterpartPost.titulo = data.titulo;
-        counterpartPost.slug = data.slug || slugify(data.titulo);
-        counterpartPost.descripcion = data.resumen || '';
-        counterpartPost.keywords = typeof data.keywords === 'string' ? data.keywords.split(',').map(s=>s.trim()) : data.keywords;
-        counterpartPost.metaSEO = {
-          keywords: typeof data.keywords === 'string' ? data.keywords : (data.keywords || []).join(', '),
-          alt: data.titulo
-        };
-        counterpartPost.categoria = data.categoria || liveCategoria;
-        counterpartPost.tags = Array.isArray(data.tags) ? data.tags : currentPost.tags;
-        counterpartPost.contenido = data.contenido || '';
-        counterpartPost.contenidoMD = data.contenido || '';
-        counterpartPost.imagen = liveImagen;
-        counterpartPost.imagenTop = liveImagenTop;
-        counterpartPost.lang = targetLang;
-        counterpartPost.langId = clusterUid;
-        counterpartPost = await guardarBlog(counterpartPost, { forzarWrite: true });
+        counterpartPost = await guardarBlog({ ...counterpartPost, ...baseTraducida }, { forzarWrite: true });
       } else {
-        // Crear nuevo post en el idioma opuesto heredando exactamente el mismo langId (Cluster UID)
         const nuevoPostId = generarSiguientePostId(blogs);
-        const nuevoPost = {
+        counterpartPost = await guardarBlog({
+          ...baseTraducida,
           id: nuevoPostId,
           postId: nuevoPostId,
-          slug: data.slug || slugify(data.titulo),
-          lang: targetLang,
-          langId: clusterUid,
           estado: 'borrador',
-          activo: false, // Inicia como Borrador para revisión clínica previa a publicación
+          activo: false,
           pin: Boolean(currentPost.pin),
           userId: 'admin',
-          autor: currentPost.autor || getAutorPorDefecto(),
-          titulo: data.titulo,
-          descripcion: data.resumen || '',
-          categoria: data.categoria || currentPost.categoria,
-          imagen: liveImagen,
-          imagenTop: liveImagenTop,
-          tags: Array.isArray(data.tags) ? data.tags : currentPost.tags,
-          keywords: typeof data.keywords === 'string' ? data.keywords.split(',').map(s=>s.trim()) : data.keywords,
-          metaSEO: {
-            keywords: typeof data.keywords === 'string' ? data.keywords : (data.keywords || []).join(', '),
-            alt: data.titulo
-          },
-          contenido: data.contenido || '',
-          contenidoMD: data.contenido || ''
-        };
-        counterpartPost = await guardarBlog(nuevoPost, { forzarWrite: true });
-        await guardarBlog(currentPost, { forzarWrite: true });
+          autor: liveForm.autor
+        }, { forzarWrite: true });
+        if (!teniaCluster) {
+          await guardarBlog(currentPost, { forzarWrite: true });
+        }
       }
 
-      // Cargar el artículo traducido para que el usuario pueda revisarlo
       cargarParaEditar(counterpartPost.id, { silent: false });
-
-      Notificacion(
-        `✨ ¡Artículo traducido en Borrador (ID: ${counterpartPost.id})! Revisa el contenido y pulsa Publicar cuando esté listo.`,
-        'success'
-      );
+      renderizarPublicaciones();
+      Notificacion(`✨ ¡Artículo traducido en Borrador (ID: ${counterpartPost.id})! Revísalo y pulsa Publicar cuando esté listo.`, 'success');
     } catch (err) {
       console.error('[blogs.js] Error al traducir con Gemini:', err);
       Notificacion('Error al traducir: ' + (err.message || 'Consulta fallida'), 'error');
@@ -688,15 +707,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
   inImagenTop?.addEventListener('input', actualizarPrevisualizacionImagenes);
 
   inActivo?.addEventListener('change', () => {
-    if (inActivo.checked) {
-      if (btnSubmitText) btnSubmitText.textContent = isEditing ? 'Actualizar' : 'Publicar';
-      if (btnSubmitIcon) btnSubmitIcon.className = isEditing ? 'fa-solid fa-floppy-disk' : 'fa-solid fa-paper-plane';
-      btnSubmitPost?.setAttribute('data-witip', isEditing ? 'Guardar cambios del artículo' : 'Publicar artículo');
-    } else {
-      if (btnSubmitText) btnSubmitText.textContent = 'Publicar';
-      if (btnSubmitIcon) btnSubmitIcon.className = 'fa-solid fa-paper-plane';
-      btnSubmitPost?.setAttribute('data-witip', 'Publicar artículo en vivo y en Firebase');
-    }
+    setEstadoBotonSubmit(inActivo.checked && isEditing);
   });
 
   btnCopyImgThumb?.addEventListener('click', async () => {
@@ -764,9 +775,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
     if (inPin) inPin.checked = false;
 
     // Cambiar botón a Publicar
-    if (btnSubmitText) btnSubmitText.textContent = 'Publicar';
-    if (btnSubmitIcon) btnSubmitIcon.className = 'fa-solid fa-paper-plane';
-    btnSubmitPost?.setAttribute('data-witip', 'Publicar artículo en vivo y en Firebase');
+    setEstadoBotonSubmit(false, 'Publicar artículo en vivo y en D1');
 
     if (instSelectLang) {
       instSelectLang.setValue('es');
@@ -798,7 +807,6 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
     }
 
     const tituloVal = inTitulo?.value.trim();
-    const slugVal = slugify(inSlug?.value.trim() || inTitulo?.value.trim());
     const contenidoVal = inContenido?.value.trim();
 
     if (!tituloVal || !contenidoVal) {
@@ -816,31 +824,12 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
 
     if (inActivo) inActivo.checked = activoFinal;
 
-    const payload = {
-      id: candidatePostId,
+    const payload = leerPayloadFormulario({
       postId: candidatePostId,
-      slug: slugVal,
-      lang: inLang?.value || 'es',
-      langId: clusterUid,
+      clusterUid,
       estado: estadoFinal,
-      activo: activoFinal,
-      pin: inPin ? inPin.checked : false,
-      userId: 'admin',
-      autor: inAutor?.value.trim() || getAutorPorDefecto(),
-      titulo: tituloVal,
-      descripcion: inResumen?.value.trim() || '',
-      categoria: inCategoria?.value.trim() || 'General',
-      imagen: inImagen?.value.trim() || '/smile.avif',
-      imagenTop: inImagenTop?.value.trim() || inImagen?.value.trim() || '/smile.avif',
-      tags: currentTags,
-      keywords: inKeywords?.value.trim() ? inKeywords.value.split(',').map(s=>s.trim()).filter(Boolean) : currentTags,
-      metaSEO: {
-        keywords: inKeywords?.value.trim() || currentTags.join(', '),
-        alt: tituloVal
-      },
-      contenido: contenidoVal,
-      contenidoMD: contenidoVal
-    };
+      activo: activoFinal
+    });
 
     const guardado = await guardarBlog(payload, { forzarWrite: true });
     isEditing = true;
@@ -858,9 +847,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
     validarIdEnTiempoReal();
 
     // Conmutar botón a Actualizar una vez publicado
-    if (btnSubmitText) btnSubmitText.textContent = 'Actualizar';
-    if (btnSubmitIcon) btnSubmitIcon.className = 'fa-solid fa-floppy-disk';
-    btnSubmitPost?.setAttribute('data-witip', 'Guardar cambios del artículo publicado');
+    setEstadoBotonSubmit(true, 'Guardar cambios del artículo publicado');
 
     syncUrlParams(guardado.id, 'redactor');
     actualizarEstadoVinculacion(guardado);
@@ -905,15 +892,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
     if (inPin) inPin.checked = Boolean(post.pin);
 
     // Contextualizar botón: Borrador -> 'Publicar' (avión), Publicado -> 'Actualizar' (disquete)
-    if (esBorrador) {
-      if (btnSubmitText) btnSubmitText.textContent = 'Publicar';
-      if (btnSubmitIcon) btnSubmitIcon.className = 'fa-solid fa-paper-plane';
-      btnSubmitPost?.setAttribute('data-witip', 'Publicar este borrador en vivo y en Firebase');
-    } else {
-      if (btnSubmitText) btnSubmitText.textContent = 'Actualizar';
-      if (btnSubmitIcon) btnSubmitIcon.className = 'fa-solid fa-floppy-disk';
-      btnSubmitPost?.setAttribute('data-witip', 'Guardar cambios del artículo publicado');
-    }
+    setEstadoBotonSubmit(!esBorrador, esBorrador ? 'Publicar este borrador en vivo y en D1' : 'Guardar cambios del artículo publicado');
 
     if (instSelectLang) {
       instSelectLang.setValue(post.lang || 'es');
@@ -1008,8 +987,9 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
       const fechaFmt = b.publicado || `${yyyy}/${mm}/${dd}`;
       const horaFmt = `${hh}:${min}:${ss}`;
 
-      // Verificar si tiene versión vinculada en el Cluster UID
+      const esPublicado = Boolean(b.activo && b.estado !== 'borrador');
       const partner = b.langId ? blogs.find(x => x.langId === b.langId && x.id !== b.id) : null;
+      const partnerPublicado = Boolean(partner && partner.activo && partner.estado !== 'borrador');
       const partnerUrl = partner ? ((partner.lang && partner.lang !== 'es') ? `/${partner.lang}/${partner.slug}` : `/${partner.slug}`) : '';
 
       const partnerInfo = partner 
@@ -1019,9 +999,9 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
                <span class="bl-partner-id-text">#${partner.postId || partner.id}</span>
                <i class="fa-solid fa-pen-to-square bl-partner-edit-icon"></i>
              </button>
-             <a href="${partnerUrl}" target="_blank" rel="noopener noreferrer" class="bl-link-partner-web" data-witip="Abrir versión [${(partner.lang || 'en').toUpperCase()}] en nueva pestaña" data-wtipo="top">
-               <i class="fa-solid fa-arrow-up-right-from-square"></i>
-             </a>
+             ${partnerPublicado
+               ? `<a href="${partnerUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-link-partner-web" data-witip="Abrir versión [${(partner.lang || 'en').toUpperCase()}] en nueva pestaña" data-wtipo="top"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>`
+               : ''}
            </div>`
         : `<button type="button" class="bl-badge-action-vincular" data-vincular-id="${b.id}" data-witip="Haz clic para vincular o redactar versión en otro idioma" data-wtipo="top">
              <i class="fa-solid fa-link-slash"></i>
@@ -1029,22 +1009,25 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura:
              <span class="bl-vincular-cta">+ Vincular</span>
            </button>`;
 
+      // Enlaces reales solo cuando el post está publicado (evita 404 de Astro prefetch en borradores)
+      const thumbEl = esPublicado
+        ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-thumb-link" data-witip="Abrir artículo en nueva pestaña" data-wtipo="top"><img src="${b.imagen || '/smile.avif'}" alt="${b.titulo}" class="bl-table-thumb" loading="lazy" /></a>`
+        : `<span role="button" class="bl-table-thumb-link bl-btn-edit" data-edit-id="${b.id}" data-witip="Borrador — clic para editar en el redactor" data-wtipo="top"><img src="${b.imagen || '/smile.avif'}" alt="${b.titulo}" class="bl-table-thumb" loading="lazy" /></span>`;
+      const titleEl = esPublicado
+        ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-title-link" title="${b.titulo}" data-witip="${b.titulo}" data-wtipo="top"><strong class="bl-table-title">${tituloTruncado}</strong></a>`
+        : `<span role="button" class="bl-table-title-link bl-btn-edit" data-edit-id="${b.id}" title="${b.titulo}" data-witip="${b.titulo} (Borrador)" data-wtipo="top"><strong class="bl-table-title">${tituloTruncado}</strong></span>`;
+      const slugEl = esPublicado
+        ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-slug-link" title="${publicUrl}" data-witip="Abrir: ${publicUrl}" data-wtipo="top"><span class="bl-table-id-badge">ID: ${b.postId || b.id}</span><span class="bl-table-slug-text">· ${slugTruncado}</span><i class="fa-solid fa-arrow-up-right-from-square bl-slug-open-icon"></i></a>`
+        : `<span role="button" class="bl-table-slug-link bl-btn-edit" data-edit-id="${b.id}" data-witip="Borrador sin URL pública hasta publicar" data-wtipo="top"><span class="bl-table-id-badge">ID: ${b.postId || b.id}</span><span class="bl-table-slug-text">· ${slugTruncado}</span></span>`;
+
       return `
         <tr data-post-id="${b.id}">
           <td>
             <div class="bl-table-post-cell">
-              <a href="${publicUrl}" target="_blank" rel="noopener noreferrer" class="bl-table-thumb-link" data-witip="Abrir artículo en nueva pestaña" data-wtipo="top">
-                <img src="${b.imagen || '/smile.avif'}" alt="${b.titulo}" class="bl-table-thumb" loading="lazy" />
-              </a>
+              ${thumbEl}
               <div class="bl-table-info">
-                <a href="${publicUrl}" target="_blank" rel="noopener noreferrer" class="bl-table-title-link" title="${b.titulo}" data-witip="${b.titulo}" data-wtipo="top">
-                  <strong class="bl-table-title">${tituloTruncado}</strong>
-                </a>
-                <a href="${publicUrl}" target="_blank" rel="noopener noreferrer" class="bl-table-slug-link" title="${publicUrl}" data-witip="Abrir: ${publicUrl}" data-wtipo="top">
-                  <span class="bl-table-id-badge">ID: ${b.postId || b.id}</span>
-                  <span class="bl-table-slug-text">· ${slugTruncado}</span>
-                  <i class="fa-solid fa-arrow-up-right-from-square bl-slug-open-icon"></i>
-                </a>
+                ${titleEl}
+                ${slugEl}
               </div>
             </div>
           </td>

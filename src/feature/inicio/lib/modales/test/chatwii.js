@@ -1,5 +1,5 @@
 // src/feature/inicio/lib/modales/test/chatwii.js
-// 🎯 ChatWii: Asistente Clínico Inteligente con Gemini 2.5 Flash y Fallback Empático Inmediato
+// 🎯 ChatWii: Asistente Clínico Inteligente con Gemini Smart Cascade y Fallback Empático Inmediato
 
 import { consultarGemini } from '@servicios/gemini.js';
 import { generarDevolucionEmpatica, obtenerPlantillaDerivacion } from './plantillas.js';
@@ -46,7 +46,9 @@ Separa ambos párrafos con un salto doble de línea exacto (\\n\\n).`;
     const aiPromise = consultarGemini({
       prompt: promptIa,
       systemInstruction,
-      responseMimeType: 'text/plain'
+      responseMimeType: 'text/plain',
+      thinkingLevel: 'LOW',
+      timeoutMs: 2200
     });
 
     const resultadoTexto = await Promise.race([aiPromise, timeoutPromise]);
