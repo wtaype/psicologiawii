@@ -2,6 +2,7 @@
 // src/feature/cliente/layout/Sonrisas.astro
 // Layout Maestro de feature/cliente · Ecosistema Wii
 // Anti-FOUC en 0ms con redirección estricta si no hay sesión wiSmile, CSS inlined y dock móvil
+import { version } from '@wii';
 import Header from '../components/Header.astro';
 import Sidebar from '../components/Sidebar.astro';
 import { getModulosActivos } from '../modulos.js';
@@ -79,9 +80,9 @@ const listaModulos = getModulosActivos();
     }
   </script>
 
-  <!-- Tipografías e Iconos -->
-  <link rel="stylesheet" href="/google/fonts.css" />
-  <link rel="stylesheet" href="/fontawesome/css/all.min.css" />
+  <!-- Tipografías e Iconos cacheados 1 año immutable -->
+  <link rel="stylesheet" href={`/google/fonts.min.css?v=${version}`} />
+  <link rel="stylesheet" href={`/fontawesome/css/all.min.css?v=${version}`} />
 
   <!-- Estilos Globales Inlined (Cero request HTTP adicional) -->
   <style is:global set:html={witemaCss}></style>

@@ -1,6 +1,8 @@
 ---
 // src/feature/personal/layout/Sonrisa.astro
 // Layout Maestro para el Feature Personal (Panel de Gestión)
+import { ClientRouter } from 'astro:transitions';
+import { version } from '@wii';
 import Header from '../components/Header.astro';
 import Sidebar from '../components/Sidebar.astro';
 import { datosNegocio } from '@/negocio.js';
@@ -14,10 +16,10 @@ interface Props {
   idioma?: string;
 }
 
-const { 
+const {
   titulo = `Panel de Gestión${datosNegocio.nombreCorto ? ' · ' + datosNegocio.nombreCorto : ''}`,
   moduloActivo = 'dashboard',
-  idioma = 'es' 
+  idioma = 'es'
 } = Astro.props;
 ---
 
@@ -30,51 +32,49 @@ const {
   <title>{titulo}</title>
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
 
+  <ClientRouter fallback="swap" />
+
   <!-- Guard de Seguridad Anti-FOUC en 0ms y Preferencias de Tema -->
   <script is:inline>
-    try {
-      // 1. Blindaje de Seguridad: Validación síncrona en 0ms
-      const raw = localStorage.getItem('wiSmile');
-      if (!raw) {
-        document.documentElement.style.display = 'none';
-        window.location.replace('/');
-      } else {
-        let user = null;
+    (function () {
+      function syncSonrisaBoot() {
         try {
-          const parsed = JSON.parse(raw);
-          user = (parsed && parsed.value) ? parsed.value : parsed;
+          var raw = localStorage.getItem('wiSmile');
+          if (!raw) {
+            document.documentElement.style.display = 'none';
+            window.location.replace('/');
+            return;
+          }
+          var parsed = JSON.parse(raw);
+          var user = (parsed && parsed.value) ? parsed.value : parsed;
           if (parsed && parsed.expiry && Date.now() > parsed.expiry) user = null;
-        } catch(err) {
-          user = null;
-        }
-
-        const rolesValidos = ['personal', 'gestor', 'admin'];
-        if (!user || !rolesValidos.includes(user.rol)) {
+          var rolesValidos = ['personal', 'gestor', 'admin'];
+          if (!user || !rolesValidos.includes(user.rol)) {
+            document.documentElement.style.display = 'none';
+            window.location.replace('/');
+            return;
+          }
+          document.documentElement.dataset.theme = localStorage.getItem('wiTema') || (matchMedia('(prefers-color-scheme: light)').matches ? 'luz' : 'futuro');
+          document.documentElement.classList.toggle('is-collapsed', localStorage.getItem('wi_sidebar_collapsed') === 'true');
+        } catch (e) {
           document.documentElement.style.display = 'none';
           window.location.replace('/');
         }
       }
-
-      // 2. Anti-FOUC de Tema y Sidebar Colapsado
-      document.documentElement.dataset.theme = localStorage.getItem('wiTema') || (matchMedia('(prefers-color-scheme: light)').matches ? 'luz' : 'futuro');
-      if (localStorage.getItem('wi_sidebar_collapsed') === 'true') {
-        document.documentElement.classList.add('is-collapsed');
-      }
-    } catch (e) {
-      document.documentElement.style.display = 'none';
-      window.location.replace('/');
-    }
+      syncSonrisaBoot();
+      document.addEventListener('astro:after-swap', syncSonrisaBoot);
+    })();
   </script>
 
-  <!-- Tipografías e Iconos -->
-  <link rel="stylesheet" href="/google/fonts.css" />
-  <link rel="stylesheet" href="/fontawesome/css/all.min.css" />
+  <!-- Tipografías e Iconos cacheados 1 año immutable -->
+  <link rel="stylesheet" href={`/google/fonts.min.css?v=${version}`} />
+  <link rel="stylesheet" href={`/fontawesome/css/all.min.css?v=${version}`} />
 
-  <!-- Estilos Globales Inlined (0 CSS generado en tiempo de ejecución) -->
-  <style is:global set:html={witemaCss}></style>
-  <style is:global set:html={personalCss}></style>
+  <!-- Estilos Globales Inlined Persistentes (ClientRouter) -->
+  <style is:global data-astro-transition-persist="sonrisa-witema-css" set:html={witemaCss}></style>
+  <style is:global data-astro-transition-persist="sonrisa-base-css" set:html={personalCss}></style>
 
-  <!-- Slot para estilos específicos de módulos -->
+  <!-- Slot para estilos exclusivos del módulo activo -->
   <slot name="modulo-css" />
 </head>
 <body>

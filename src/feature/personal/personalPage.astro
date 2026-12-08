@@ -1,6 +1,6 @@
 ---
 // src/feature/personal/personalPage.astro
-// Entrada Principal del Feature Personal (Compacto: 14 Módulos Activos)
+// Entrada Principal Modular del Feature Personal (1 módulo activo por ruta = HTML mínimo)
 // Layout: Sonrisa.astro · Cero CSS Inline
 
 import Sonrisa from './layout/Sonrisa.astro';
@@ -22,6 +22,7 @@ import Noticias from './modulos/noticias/Noticias.astro';
 import noticiasCss from './modulos/noticias/noticias.css?inline';
 import Correo from './modulos/correo/Correo.astro';
 import correoCss from './modulos/correo/correo.css?inline';
+import plantillasCss from './modulos/correo/plantillas/plantillas.css?inline';
 import Sunat from './modulos/sunat/Sunat.astro';
 import sunatCss from './modulos/sunat/sunat.css?inline';
 import Personal from './modulos/personal/Personal.astro';
@@ -35,7 +36,7 @@ import ayudaCss from './modulos/ayuda/ayuda.css?inline';
 import Aprender from './modulos/aprender/Aprender.astro';
 import aprenderCss from './modulos/aprender/aprender.css?inline';
 
-import { moduloDefecto } from './modulos.js';
+import { moduloDefecto, esModuloValido, getModulosActivos } from './modulos.js';
 
 interface Props {
   idioma?: string;
@@ -43,40 +44,45 @@ interface Props {
 }
 
 const { idioma = 'es', moduloActivo = moduloDefecto } = Astro.props;
+const mod = esModuloValido(moduloActivo) ? moduloActivo : moduloDefecto;
+const infoModulo = getModulosActivos().find((m: any) => m.id === mod);
 
-const estilosModulos = [
-  dashboardCss,
-  negocioCss,
-  productosCss,
-  clientesCss,
-  blogsCss,
-  galeriaCss,
-  noticiasCss,
-  correoCss,
-  sunatCss,
-  personalModCss,
-  perfilCss,
-  ajustesCss,
-  ayudaCss,
-  aprenderCss
-].join('\n');
+const CSS_MAP: Record<string, string> = {
+  dashboard: dashboardCss,
+  negocio: negocioCss,
+  productos: productosCss,
+  clientes: clientesCss,
+  blogs: blogsCss,
+  galeria: galeriaCss,
+  noticias: noticiasCss,
+  correo: `${correoCss}\n${plantillasCss}`,
+  sunat: sunatCss,
+  personal: personalModCss,
+  perfil: perfilCss,
+  ajustes: ajustesCss,
+  ayuda: ayudaCss,
+  aprender: aprenderCss
+};
+
+const estiloActivo = CSS_MAP[mod] || '';
+const titulo = `${infoModulo?.nombre || 'Panel de Gestión'} · ${datosNegocio.nombreCorto || datosNegocio.nombre || 'Administración'}`;
 ---
 
-<Sonrisa titulo={`Panel de Gestión · ${datosNegocio.nombreCorto || datosNegocio.nombre || 'Administración'}`} moduloActivo={moduloActivo} idioma={idioma}>
-  <style slot="modulo-css" is:global set:html={estilosModulos}></style>
+<Sonrisa titulo={titulo} moduloActivo={mod} idioma={idioma}>
+  {estiloActivo && <style slot="modulo-css" is:global set:html={estiloActivo}></style>}
 
-  <Dashboard esActivo={moduloActivo === 'dashboard'} />
-  <Negocio esActivo={moduloActivo === 'negocio'} />
-  <Productos esActivo={moduloActivo === 'productos'} />
-  <Clientes esActivo={moduloActivo === 'clientes'} />
-  <Blogs esActivo={moduloActivo === 'blogs'} />
-  <Galeria esActivo={moduloActivo === 'galeria'} />
-  <Noticias esActivo={moduloActivo === 'noticias'} />
-  <Correo esActivo={moduloActivo === 'correo'} />
-  <Sunat esActivo={moduloActivo === 'sunat'} />
-  <Personal esActivo={moduloActivo === 'personal'} />
-  <Perfil esActivo={moduloActivo === 'perfil'} />
-  <Ajustes esActivo={moduloActivo === 'ajustes'} />
-  <Ayuda esActivo={moduloActivo === 'ayuda'} />
-  <Aprender esActivo={moduloActivo === 'aprender'} />
+  {mod === 'negocio' ? <Negocio esActivo={true} />
+    : mod === 'productos' ? <Productos esActivo={true} />
+    : mod === 'clientes' ? <Clientes esActivo={true} />
+    : mod === 'blogs' ? <Blogs esActivo={true} />
+    : mod === 'galeria' ? <Galeria esActivo={true} />
+    : mod === 'noticias' ? <Noticias esActivo={true} />
+    : mod === 'correo' ? <Correo esActivo={true} />
+    : mod === 'sunat' ? <Sunat esActivo={true} />
+    : mod === 'personal' ? <Personal esActivo={true} />
+    : mod === 'perfil' ? <Perfil esActivo={true} />
+    : mod === 'ajustes' ? <Ajustes esActivo={true} />
+    : mod === 'ayuda' ? <Ayuda esActivo={true} />
+    : mod === 'aprender' ? <Aprender esActivo={true} />
+    : <Dashboard esActivo={true} />}
 </Sonrisa>

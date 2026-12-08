@@ -438,6 +438,7 @@ if (typeof document !== 'undefined') {
   } else {
     inicializarModuloSunat();
   }
+  document.addEventListener('astro:page-load', inicializarModuloSunat);
 }
 
 export default { inicializarModuloSunat };

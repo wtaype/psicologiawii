@@ -1,7 +1,7 @@
 ---
 // src/feature/personal/components/Sidebar.astro
 // Menú lateral con los módulos operacionales activos y botón Colapsar
-import { getModulosActivos } from '../modulos.js';
+import { getModulosActivos, moduloDefecto } from '../modulos.js';
 
 interface Props {
   moduloActivo?: string;
@@ -29,11 +29,15 @@ const moduloAprender = todosModulos.find(m => m.id === 'aprender');
   <nav class="ps-nav" aria-label="Menú del dueño">
     {listaModulos.map((m) => {
       const isActive = m.id === moduloActivo;
+      const href = m.id === moduloDefecto ? '/personal' : `/personal/${m.id}`;
       return (
-        <button 
+        <a 
+          href={href}
           class={`ps-nav-item ${isActive ? 'active' : ''}`} 
           data-panel-target={m.id}
           title={m.nombre}
+          aria-current={isActive ? 'page' : undefined}
+          data-astro-prefetch="hover"
         >
           <i class={m.icono}></i>
           <span class="ps-nav-text">{m.nombre}</span>
@@ -42,7 +46,7 @@ const moduloAprender = todosModulos.find(m => m.id === 'aprender');
               {m.badge}
             </span>
           )}
-        </button>
+        </a>
       );
     })}
   </nav>
@@ -50,24 +54,30 @@ const moduloAprender = todosModulos.find(m => m.id === 'aprender');
   <!-- Pie con Botones Ayuda, Aprender y Botón Colapsar -->
   <div class="ps-sidebar-footer">
     {moduloAyuda && (
-      <button 
+      <a 
+        href="/personal/ayuda"
         class={`ps-nav-item ${moduloActivo === 'ayuda' ? 'active' : ''}`} 
         data-panel-target="ayuda"
         title="Ayuda y Soporte Técnico"
+        aria-current={moduloActivo === 'ayuda' ? 'page' : undefined}
+        data-astro-prefetch="hover"
       >
         <i class={moduloAyuda.icono}></i>
         <span class="ps-nav-text">{moduloAyuda.nombre}</span>
-      </button>
+      </a>
     )}
     {moduloAprender && (
-      <button 
+      <a 
+        href="/personal/aprender"
         class={`ps-nav-item ${moduloActivo === 'aprender' ? 'active' : ''}`} 
         data-panel-target="aprender"
         title="Aprender y Documentación del Sistema"
+        aria-current={moduloActivo === 'aprender' ? 'page' : undefined}
+        data-astro-prefetch="hover"
       >
         <i class={moduloAprender.icono}></i>
         <span class="ps-nav-text">{moduloAprender.nombre}</span>
-      </button>
+      </a>
     )}
     <button class="ps-btn-collapse" id="btnCollapseSidebar" title="Colapsar menú lateral">
       <i class="fa-solid fa-angles-left" id="iconCollapse"></i>

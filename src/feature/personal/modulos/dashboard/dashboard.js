@@ -6,7 +6,8 @@ import { getls } from '@widev';
 
 export function inicializarDashboard() {
   const panel = document.getElementById('panel-dashboard');
-  if (!panel) return;
+  if (!panel || panel.dataset.dashInit === 'true') return;
+  panel.dataset.dashInit = 'true';
 
   // 1. Saludo Horario Dinámico e Icono Día/Noche (100% Reutilizable y Universal)
   function hidratarSaludoHorario() {
@@ -107,3 +108,4 @@ if (document.readyState === 'loading') {
 } else {
   inicializarDashboard();
 }
+document.addEventListener('astro:page-load', inicializarDashboard);

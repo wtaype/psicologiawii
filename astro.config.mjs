@@ -4,6 +4,108 @@ import sitemap from '@astrojs/sitemap';
 import fs from 'node:fs';
 import { linkweb } from './src/wii.js';
 
+function readLocalEnv() {
+  const out = {};
+  try {
+    if (!fs.existsSync('.env')) return out;
+    for (const line of fs.readFileSync('.env', 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (!m) continue;
+      let val = m[2].trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      out[m[1]] = val;
+    }
+  } catch {}
+  return out;
+}
+
+function wiCloudflareLocalDev() {
+  let platformPromise = null;
+  const getPlatform = () => {
+    if (!platformPromise) {
+      platformPromise = import('wrangler')
+        .then(({ getPlatformProxy }) => getPlatformProxy({ configPath: './wrangler.jsonc', persist: true }))
+        .catch((err) => {
+          console.warn('[wiCloudflareLocalDev] Modo semillas locales:', err?.message || err);
+          return null;
+        });
+    }
+    return platformPromise;
+  };
+
+  return {
+    name: 'wi-cloudflare-local-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.httpServer?.once('close', async () => {
+        try {
+          const p = await platformPromise;
+          await p?.dispose?.();
+        } catch {}
+      });
+
+      server.middlewares.use(async (req, res, next) => {
+        const rawUrl = req.url || '';
+        if (!rawUrl.startsWith('/api/') && rawUrl !== '/api' && !rawUrl.startsWith('/media/')) {
+          return next();
+        }
+        try {
+          const platform = await getPlatform();
+          if (!platform?.env?.DB) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ ok: false, offlineLocal: true }));
+            return;
+          }
+
+          const envVars = readLocalEnv();
+          const method = (req.method || 'GET').toUpperCase();
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(req.headers)) {
+            if (v === undefined) continue;
+            headers.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+          }
+
+          let body;
+          if (method !== 'GET' && method !== 'HEAD') {
+            const chunks = [];
+            for await (const chunk of req) chunks.push(chunk);
+            if (chunks.length) body = Buffer.concat(chunks);
+          }
+
+          const webReq = new Request(`http://${req.headers.host || 'localhost:4321'}${rawUrl}`, {
+            method,
+            headers,
+            ...(body ? { body } : {})
+          });
+
+          const mod = await server.ssrLoadModule('/worker.js');
+          const ctx = platform.ctx || { waitUntil: (p) => Promise.resolve(p).catch(() => {}) };
+          const webRes = await mod.default.fetch(webReq, { ...envVars, ...platform.env }, ctx);
+
+          res.statusCode = webRes.status;
+          webRes.headers.forEach((v, k) => {
+            const kl = k.toLowerCase();
+            if (kl !== 'content-encoding' && kl !== 'transfer-encoding') {
+              res.setHeader(k, v);
+            }
+          });
+          res.end(Buffer.from(await webRes.arrayBuffer()));
+        } catch (err) {
+          console.warn('[wiCloudflareLocalDev] Fallback local:', err?.message || err);
+          if (!res.headersSent) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ ok: false, offlineLocal: true, error: String(err?.message || err) }));
+          }
+        }
+      });
+    }
+  };
+}
+
 const siteUrl = process.env.CF_PAGES_URL || process.env.PUBLIC_SITE_URL || linkweb;
 
 export default defineConfig({
@@ -22,12 +124,7 @@ export default defineConfig({
   },
 
   vite: {
-    server: {
-      proxy: {
-        '/api': 'http://127.0.0.1:8787',
-        '/media': 'http://127.0.0.1:8787'
-      }
-    },
+    plugins: [wiCloudflareLocalDev()],
     build: {
       target: 'esnext',
       minify: 'esbuild',

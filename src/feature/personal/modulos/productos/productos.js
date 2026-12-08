@@ -399,6 +399,7 @@ if (typeof document !== 'undefined') {
   } else {
     inicializarProductos();
   }
+  document.addEventListener('astro:page-load', inicializarProductos);
 }
 
 export default { inicializarProductos };

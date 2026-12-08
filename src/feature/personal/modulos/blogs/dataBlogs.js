@@ -5,8 +5,8 @@ import { getls, savels } from '@widev';
 import blogsSemilla from '@semillas/blogs.js';
 import { slugify, countWords, mdToHtml } from '../../../blogs/lib/procesarmd.js';
 import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
-import { datosNegocio, resolverUrlCompleta } from '@/negocio.js';
-export { resolverUrlCompleta };
+import { datosNegocio, resolverUrlCompleta, arrayizarBlogs } from '@/negocio.js';
+export { resolverUrlCompleta, arrayizarBlogs };
 
 export const STORAGE_KEY = 'wi_blogs_data_v8';
 export const SEED_FP_KEY = 'wi_blogs_seed_fp';

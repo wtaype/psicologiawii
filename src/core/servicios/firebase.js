@@ -3,7 +3,7 @@
 
 import { initializeApp, getApps, deleteApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider, getToken } from 'firebase/app-check';
 import { id as wiiId } from '@wii';
 import { configurarSistema } from '@semillas/configurar.js';
 
@@ -19,20 +19,23 @@ export const firebaseConfig = {
 export const app = getApps()[0] || initializeApp(firebaseConfig);
 
 export let appCheck = null;
+let _appCheckFailed = false;
 
 export function initAppCheck() {
-  if (appCheck) return appCheck;
-  if (typeof window !== 'undefined' && import.meta.env.PUBLIC_RECAPTCHA_WEB) {
+  if (appCheck || _appCheckFailed) return appCheck;
+  if (typeof window !== 'undefined' && import.meta.env.PUBLIC_APPCHECK_ENABLED === 'true' && import.meta.env.PUBLIC_RECAPTCHA_WEB) {
     if (import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname)) {
       self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.PUBLIC_APPCHECK_DEBUG_TOKEN || true;
     }
     try {
-      appCheck = initializeAppCheck(app, {
-        provider: new ReCaptchaEnterpriseProvider(import.meta.env.PUBLIC_RECAPTCHA_WEB),
-        isTokenAutoRefreshEnabled: true
-      });
+      const siteKey = import.meta.env.PUBLIC_RECAPTCHA_WEB;
+      const provider = import.meta.env.PUBLIC_RECAPTCHA_ENTERPRISE === 'true'
+        ? new ReCaptchaEnterpriseProvider(siteKey)
+        : new ReCaptchaV3Provider(siteKey);
+      appCheck = initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
     } catch (err) {
-      console.warn('[Firebase AppCheck] Inicialización ignorada:', err?.message || err);
+      _appCheckFailed = true;
+      console.warn('[Firebase AppCheck] Desactivado:', err?.message || err);
     }
   }
   return appCheck;
@@ -81,12 +84,14 @@ export async function obtenerHeadersGestor(conJson = false) {
   if (!token) return null;
   const headers = { Authorization: `Bearer ${token}` };
   if (conJson) headers['Content-Type'] = 'application/json';
-  const instanciaAc = appCheck || initAppCheck();
+  const instanciaAc = !_appCheckFailed ? (appCheck || initAppCheck()) : null;
   if (instanciaAc) {
     try {
       const ac = await getToken(instanciaAc, false);
       if (ac?.token) headers['X-Firebase-AppCheck'] = ac.token;
-    } catch {}
+    } catch {
+      _appCheckFailed = true;
+    }
   }
   return headers;
 }

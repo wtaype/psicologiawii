@@ -209,7 +209,7 @@ export function normalizarConfig(c = {}) {
   };
 }
 
-function arrayizarBlogsLocal(datos) {
+export function arrayizarBlogs(datos) {
   if (!datos) return [];
   if (Array.isArray(datos)) return datos;
   if (typeof datos === 'object') {
@@ -220,6 +220,7 @@ function arrayizarBlogsLocal(datos) {
   }
   return [];
 }
+const arrayizarBlogsLocal = arrayizarBlogs;
 
 export function resolverTexto(campo, idioma = 'es') {
   if (!campo) return '';

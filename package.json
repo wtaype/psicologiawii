@@ -2,13 +2,13 @@
   "name": "psicologiawii-web",
   "type": "module",
   "version": "0.0.1",
-  "packageManager": "pnpm@12.14.0",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "astro dev",
-    "worker": "npx wrangler dev",
+    "worker": "wrangler dev",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
@@ -20,6 +20,10 @@
     "qrcode": "^1.5.4"
   },
   "allowScripts": {
-    "esbuild": true
+    "esbuild": true,
+    "workerd": true
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

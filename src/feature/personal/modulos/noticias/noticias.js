@@ -13,6 +13,9 @@ import { consultarJsonGemini } from '@servicios/gemini.js';
 import { wiTip } from '@widev';
 
 export function initNoticiasAdmin() {
+  const panel = document.getElementById('panel-noticias');
+  if (!panel || panel.dataset.noticiasInit === 'true') return;
+  panel.dataset.noticiasInit = 'true';
   // Inicializar tooltips interactivos de widev.js
   if (typeof wiTip === 'function') wiTip();
   const btnCreate = document.getElementById('btnOpenCreateAd');
@@ -704,4 +707,5 @@ if (typeof window !== 'undefined') {
   } else {
     initNoticiasAdmin();
   }
+  document.addEventListener('astro:page-load', initNoticiasAdmin);
 }
