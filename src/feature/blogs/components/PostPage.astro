@@ -258,25 +258,23 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
         el.textContent = String(likesVal);
       });
       try {
-        const raw = localStorage.getItem('wi_blogs_data_v8');
-        if (raw) {
-          const list = JSON.parse(raw);
-          if (Array.isArray(list)) {
-            const item = list.find((b: any) => b.id === postIdentificador || b.postId === postIdentificador || b.slug === slug);
-            if (item) {
-              item.vistas = vistasVal;
-              item.likes = likesVal;
-              localStorage.setItem('wi_blogs_data_v8', JSON.stringify(list));
-              window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: list }));
-            }
+        const list = getls('wi_blogs_data_v8');
+        if (Array.isArray(list)) {
+          const item = list.find((b: any) => b.id === postIdentificador || b.postId === postIdentificador || b.slug === slug);
+          if (item) {
+            item.vistas = vistasVal;
+            item.likes = likesVal;
+            savels('wi_blogs_data_v8', list, 24);
+            window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: list }));
           }
         }
       } catch {}
+      if (postIdentificador) savels(`wi_view_${postIdentificador}`, { vistas: vistasVal, likes: likesVal }, 1);
     };
 
-    const viewSessionKey = `wi_view_${postIdentificador}`;
-    if (!sessionStorage.getItem(viewSessionKey)) {
-      sessionStorage.setItem(viewSessionKey, '1');
+    const viewKey = `wi_view_${postIdentificador}`;
+    const cachedStats = postIdentificador ? getls(viewKey) : null;
+    if (!cachedStats) {
       document.querySelectorAll('.po_vistas_count_text').forEach((el: any) => {
         const cur = parseInt(el.textContent || '0', 10) || 0;
         el.textContent = String(cur + 1);
@@ -295,15 +293,13 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
           })
           .catch(() => {});
       }
-    } else if (postIdentificador) {
-      fetch(`/api/public/blogs/stats?id=${encodeURIComponent(postIdentificador)}`)
-        .then(r => (r.ok ? r.json() : null))
-        .then(res => {
-          if (res?.ok && res.vistas !== undefined) {
-            syncLocalBlogStats(Number(res.vistas || 0), Number(res.likes || 0));
-          }
-        })
-        .catch(() => {});
+    } else if (typeof cachedStats === 'object' && cachedStats.vistas !== undefined) {
+      document.querySelectorAll('.po_vistas_count_text').forEach((el: any) => {
+        el.textContent = String(Number(cachedStats.vistas || 0));
+      });
+      document.querySelectorAll('.po_likes_count_text').forEach((el: any) => {
+        el.textContent = String(Number(cachedStats.likes || 0));
+      });
     }
 
     // 2. Galería Lightbox Picasa v2.2 y Modal YouTube

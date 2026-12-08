@@ -6,6 +6,7 @@
 // 100% Cero Lecturas Públicas en Firestore (cuota protegida + compatible con App Check Enforce)
 
 import { linkweb } from '@wii';
+import { getls, savels } from '@widev/storage.js';
 import negocioSemilla from './semillas/negocio.js';
 
 const serviciosSemilla = import.meta.env.SSR ? (await import('./semillas/servicios.js')).default : [];
@@ -331,7 +332,7 @@ let _blogsBuildFirestore = arrayizarBlogsLocal(blogsSemilla);
 // =============================================================================
 // 3. BOOTSTRAP UNIFICADO EDGE CACHE + D1 (/api/public/psicologiawii)
 // =============================================================================
-const SYNC_THROTTLE_MS = 180000;
+const SYNC_TTL_HOURS = 0.25; // 15 min en localStorage
 let _bootstrapMem = null;
 let _bootstrapPromise = null;
 
@@ -356,13 +357,8 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
   if (!forzar && _bootstrapMem && typeof window === 'undefined') {
     return _bootstrapMem;
   }
-  if (typeof window !== 'undefined' && !forzar) {
-    try {
-      const lastSync = sessionStorage.getItem('wi_sync_bootstrap_ts');
-      if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS && _bootstrapMem) {
-        return _bootstrapMem;
-      }
-    } catch {}
+  if (typeof window !== 'undefined' && !forzar && getls('wi_sync_bootstrap_ts') && _bootstrapMem) {
+    return _bootstrapMem;
   }
 
   if (_bootstrapPromise && !forzar) return _bootstrapPromise;
@@ -401,29 +397,29 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
 
       if (typeof window !== 'undefined') {
         try {
-          sessionStorage.setItem('wi_sync_bootstrap_ts', String(Date.now()));
+          savels('wi_sync_bootstrap_ts', 1, SYNC_TTL_HOURS);
           if (data.negocio && typeof data.negocio === 'object') {
             const negNorm = normalizarConfig(data.negocio);
-            localStorage.setItem(STORAGE_KEY_NEGOCIO, JSON.stringify(negNorm));
+            savels(STORAGE_KEY_NEGOCIO, negNorm, 24);
             window.dispatchEvent(new CustomEvent('wi:negocio-actualizado', { detail: negNorm }));
           }
           if (Array.isArray(data.servicios) && data.servicios.length > 0) {
-            localStorage.setItem(STORAGE_KEY_PRODUCTOS, JSON.stringify(_serviciosBuildFirestore));
-            sessionStorage.setItem('wi_sync_servicios_ts', String(Date.now()));
+            savels(STORAGE_KEY_PRODUCTOS, _serviciosBuildFirestore, 24);
+            savels('wi_sync_servicios_ts', 1, SYNC_TTL_HOURS);
             window.dispatchEvent(new CustomEvent('wi:servicios-actualizado', { detail: _serviciosBuildFirestore }));
           }
           if (Array.isArray(data.noticias) && data.noticias.length > 0) {
-            localStorage.setItem(STORAGE_KEY_NOTICIAS, JSON.stringify(_noticiasBuildFirestore));
-            sessionStorage.setItem('wi_sync_noticias_ts', String(Date.now()));
+            savels(STORAGE_KEY_NOTICIAS, _noticiasBuildFirestore, 24);
+            savels('wi_sync_noticias_ts', 1, SYNC_TTL_HOURS);
             window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: _noticiasBuildFirestore }));
           }
           if (Array.isArray(data.blogs) && data.blogs.length > 0) {
-            localStorage.setItem(STORAGE_KEY_BLOGS, JSON.stringify(_blogsBuildFirestore));
-            sessionStorage.setItem('wi_sync_blogs_ts', String(Date.now()));
+            savels(STORAGE_KEY_BLOGS, _blogsBuildFirestore, 24);
+            savels('wi_sync_blogs_ts', 1, SYNC_TTL_HOURS);
             window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: _blogsBuildFirestore }));
           }
           if (Array.isArray(data.galeria) && data.galeria.length > 0) {
-            localStorage.setItem('wi_galeria_media', JSON.stringify(data.galeria));
+            savels('wi_galeria_media', data.galeria, 24);
             window.dispatchEvent(new CustomEvent('wi:galeria:actualizada', { detail: data.galeria }));
           }
         } catch {}
@@ -466,18 +462,10 @@ export const obtenerNegocioLocal = obtenerDatosNegocio;
  * Consulta servicios desde D1 + Edge Cache (/api/public/psicologiawii) -> LocalStorage -> Semilla
  */
 export async function consultarProductosFirestoreFresco(forzar = false) {
-  if (typeof window !== 'undefined' && !forzar) {
-    try {
-      const lastSync = sessionStorage.getItem('wi_sync_servicios_ts');
-      if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS) {
-        const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS);
-        if (local) {
-          const parsed = JSON.parse(local);
-          const lista = arrayizarBlogsLocal(parsed);
-          if (lista && lista.length > 0) return lista.filter(p => p.activo !== false);
-        }
-      }
-    } catch (e) {}
+  if (typeof window !== 'undefined' && !forzar && getls('wi_sync_servicios_ts')) {
+    const local = getls(STORAGE_KEY_PRODUCTOS);
+    const lista = arrayizarBlogsLocal(local);
+    if (lista && lista.length > 0) return lista.filter(p => p.activo !== false);
   }
 
   const boot = await consultarBootstrapD1Fresco(forzar);
@@ -486,14 +474,8 @@ export async function consultarProductosFirestoreFresco(forzar = false) {
   }
 
   if (typeof window !== 'undefined') {
-    try {
-      const local = localStorage.getItem(STORAGE_KEY_PRODUCTOS) || localStorage.getItem(OLD_STORAGE_KEY_PRODUCTOS);
-      if (local) {
-        const parsed = JSON.parse(local);
-        const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-        if (Array.isArray(lista) && lista.length > 0) return lista.filter(p => p.activo !== false);
-      }
-    } catch (e) {}
+    const lista = arrayizarBlogsLocal(getls(STORAGE_KEY_PRODUCTOS));
+    if (lista && lista.length > 0) return lista.filter(p => p.activo !== false);
   }
 
   return _serviciosBuildFirestore;
@@ -507,18 +489,9 @@ export async function consultarNoticiasFirestoreFresco(forzar = false) {
     ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a)))
     : [];
 
-  if (typeof window !== 'undefined' && !forzar) {
-    try {
-      const lastSync = sessionStorage.getItem('wi_sync_noticias_ts');
-      if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS) {
-        const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
-        if (local) {
-          const parsed = JSON.parse(local);
-          const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-          if (lista && lista.length > 0) return ordenarNoticias(lista);
-        }
-      }
-    } catch (e) {}
+  if (typeof window !== 'undefined' && !forzar && getls('wi_sync_noticias_ts')) {
+    const local = getls(STORAGE_KEY_NOTICIAS);
+    if (Array.isArray(local) && local.length > 0) return ordenarNoticias(local);
   }
 
   const boot = await consultarBootstrapD1Fresco(forzar);
@@ -527,14 +500,8 @@ export async function consultarNoticiasFirestoreFresco(forzar = false) {
   }
 
   if (typeof window !== 'undefined') {
-    try {
-      const local = localStorage.getItem(STORAGE_KEY_NOTICIAS);
-      if (local) {
-        const parsed = JSON.parse(local);
-        const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-        if (Array.isArray(lista) && lista.length > 0) return ordenarNoticias(lista);
-      }
-    } catch (e) {}
+    const local = getls(STORAGE_KEY_NOTICIAS);
+    if (Array.isArray(local) && local.length > 0) return ordenarNoticias(local);
   }
 
   return _noticiasBuildFirestore.length ? _noticiasBuildFirestore : semillasNormalizadas;
@@ -544,18 +511,9 @@ export async function consultarNoticiasFirestoreFresco(forzar = false) {
  * Consulta blogs desde D1 + Edge Cache -> LocalStorage -> Semillas
  */
 export async function consultarBlogsFirestoreFresco(forzar = false) {
-  if (typeof window !== 'undefined' && !forzar) {
-    try {
-      const lastSync = sessionStorage.getItem('wi_sync_blogs_ts');
-      if (lastSync && (Date.now() - Number(lastSync)) < SYNC_THROTTLE_MS) {
-        const local = localStorage.getItem(STORAGE_KEY_BLOGS);
-        if (local) {
-          const parsed = JSON.parse(local);
-          const lista = arrayizarBlogsLocal(parsed);
-          if (lista && lista.length > 0) return lista.filter(b => b.activo !== false);
-        }
-      }
-    } catch (e) {}
+  if (typeof window !== 'undefined' && !forzar && getls('wi_sync_blogs_ts')) {
+    const lista = arrayizarBlogsLocal(getls(STORAGE_KEY_BLOGS));
+    if (lista && lista.length > 0) return lista.filter(b => b.activo !== false);
   }
 
   const boot = await consultarBootstrapD1Fresco(forzar);
@@ -564,14 +522,8 @@ export async function consultarBlogsFirestoreFresco(forzar = false) {
   }
 
   if (typeof window !== 'undefined') {
-    try {
-      const local = localStorage.getItem(STORAGE_KEY_BLOGS);
-      if (local) {
-        const parsed = JSON.parse(local);
-        const lista = Array.isArray(parsed) ? parsed : (parsed?.value || null);
-        if (Array.isArray(lista) && lista.length > 0) return lista.filter(b => b.activo !== false);
-      }
-    } catch (e) {}
+    const lista = arrayizarBlogsLocal(getls(STORAGE_KEY_BLOGS));
+    if (lista && lista.length > 0) return lista.filter(b => b.activo !== false);
   }
 
   return _blogsBuildFirestore;

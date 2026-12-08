@@ -3,7 +3,7 @@
 // Recurso D1: 'servicios' · Semilla: src/semillas/servicios.js
 // Integrado con @widev, /api/gestor/servicios y actualizarCentral
 
-import { savels, getls } from '@widev';
+import { savels, getls, removels } from '@widev';
 import { getUsuarioActivo } from '@core/servicios/firebase.js';
 import serviciosSemilla from '@semillas/servicios.js';
 import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
@@ -239,9 +239,7 @@ export function guardarProductosLocal(lista = []) {
     .sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
   _memoriaProductos = normalizados;
   savels(STORAGE_KEY, normalizados);
-  try {
-    sessionStorage.removeItem('wi_sync_servicios_ts');
-  } catch (e) {}
+  removels('wi_sync_bootstrap_ts', 'wi_sync_servicios_ts', 'wi_sync_prods_ts');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('wi:servicios-actualizado', { detail: normalizados }));
   }
@@ -355,9 +353,7 @@ export async function guardarProductoFirestore(productoRaw = {}) {
   actuales.sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
 
   _memoriaProductos = [...actuales];
-  try {
-    sessionStorage.removeItem('wi_sync_prods_ts');
-  } catch (e) {}
+  removels('wi_sync_bootstrap_ts', 'wi_sync_servicios_ts', 'wi_sync_prods_ts');
 
   // 2. Ejecutar mediante el Motor Central Zero-Waste
   await actualizarCentral({

@@ -1,6 +1,7 @@
 // src/feature/inicio/lib/inicioInteractivo.js
 // Módulo de Interactividad Smart Unificado (Diferido vía wiSmart, TBT = 0ms)
 import { imgwii } from '@widev/imgwii.js';
+import { getls, savels } from '@widev/storage.js';
 import { resolverRutaIdioma } from '@idioma';
 
 let _globalsBound = false;
@@ -100,7 +101,7 @@ function initLanguageSwitcher() {
         let targetSlug = '';
         if (currentLangId || currentPostId) {
           try {
-            const blogs = JSON.parse(localStorage.getItem('wi_blogs_data_v8') || '[]');
+            const blogs = getls('wi_blogs_data_v8');
             if (Array.isArray(blogs)) {
               const partner = blogs.find((b) => b.activo !== false && b.lang === targetLang &&
                 ((currentLangId && (b.langId === currentLangId || b.id === currentLangId)) || (currentPostId && b.langId === currentPostId)));
@@ -139,11 +140,10 @@ export function reconciliarServiciosUI(lista = null) {
   try {
     let prods = lista;
     if (!Array.isArray(prods) || !prods.length) {
-      const local = localStorage.getItem('wi_servicios');
-      if (!local) return;
-      const parsed = JSON.parse(local);
-      prods = Array.isArray(parsed) ? parsed : (parsed?.value || []);
+      const local = getls('wi_servicios');
+      prods = Array.isArray(local) ? local : [];
     }
+    if (!prods.length) return;
     prods.forEach((p) => {
       const id = p.id || p.slug;
       const precioNum = Number(p.precioPEN ?? p.precio ?? 0);
@@ -159,10 +159,8 @@ export function hidratarNoticiasDOM(lista = null) {
   if (!sec) return;
   try {
     if (!Array.isArray(lista) || !lista.length) {
-      const raw = localStorage.getItem('wi_noticias');
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      lista = Array.isArray(parsed) ? parsed : (parsed?.value || []);
+      const local = getls('wi_noticias');
+      lista = Array.isArray(local) ? local : [];
     }
     if (!Array.isArray(lista) || !lista.length) return;
 
@@ -237,10 +235,8 @@ export function hidratarBlogGrid(posts = null) {
   if (!sec || !grid) return;
   try {
     if (!Array.isArray(posts) || !posts.length) {
-      const raw = localStorage.getItem('wi_blogs_data_v8');
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      posts = Array.isArray(parsed) ? parsed : (parsed?.value || []);
+      const local = getls('wi_blogs_data_v8');
+      posts = Array.isArray(local) ? local : [];
     }
     if (!Array.isArray(posts) || !posts.length) return;
 
@@ -318,25 +314,25 @@ export function initInicioInteractivo() {
 
   const syncIdle = () => {
     try {
-      if (Date.now() - Number(sessionStorage.getItem('wi_sync_bootstrap_ts') || 0) < 180_000) return;
+      if (getls('wi_sync_bootstrap_ts')) return;
       fetch('/api/public/psicologiawii', { headers: { Accept: 'application/json' } })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (!d?.ok) return;
-          sessionStorage.setItem('wi_sync_bootstrap_ts', String(Date.now()));
+          savels('wi_sync_bootstrap_ts', 1, 0.25);
           if (d.negocio && typeof d.negocio === 'object') {
-            localStorage.setItem('wi_negocio', JSON.stringify(d.negocio));
+            savels('wi_negocio', d.negocio, 24);
           }
           if (Array.isArray(d.servicios) && d.servicios.length) {
-            localStorage.setItem('wi_servicios', JSON.stringify(d.servicios));
+            savels('wi_servicios', d.servicios, 24);
             reconciliarServiciosUI(d.servicios);
           }
           if (Array.isArray(d.noticias) && d.noticias.length) {
-            localStorage.setItem('wi_noticias', JSON.stringify(d.noticias));
+            savels('wi_noticias', d.noticias, 24);
             hidratarNoticiasDOM(d.noticias);
           }
           if (Array.isArray(d.blogs) && d.blogs.length) {
-            localStorage.setItem('wi_blogs_data_v8', JSON.stringify(d.blogs));
+            savels('wi_blogs_data_v8', d.blogs, 24);
             hidratarBlogGrid(d.blogs);
           }
         })

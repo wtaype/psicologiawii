@@ -21,7 +21,7 @@ const noticiaDestacada = listaNoticias.find(a => a.pin && a.activo) || listaNoti
 const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
 const rutaCatalogo = buildRuta('/noticias', idioma);
-const rutaAdmin = buildRuta('/personal/noticias', idioma);
+const rutaAdmin = '/personal/noticias';
 ---
 
 <style is:global set:html={noticiasCss}></style>
@@ -206,7 +206,7 @@ const rutaAdmin = buildRuta('/personal/noticias', idioma);
             <span>{t.btn_ver_todos}</span>
           </a>
 
-          <a href={rutaAdmin} class="noticias-meta-feed__btn-crear" id="noticiasBtnCrear">
+          <a href={rutaAdmin} class="noticias-meta-feed__btn-crear" id="noticiasBtnCrear" data-astro-prefetch="false">
             <i class="fa-solid fa-plus" aria-hidden="true"></i>
             <span>Crear noticia</span>
           </a>

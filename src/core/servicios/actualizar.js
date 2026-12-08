@@ -1,6 +1,6 @@
 // src/core/servicios/actualizar.js
 // 🚀 Motor Central Pro D1 (Fase 1: Vista 0ms + D1 0.5ms · Fase 2: Smart Dock SEO view-source)
-import { savels, getls } from '@widev/storage.js';
+import { savels, getls, removels } from '@widev/storage.js';
 import { Notificacion } from '@widev/mensajes.js';
 import { obtenerHeadersGestor } from '@servicios/firebase.js';
 import actualizarCss from './actualizar.css?inline';
@@ -21,9 +21,7 @@ const fmtMinSeg = (ms) => {
 };
 
 export function limpiarThrottlesSync() {
-  if (typeof sessionStorage === 'undefined') return;
-  ['wi_sync_bootstrap_ts', 'wi_sync_servicios_ts', 'wi_sync_prods_ts', 'wi_sync_noticias_ts', 'wi_sync_blogs_ts']
-    .forEach((k) => { try { sessionStorage.removeItem(k); } catch {} });
+  removels('wi_sync_bootstrap_ts', 'wi_sync_servicios_ts', 'wi_sync_prods_ts', 'wi_sync_noticias_ts', 'wi_sync_blogs_ts');
 }
 
 export async function leerD1(recurso, { publicKey = recurso } = {}) {
