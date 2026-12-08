@@ -509,3 +509,28 @@
     justify-content: center;
   }
 }
+
+/* Movil: foto protagonista (mas alta), badges compactos abajo sobre degradado: no tapan el rostro */
+@media (max-width: 768px) {
+  .noticia-showcase__media-wrap { aspect-ratio: 4 / 4.6; }
+  .noticia-showcase__img { object-position: center 12%; }
+  .noticia-showcase__media-wrap::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 38%;
+    background: linear-gradient(0deg, rgba(7, 19, 27, 0.85) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .noticia-showcase__overlay-top {
+    top: auto;
+    bottom: 0.9rem;
+    left: 0.8rem;
+    right: 0.8rem;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .noticia-showcase__badge-status,
+  .noticia-showcase__badge-cat { font-size: 0.7rem; padding: 0.3rem 0.65rem; line-height: 1.2; }
+}

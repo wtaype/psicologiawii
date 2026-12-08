@@ -887,25 +887,22 @@
   .hero-district-btn.active { box-shadow: 0 0.5vh 1.6vh rgba(13, 148, 136, 0.25); }
   .hero-district-time { text-align: left; }
 
+  /* Metricas siempre visibles: cuadricula 2x2 (sin scroll oculto) */
   .stats-grid {
-    display: flex;
-    grid-template-columns: none;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    gap: 0.8rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+    overflow: visible;
   }
-  .stats-grid::-webkit-scrollbar { display: none; }
   .stats-grid > div {
-    flex: 0 0 auto;
-    min-width: 7.2rem;
-    padding: 0.7rem 0.9rem;
+    min-width: 0;
+    padding: 0.8rem 0.9rem;
     border: 1px solid var(--border-card);
     border-radius: 1.6vh;
-    scroll-snap-align: start;
     text-align: left;
   }
-
+  .hero-stat-val { font-size: 1.45rem; line-height: 1.1; }
+  .hero-stat-label { font-size: 0.74rem; line-height: 1.3; margin-top: 0.15rem; }
   .hero-img-box { aspect-ratio: 4 / 3.4; border-radius: 2vh; }
   .hero-ctas-group { position: relative; }
 }

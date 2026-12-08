@@ -386,3 +386,20 @@
   transform: translateY(-0.2vh);
   box-shadow: 0 0.6vh 1.6vh rgba(16, 185, 129, 0.45);
 }
+
+/* Movil: la imagen gana presencia (mas alta) y los chips no tapan a la psicologa */
+@media (max-width: 640px) {
+  .faq-media-box {
+    height: clamp(360px, 108vw, 480px) !important;
+    margin-bottom: 1.2rem !important;
+  }
+  .faq-media-img { object-position: center 10% !important; }
+  .faq-media-overlay {
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    gap: 0.35rem !important;
+    padding: 2rem 0.75rem 0.7rem !important;
+    background: linear-gradient(to top, rgba(7, 19, 27, 0.9) 0%, transparent 100%) !important;
+  }
+  .faq-badge-pill { font-size: 0.66rem !important; padding: 0.22rem 0.6rem !important; letter-spacing: 0.01em !important; }
+}

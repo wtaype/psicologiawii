@@ -54,9 +54,9 @@ export function actualizarAuthUi(smileRaw = undefined) {
   const rutaFinal = `${prefixLang}${esStaff ? '/personal' : '/cliente'}`;
   const primerNombre = (u.nombre || u.usuario || 'Usuario').trim().split(' ')[0];
   const nombreCompleto = u.nombreCompleto || u.nombre || primerNombre;
-  const foto = (!u.avatar && !u.foto && !u.photoURL) || u.avatar?.includes('smile.webp')
-    ? '/smile.avif'
-    : (u.avatar || u.foto || u.photoURL);
+  const rawFoto = u.avatar || u.foto || u.photoURL || '';
+  const foto = (!rawFoto || String(rawFoto).includes('smile.webp') || String(rawFoto).includes('dicebear')) ? '/smile.avif' : rawFoto;
+  const ini = (u.iniciales || nombreCompleto.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('') || 'U').toUpperCase();
 
   authBox?.classList.add('has-user');
   if (btnLogin) { btnLogin.classList.add('is-hidden'); btnLogin.style.setProperty('display', 'none', 'important'); }
@@ -74,8 +74,15 @@ export function actualizarAuthUi(smileRaw = undefined) {
   if (mUser) {
     mUser.style.display = 'inline-flex';
     mUser.href = rutaFinal;
-    const img = mUser.querySelector('img');
-    if (img) { img.src = foto; img.alt = primerNombre; }
+    const img = q('mobUserAvatar');
+    const iniEl = q('mobUserInitials');
+    if (iniEl) { iniEl.textContent = ini; iniEl.style.display = 'none'; }
+    if (img) {
+      img.onerror = () => { img.style.display = 'none'; if (iniEl) iniEl.style.display = 'grid'; };
+      img.style.display = 'block';
+      img.src = foto;
+      img.alt = primerNombre;
+    }
   }
   btnCrearNoticia?.classList.add('is-auth-visible');
 }

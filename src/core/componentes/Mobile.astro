@@ -56,7 +56,10 @@ const items = configurarSistema.navegacion.map((n: any, i: number) => {
       <i class="fa-solid fa-circle-user"></i>
     </button>
     <a id="mobUserLink" href="/cliente" class="mob-user" style="display:none" aria-label="Mi cuenta">
-      <img id="mobUserAvatar" src="/smile.avif" alt="" width="34" height="34" />
+      <span class="mob-avatar-wrap">
+        <img id="mobUserAvatar" src="/smile.avif" alt="" width="30" height="30" />
+        <span id="mobUserInitials" class="mob-avatar-fallback" style="display:none">U</span>
+      </span>
     </a>
   </div>
 </header>

@@ -512,7 +512,7 @@ img {
 .topbar-phone-link {
   background: var(--primary);
   border: 1px solid var(--primary);
-  color: #ffffff !important;
+  color: var(--txa, #ffffff) !important;
   text-decoration: none !important;
   font-family: var(--ff_P, 'Poppins', sans-serif);
   font-size: clamp(0.72rem, 0.78vw, 0.82rem);
@@ -529,8 +529,8 @@ img {
 }
 
 .topbar-phone-link i {
-  color: var(--brand-sky, #38bdf8);
-  font-size: 0.85em;
+  color: currentColor;
+  font-size: 0.92em;
   transition: transform var(--tr_f, 0.15s ease);
 }
 
@@ -1674,10 +1674,44 @@ html.wi-has-user .header-auth-box .header-user-container,
   }
   .mob-brand { display: flex; align-items: center; min-width: 0; }
   .mob-brand img { height: 36px; width: auto; max-width: 150px; object-fit: contain; display: block; }
-  .mob-actions { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
+  .mob-actions { display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0; }
   .mob-actions .header-theme-toggle,
-  .mob-user { width: 38px; height: 38px; }
-  .mob-actions .header-pill-group { height: 38px; }
-  .mob-user { border-radius: 1vh; overflow: hidden; border: 1px solid var(--border-card); align-items: center; justify-content: center; }
-  .mob-user img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mob-user { width: 36px; height: 36px; }
+  .mob-actions .header-pill-group { height: 36px; }
+  .mob-user {
+    padding: 2px;
+    border-radius: 1vh;
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-card);
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease;
+  }
+  .mob-user:hover { border-color: var(--mco); }
+  .mob-avatar-wrap {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: var(--bg-surface);
+    flex-shrink: 0;
+  }
+  .mob-avatar-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mob-avatar-fallback {
+    width: 100%;
+    height: 100%;
+    background: var(--mco);
+    color: var(--txa, #ffffff);
+    display: grid;
+    place-items: center;
+    font-family: var(--ff_P, 'Poppins', sans-serif);
+    font-weight: 800;
+    font-size: 0.72rem;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
 }
