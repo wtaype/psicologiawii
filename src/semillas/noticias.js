@@ -17,7 +17,7 @@ export const noticiasSemilla = [
     "fechaInicio": "2026-10-28",
     "fechaFin": "2026-12-31",
     "estado": {
-      "es": "Vigente · Atención Presencial y Online",
+      "es": "Vigente · Presencial y Online",
       "en": "Active · In-Person & Online"
     },
     "estadoTipo": "activo",
