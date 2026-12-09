@@ -22,6 +22,42 @@ export const toEpochMs = (val, fallback = 0) => {
   return fallback;
 };
 
+// Timestamp ISO-8601 UTC limpio al segundo ("YYYY-MM-DDTHH:MM:SSZ", compatible con SQLite, Firebase y Kotlin Instant)
+export const ahoraUtc = (d = new Date()) => d.toISOString().slice(0, 19) + 'Z';
+
+// Fecha calendario local ("YYYY/MM/DD"): usa zona del visitante (cf.timezone) o reloj local de la PC
+export const hoyLocalSlash = (tz = '', d = new Date()) => {
+  if (tz) {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d).replace(/-/g, '/'); } catch {}
+  }
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10).replace(/-/g, '/');
+};
+
+export const toIsoUtc = (val, fallback = ahoraUtc()) => {
+  if (typeof val === 'string' && val.trim()) {
+    const s = val.trim();
+    if (/^\d+$/.test(s)) {
+      const d = new Date(Number(s));
+      return Number.isFinite(d.getTime()) ? ahoraUtc(d) : fallback;
+    }
+    const norm = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? `${s.replace(' ', 'T')}Z` : s;
+    const ms = Date.parse(norm);
+    if (Number.isFinite(ms)) return ahoraUtc(new Date(ms));
+  }
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+    return ahoraUtc(new Date(val));
+  }
+  if (val && typeof val === 'object' && typeof val.seconds === 'number') {
+    return ahoraUtc(new Date(val.seconds * 1000));
+  }
+  return fallback;
+};
+
+export const cleanUserId = (val = '') => {
+  const s = String(val ?? '').trim();
+  return (s === 'admin' || s === 'admin_sofia') ? '' : s;
+};
+
 export const pickLang = (val, lang = 'es', fallback = '') => {
   if (val && typeof val === 'object' && !Array.isArray(val)) {
     return val[lang] ?? val.es ?? fallback;
@@ -66,39 +102,47 @@ export function construirCreateTableSQL(def) {
   return `CREATE TABLE IF NOT EXISTS ${def.nombre} (${lineas.join(', ')})`;
 }
 
-let _esquemaListo = false;
+let _esquemaFirma = '';
 let _promesaMigracion = null;
 
 /**
- * Crea automáticamente las 5 tablas e índices si D1 está vacío,
- * y agrega en caliente cualquier columna nueva definida en src/semillas/tablas/*.js (1 vez por instancia).
+ * Crea automáticamente las tablas e índices si D1 está vacío,
+ * y migra en caliente cuando cambia la firma declarativa de src/semillas/tablas/*.js.
  */
 export async function asegurarEsquemaD1(db, definiciones = [], forzar = false) {
   if (!db) return;
-  if (_esquemaListo && !forzar) return;
+  const firmaActual = definiciones.map((d) => `${d.nombre}:${Object.entries(d.columnas).map((e) => e.join('=')).join(',')}`).join(';');
+  if (_esquemaFirma === firmaActual && !forzar) return;
   if (_promesaMigracion) return _promesaMigracion;
 
   _promesaMigracion = (async () => {
-    const createStmts = [];
-    for (const def of definiciones) {
-      createStmts.push(db.prepare(construirCreateTableSQL(def)));
-      for (const idxSql of def.indices || []) {
-        createStmts.push(db.prepare(idxSql));
-      }
-    }
+    const createStmts = definiciones.map((def) => db.prepare(construirCreateTableSQL(def)));
     if (createStmts.length) {
       await db.batch(createStmts);
     }
 
-    // Verificar columnas faltantes con PRAGMA table_info y aplicar ALTER TABLE ADD COLUMN sin perder datos
+    // Verificar columnas actuales con PRAGMA table_info
     const infoBatch = await db.batch(definiciones.map((d) => db.prepare(`PRAGMA table_info(${d.nombre})`)));
-    const alterStmts = [];
+    let necesitoRefrescarInfo = false;
 
-    definiciones.forEach((def, i) => {
+    for (let i = 0; i < definiciones.length; i++) {
+      const def = definiciones[i];
       const actuales = new Set((infoBatch?.[i]?.results || []).map((r) => r.name));
+      if (typeof def.migrarTabla === 'function') {
+        const cambio = await def.migrarTabla(db, actuales);
+        if (cambio) necesitoRefrescarInfo = true;
+      }
+    }
+
+    const infoFinal = necesitoRefrescarInfo
+      ? await db.batch(definiciones.map((d) => db.prepare(`PRAGMA table_info(${d.nombre})`)))
+      : infoBatch;
+
+    const alterStmts = [];
+    definiciones.forEach((def, i) => {
+      const actuales = new Set((infoFinal?.[i]?.results || []).map((r) => r.name));
       for (const [col, tipoDef] of Object.entries(def.columnas)) {
         if (!actuales.has(col)) {
-          // Limpiar UNIQUE/PRIMARY KEY en ADD COLUMN (restricción estándar de SQLite)
           const defSegura = tipoDef.replace(/\b(PRIMARY\s+KEY|UNIQUE)\b/gi, '').trim();
           alterStmts.push(db.prepare(`ALTER TABLE ${def.nombre} ADD COLUMN ${col} ${defSegura}`));
         }
@@ -107,6 +151,16 @@ export async function asegurarEsquemaD1(db, definiciones = [], forzar = false) {
 
     if (alterStmts.length) {
       await db.batch(alterStmts);
+    }
+
+    const indexStmts = [];
+    for (const def of definiciones) {
+      for (const idxSql of def.indices || []) {
+        indexStmts.push(db.prepare(idxSql));
+      }
+    }
+    if (indexStmts.length) {
+      await db.batch(indexStmts);
     }
 
     const migStmts = [];
@@ -118,7 +172,7 @@ export async function asegurarEsquemaD1(db, definiciones = [], forzar = false) {
     if (migStmts.length) {
       await db.batch(migStmts);
     }
-    _esquemaListo = true;
+    _esquemaFirma = firmaActual;
   })().finally(() => {
     _promesaMigracion = null;
   });

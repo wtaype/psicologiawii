@@ -1,17 +1,16 @@
 // src/feature/personal/modulos/blogs/blogs.js
-// 🎯 Controlador Cliente del Módulo Blogs en Personal Backoffice
-// Local-First (0ms) + postId Editable con Validación en Vivo + langId Cluster UID + Anti-Fuga de Memoria
+// 🎯 Controlador Admin de Blogs (UUID id + postId 10001+ · 0 HTML duplicado · Delegación O(1) · Fechas Locales PC)
 import { consultarJsonGemini, SCHEMA_BLOG_TRADUCCION } from '@servicios/gemini.js';
-import { Notificacion as showNotificacion, wiSelect, wiTip } from '@widev';
-import { wiInit } from '@widev/wiinit.js';
+import { Notificacion as showNotificacion, wiSelect, wiTip, wicopy, wiInit, hoySlash } from '@widev';
 import { datosNegocio } from '@/negocio.js';
 import { leerD1 } from '@core/servicios/actualizar.js';
-import { 
-  obtenerBlogs, 
-  guardarBlog, 
-  eliminarBlog, 
-  togglePinBlog, 
-  toggleActivoBlog, 
+import { getUsuarioActivo } from '@servicios/firebase.js';
+import {
+  obtenerBlogs,
+  guardarBlog,
+  eliminarBlog,
+  togglePinBlog,
+  toggleActivoBlog,
   obtenerPostsOpuestos,
   sincronizarConSemilla,
   reconciliarBlogsDesdeD1,
@@ -20,310 +19,191 @@ import {
   generarClusterUid,
   vincularPostsCluster,
   desvincularPostCluster,
+  exportarBlogsMap,
   resolverUrlCompleta
 } from './dataBlogs.js';
 import { mdToHtml, wiSanihtml, slugify, countWords } from '../../../blogs/lib/procesarmd.js';
 
-// Previene notificaciones duplicadas en ráfaga (por doble clic o reconexión de eventos)
-let ultimaNotifTexto = '';
-let ultimaNotifTs = 0;
-function Notificacion(mensaje, tipo = 'info') {
-  const ahora = Date.now();
-  if (mensaje === ultimaNotifTexto && (ahora - ultimaNotifTs) < 1500) {
-    return;
-  }
-  ultimaNotifTexto = mensaje;
-  ultimaNotifTs = ahora;
-  showNotificacion(mensaje, tipo);
+let _lastNotifTxt = '', _lastNotifTs = 0;
+function Notificacion(msg, tipo = 'info') {
+  const now = Date.now();
+  if (msg === _lastNotifTxt && now - _lastNotifTs < 1500) return;
+  _lastNotifTxt = msg;
+  _lastNotifTs = now;
+  showNotificacion(msg, tipo);
 }
 
-// Trunca textos a un número exacto de caracteres (por defecto 30 caracteres + '...')
-function truncarTexto(texto = '', max = 30) {
-  if (!texto) return '';
-  const limpio = texto.trim();
-  if (limpio.length <= max) return limpio;
-  return limpio.slice(0, max).trimEnd() + '...';
-}
+const truncar = (txt = '', max = 30) => {
+  const s = String(txt || '').trim();
+  return s.length <= max ? s : `${s.slice(0, max).trimEnd()}...`;
+};
 
-// Obtiene el autor dinámico desde datosNegocio o fallback genérico (100% agnóstico)
-function getAutorPorDefecto() {
-  return datosNegocio?.especialista || datosNegocio?.nombre || 'Autor';
-}
+const getAutorDefault = () => datosNegocio?.especialista || datosNegocio?.nombre || 'Autor';
+
+const horaLocalSeg = (ts) => {
+  const d = ts ? new Date(ts) : new Date();
+  return Number.isFinite(d.getTime())
+    ? d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+    : '—';
+};
+
+const MD_SNIPPETS = {
+  bold: (s) => `**${s || 'texto en negrita'}**`,
+  italic: (s) => `*${s || 'texto en cursiva'}*`,
+  h2: (s) => `\n## ${s || 'Título de Sección'}\n`,
+  h3: (s) => `\n### ${s || 'Subtítulo Clínico'}\n`,
+  link: (s) => `[${s || 'texto del enlace'}](https://)`,
+  quote: (s) => `\n> ${s || 'Cita clínica o reflexión'}\n`,
+  code: (s) => `\`${s || 'código'}\``,
+  table: () => `\n| Concepto | Detalle Clínico |\n| --- | --- |\n| Aspecto A | Explicación |\n| Aspecto B | Explicación |\n`,
+  img: () => `\n![Descripción de la imagen](/imgwii/servicios/psicoterapia-pareja.webp)\n`,
+  note: (s) => `\n> [!NOTE]\n> **Nota Clínica:** ${s || 'Escribe aquí la recomendación o apunte clínico.'}\n`,
+  tip: (s) => `\n> [!TIP]\n> **Consejo Práctico:** ${s || 'Pauta para aplicar en el día a día.'}\n`,
+  warning: (s) => `\n> [!WARNING]\n> **Advertencia:** ${s || 'Pauta de cuidado o alerta clínica.'}\n`
+};
 
 export function inicializarBlogs() {
   const root = document.getElementById('panel-blogs');
   if (!root) return;
-
-  // Activar tooltips globales de Widev
   wiTip();
 
-  // 1. Guard de re-inicialización seguro (declara refs antes para evitar ReferenceError TDZ)
-  const yaIniciado = root.dataset.blInitialized === 'true';
+  const $ = (id) => document.getElementById(id);
+  const btnTabRedactor = $('blBtnTabRedactor'), btnTabPublicaciones = $('blBtnTabPublicaciones');
+  const viewRedactor = $('blViewRedactor'), viewPublicaciones = $('blViewPublicaciones');
+  const formEditor = $('blFormEditor'), inId = $('blInputId'), inPostId = $('blInputPostId');
+  const idStatusIndicator = $('blIdStatusIndicator');
+  const inTitulo = $('blInputTitulo'), inSlug = $('blInputSlug'), inResumen = $('blInputResumen');
+  const inKeywords = $('blInputKeywords'), inContenido = $('blInputContenido');
+  const inCategoria = $('blInputCategoria'), inAutor = $('blInputAutor');
+  const inTagsInput = $('blInputTagsText'), boxTags = $('blBoxTagsChips');
+  const inImagen = $('blInputImagen'), inImagenTop = $('blInputImagenTop');
+  const inLang = $('blSelectLang'), inLangId = $('blSelectLangId');
+  const inActivo = $('blCheckActivo'), inPin = $('blCheckPin');
+  const btnSubmitPost = $('blBtnSubmitPost'), btnSubmitText = $('blBtnSubmitText'), btnSubmitIcon = $('blBtnSubmitIcon');
+  const btnNuevoPost = $('blBtnNuevoPost'), btnSoloVincular = $('blBtnSoloVincular'), btnTraducirIA = $('blBtnTraducirIA');
+  const langStatusBadge = $('blLangStatusBadge');
+  const previewThumb = $('blPreviewThumb'), previewThumbTop = $('blPreviewThumbTop');
+  const linkVerImagen = $('blLinkVerImagen'), linkVerImagenTop = $('blLinkVerImagenTop');
+  const btnCopyImgThumb = $('blBtnCopyImgThumb'), btnCopyImgTop = $('blBtnCopyImgTop');
+  const cntTitulo = $('blCntTitulo'), cntResumen = $('blCntResumen'), cntKeywords = $('blCntKeywords');
+  const livePalabras = $('blLivePalabras'), liveLectura = $('blLiveLectura');
+  const btnSubtabWrite = $('blSubtabWrite'), btnSubtabPreview = $('blSubtabPreview');
+  const panelWrite = $('blPanelWrite'), panelPreview = $('blPanelPreview'), previewBody = $('blPreviewBody');
+  const inSearch = $('blSearchInput'), selectCat = $('blSelectCategoriaFilter');
+  const tableBody = $('blTablePublicacionesBody'), tableTotalBadge = $('blTableTotalBadge');
+  const btnSyncSemillas = $('blBtnSyncSemillas'), btnExportarJson = $('blBtnExportarJson');
+  const pillsLang = root.querySelectorAll('.bl-pill-btn[data-filter-lang]');
+
+  if (root.dataset.blInitialized === 'true') return;
   root.dataset.blInitialized = 'true';
 
-  // 2. Elementos de Pestañas Principales (Solo 2 pestañas)
-  const btnTabRedactor = document.getElementById('blBtnTabRedactor');
-  const btnTabPublicaciones = document.getElementById('blBtnTabPublicaciones');
-  const viewRedactor = document.getElementById('blViewRedactor');
-  const viewPublicaciones = document.getElementById('blViewPublicaciones');
+  let instSelectLang = null, instSelectLangId = null;
+  let currentTags = [], isEditing = false, activeLangFilter = 'todos';
+  let currentEditingUuid = '', currentClusterUid = '';
 
-  // 3. Elementos del Redactor
-  const formEditor = document.getElementById('blFormEditor');
-  const inId = document.getElementById('blInputId');
-  const inPostId = document.getElementById('blInputPostId');
-  const idStatusIndicator = document.getElementById('blIdStatusIndicator');
-
-  const inTitulo = document.getElementById('blInputTitulo');
-  const inSlug = document.getElementById('blInputSlug');
-  const inResumen = document.getElementById('blInputResumen');
-  const inKeywords = document.getElementById('blInputKeywords');
-  const inContenido = document.getElementById('blInputContenido');
-  const inCategoria = document.getElementById('blInputCategoria');
-  const inAutor = document.getElementById('blInputAutor');
-  const inTagsInput = document.getElementById('blInputTagsText');
-  const boxTags = document.getElementById('blBoxTagsChips');
-  const inImagen = document.getElementById('blInputImagen');
-  const inImagenTop = document.getElementById('blInputImagenTop');
-  const inLang = document.getElementById('blSelectLang');
-  const inLangId = document.getElementById('blSelectLangId');
-  const inActivo = document.getElementById('blCheckActivo');
-  const inPin = document.getElementById('blCheckPin');
-
-  // Botones de Acción Superior del Editor
-  const btnSubmitPost = document.getElementById('blBtnSubmitPost');
-  const btnSubmitText = document.getElementById('blBtnSubmitText');
-  const btnSubmitIcon = document.getElementById('blBtnSubmitIcon');
-  const btnNuevoPost = document.getElementById('blBtnNuevoPost');
-
-  // Módulo de Idioma y Vinculación
-  const btnSoloVincular = document.getElementById('blBtnSoloVincular');
-  const btnTraducirIA = document.getElementById('blBtnTraducirIA');
-  const langStatusBadge = document.getElementById('blLangStatusBadge');
-
-  // Instancias de wiSelect
-  let instSelectLang = null;
-  let instSelectLangId = null;
-
-  // Previsualización y Copia de Imágenes
-  const previewThumb = document.getElementById('blPreviewThumb');
-  const previewThumbTop = document.getElementById('blPreviewThumbTop');
-  const linkVerImagen = document.getElementById('blLinkVerImagen');
-  const linkVerImagenTop = document.getElementById('blLinkVerImagenTop');
-  const btnCopyImgThumb = document.getElementById('blBtnCopyImgThumb');
-  const btnCopyImgTop = document.getElementById('blBtnCopyImgTop');
-
-  // Contadores en tiempo real
-  const cntTitulo = document.getElementById('blCntTitulo');
-  const cntResumen = document.getElementById('blCntResumen');
-  const cntKeywords = document.getElementById('blCntKeywords');
-  const livePalabras = document.getElementById('blLivePalabras');
-  const liveLectura = document.getElementById('blLiveLectura');
-
-  // Subtabs Editor / Preview
-  const btnSubtabWrite = document.getElementById('blSubtabWrite');
-  const btnSubtabPreview = document.getElementById('blSubtabPreview');
-  const panelWrite = document.getElementById('blPanelWrite');
-  const panelPreview = document.getElementById('blPanelPreview');
-  const previewBody = document.getElementById('blPreviewBody');
-
-  // Elementos de Publicaciones (Tabla)
-  const inSearch = document.getElementById('blSearchInput');
-  const pillsLang = document.querySelectorAll('.bl-pill-btn[data-filter-lang]');
-  const selectCat = document.getElementById('blSelectCategoriaFilter');
-  const tableBody = document.getElementById('blTablePublicacionesBody');
-  const tableTotalBadge = document.getElementById('blTableTotalBadge');
-  const btnSyncSemillas = document.getElementById('blBtnSyncSemillas');
-  const btnExportarJson = document.getElementById('blBtnExportarJson');
-
-  let currentTags = [];
-  let isEditing = false;
-  let activeLangFilter = 'todos';
-  let currentEditingPostId = '';
-  let currentClusterUid = '';
-  let isIdValid = true;
-
-  if (yaIniciado) {
-    renderizarPublicaciones();
-    return;
-  }
-
-  // ════════════════════════════════════════════════════════════
-  // 0. SINCRONIZADOR DE URL (?id=... &tab=...)
-  // ════════════════════════════════════════════════════════════
-  function syncUrlParams(postId = '', tab = 'redactor') {
-    if (typeof window === 'undefined') return;
+  function syncUrlParams(refId = '', tab = 'redactor') {
     const url = new URL(window.location.href);
-    if (tab) {
-      url.searchParams.set('tab', tab);
-    } else {
-      url.searchParams.delete('tab');
-    }
-    if (postId) {
-      url.searchParams.set('id', postId);
-    } else {
-      url.searchParams.delete('id');
-    }
+    tab ? url.searchParams.set('tab', tab) : url.searchParams.delete('tab');
+    refId ? url.searchParams.set('id', refId) : url.searchParams.delete('id');
     window.history.replaceState({}, '', url.toString());
   }
 
-  // ════════════════════════════════════════════════════════════
-  // 1. CONTROL DE PESTAÑAS (REDACTOR POR DEFECTO / PUBLICACIONES)
-  // ════════════════════════════════════════════════════════════
   function activarTab(tab = 'redactor', updateUrl = true) {
-    if (tab === 'redactor') {
-      btnTabRedactor?.classList.add('active');
-      btnTabPublicaciones?.classList.remove('active');
-      if (viewRedactor) viewRedactor.style.display = 'block';
-      if (viewPublicaciones) viewPublicaciones.style.display = 'none';
-      if (updateUrl) syncUrlParams(inId?.value || inPostId?.value || '', 'redactor');
-    } else {
-      btnTabPublicaciones?.classList.add('active');
-      btnTabRedactor?.classList.remove('active');
-      if (viewPublicaciones) viewPublicaciones.style.display = 'block';
-      if (viewRedactor) viewRedactor.style.display = 'none';
-      renderizarPublicaciones();
-      if (updateUrl) syncUrlParams('', 'publicaciones');
-    }
+    const esRed = tab === 'redactor';
+    btnTabRedactor?.classList.toggle('active', esRed);
+    btnTabPublicaciones?.classList.toggle('active', !esRed);
+    if (viewRedactor) viewRedactor.style.display = esRed ? 'block' : 'none';
+    if (viewPublicaciones) viewPublicaciones.style.display = esRed ? 'none' : 'block';
+    if (!esRed) renderizarPublicaciones();
+    if (updateUrl) syncUrlParams(esRed ? (inPostId?.value || currentEditingUuid) : '', tab);
     wiTip();
   }
 
   btnTabRedactor?.addEventListener('click', () => activarTab('redactor', true));
   btnTabPublicaciones?.addEventListener('click', () => activarTab('publicaciones', true));
 
-  // ════════════════════════════════════════════════════════════
-  // 2. VALIDACIÓN EN TIEMPO REAL DEL postId (DESDE 10001)
-  // ════════════════════════════════════════════════════════════
+  // Validación del postId numérico (10001+) sin pisar jamás el UUID en inId
   function validarIdEnTiempoReal() {
     if (!inPostId) return true;
     const rawVal = inPostId.value.replace(/\D/g, '');
     inPostId.value = rawVal;
-
-    const res = validarDisponibilidadPostId(rawVal, currentEditingPostId);
-    isIdValid = res.disponible;
-
-    if (inId) inId.value = res.idNormalizado || rawVal;
-
+    const res = validarDisponibilidadPostId(rawVal, currentEditingUuid);
     if (idStatusIndicator) {
-      if (res.disponible) {
-        idStatusIndicator.innerHTML = '<i class="fa-solid fa-circle-check bl-id-icon is-available"></i>';
-        idStatusIndicator.setAttribute('data-witip', 'ID disponible');
-      } else {
-        idStatusIndicator.innerHTML = '<i class="fa-solid fa-circle-xmark bl-id-icon is-taken"></i>';
-        idStatusIndicator.setAttribute('data-witip', res.mensaje);
-      }
+      idStatusIndicator.innerHTML = res.disponible
+        ? '<i class="fa-solid fa-circle-check bl-id-icon is-available"></i>'
+        : '<i class="fa-solid fa-circle-xmark bl-id-icon is-taken"></i>';
+      idStatusIndicator.setAttribute('data-witip', res.disponible ? 'ID disponible' : res.mensaje);
     }
-
     wiTip();
     return res.disponible;
   }
 
   inPostId?.addEventListener('input', validarIdEnTiempoReal);
   inPostId?.addEventListener('blur', () => {
-    const clean = inPostId.value.trim().replace(/^0+/, '');
-    if (clean !== inPostId.value.trim()) {
-      inPostId.value = clean;
-    }
+    inPostId.value = inPostId.value.trim().replace(/^0+/, '');
     if (inPostId.value) validarIdEnTiempoReal();
   });
 
-  // ════════════════════════════════════════════════════════════
-  // 3. ACTUALIZACIÓN VISUAL DEL ESTADO DE VINCULACIÓN & CLUSTER UID
-  // ════════════════════════════════════════════════════════════
   function actualizarEstadoVinculacion(post) {
     if (btnTraducirIA) {
       btnTraducirIA.disabled = false;
       btnTraducirIA.classList.add('is-ready');
     }
-
-    if (!post || !post.id) {
+    if (!post?.id) {
       btnTraducirIA?.setAttribute('data-witip', 'Auto-guardará el borrador y traducirá con Gemini IA');
-      if (langStatusBadge) {
-        langStatusBadge.style.display = 'none';
-        langStatusBadge.innerHTML = '';
-      }
+      if (langStatusBadge) { langStatusBadge.style.display = 'none'; langStatusBadge.innerHTML = ''; }
       wiTip();
       return;
     }
 
-    const blogs = obtenerBlogs();
-    currentClusterUid = post?.langId || '';
-
-    // Buscar hermanos en otros idiomas pertenecientes al mismo Cluster UID
-    const partners = currentClusterUid
-      ? blogs.filter(b => b.langId === currentClusterUid && b.id !== post.id)
-      : [];
-    const hermano = partners[0] || null;
-    const langActual = post.lang || 'es';
-    const targetLang = langActual === 'es' ? 'en' : 'es';
+    currentClusterUid = post.langId || '';
+    const hermano = currentClusterUid
+      ? obtenerBlogs().find((b) => b.langId === currentClusterUid && b.id !== post.id)
+      : null;
+    const targetLang = (post.lang || 'es') === 'es' ? 'en' : 'es';
 
     if (hermano) {
-      if (btnTraducirIA) {
-        btnTraducirIA.setAttribute('data-witip', `Actualizar traducción existente con Gemini IA (ID: ${hermano.postId || hermano.id})`);
-      }
+      btnTraducirIA?.setAttribute('data-witip', `Actualizar traducción existente con Gemini IA (ID: ${hermano.postId})`);
       if (langStatusBadge) {
         langStatusBadge.style.display = 'flex';
         langStatusBadge.className = 'bl-lang-status-wrap is-linked';
-        langStatusBadge.innerHTML = `
-          <i class="fa-solid fa-circle-check"></i> 
-          <span>Vinculado con versión [${(hermano.lang || 'en').toUpperCase()}] ID: <strong>${hermano.postId || hermano.id}</strong></span>
-        `;
+        langStatusBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>Vinculado con [${(hermano.lang || 'en').toUpperCase()}] ID: <strong>${hermano.postId}</strong></span>`;
       }
     } else {
-      if (btnTraducirIA) {
-        btnTraducirIA.setAttribute('data-witip', `Traducir al ${targetLang === 'en' ? 'inglés' : 'español'} y vincular automáticamente con IA`);
-      }
+      btnTraducirIA?.setAttribute('data-witip', `Traducir al ${targetLang === 'en' ? 'inglés' : 'español'} y vincular con IA`);
       if (langStatusBadge) {
         langStatusBadge.style.display = 'flex';
         langStatusBadge.className = 'bl-lang-status-wrap is-unlinked';
-        langStatusBadge.innerHTML = `
-          <i class="fa-solid fa-circle-exclamation"></i> 
-          <span>Sin versión en ${targetLang === 'en' ? 'inglés' : 'español'}. Puedes usar "Traducir" o seleccionar una existente.</span>
-        `;
+        langStatusBadge.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i><span>Sin versión en ${targetLang === 'en' ? 'inglés' : 'español'}. Usa "Traducir" o vincula una existente.</span>`;
       }
     }
-
     wiTip();
   }
 
-  // ════════════════════════════════════════════════════════════
-  // 4. SELECTORES DE IDIOMA Y VÍNCULO (wiSelect ACCESIBLE)
-  // ════════════════════════════════════════════════════════════
-  function actualizarCardIdiomaHeader() {
-    const elCardIdiomaTitle = document.getElementById('blCardIdiomaTitle');
-    if (!elCardIdiomaTitle) return;
-    elCardIdiomaTitle.textContent = 'Idioma & Identificador';
-  }
-
-  function actualizarSelectorLangId(selectedLang = 'es', currentClusterUid = '') {
+  function actualizarSelectorLangId(selectedLang = 'es', clusterUid = '') {
     if (!inLangId) return;
-    if (instSelectLangId) {
-      instSelectLangId.destroy();
-      instSelectLangId = null;
-    }
+    instSelectLangId?.destroy?.();
+    instSelectLangId = null;
+
     const opuestos = obtenerPostsOpuestos(selectedLang);
     inLangId.innerHTML = `<option value="">-- Sin vincular (Base original) --</option>`;
+    let preselectedId = '';
 
-    let preselectedPartnerId = '';
-    opuestos.forEach(p => {
+    for (const p of opuestos) {
       const opt = document.createElement('option');
       opt.value = p.id;
-      const isSameCluster = currentClusterUid && p.langId === currentClusterUid;
-      if (isSameCluster) {
-        opt.selected = true;
-        preselectedPartnerId = p.id;
-      }
-      opt.textContent = `${p.postId || p.id} - [${(p.lang || 'en').toUpperCase()}] ${p.titulo}${isSameCluster ? ' (Vinculado)' : ''}`;
+      const linked = Boolean(clusterUid && p.langId === clusterUid);
+      if (linked) { opt.selected = true; preselectedId = p.id; }
+      opt.textContent = `${p.postId} - [${(p.lang || 'en').toUpperCase()}] ${p.titulo}${linked ? ' (Vinculado)' : ''}`;
       inLangId.appendChild(opt);
-    });
+    }
 
     if (wiSelect) {
       instSelectLangId = wiSelect(inLangId, {
         placeholder: '-- Sin vincular (Base original) --',
         searchPlaceholder: 'Buscar por ID (ej: 10002) o título...'
       });
-      if (preselectedPartnerId && instSelectLangId) {
-        instSelectLangId.setValue(preselectedPartnerId);
-      }
+      if (preselectedId) instSelectLangId?.setValue(preselectedId);
     }
   }
 
@@ -332,50 +212,35 @@ export function inicializarBlogs() {
       placeholder: 'Selecciona idioma...',
       searchPlaceholder: 'Buscar idioma...',
       onChange: (val) => {
-        const clusterUid = currentClusterUid || '';
-        actualizarSelectorLangId(val, clusterUid);
-        if (btnSubtabPreview?.classList.contains('active')) {
-          switchSubtab('preview');
-        }
+        actualizarSelectorLangId(val, currentClusterUid || '');
+        if (btnSubtabPreview?.classList.contains('active')) switchSubtab('preview');
       }
     });
   }
 
-  // ════════════════════════════════════════════════════════════
-  // 5. ACCIÓN: VINCULAR ARTÍCULO MANUALMENTE POR CLUSTER UID
-  // ════════════════════════════════════════════════════════════
-  btnSoloVincular?.addEventListener('click', () => {
-    const currentId = inId?.value || inPostId?.value;
-    if (!currentId) {
-      Notificacion('Publica primero el artículo antes de vincular.', 'warning');
+  btnSoloVincular?.addEventListener('click', async () => {
+    if (!currentEditingUuid) {
+      Notificacion('Guarda o publica primero el artículo antes de vincular.', 'warning');
       return;
     }
-
     const partnerId = inLangId?.value;
     if (!partnerId) {
-      desvincularPostCluster(currentId);
-      const postActualizado = obtenerBlogs().find(b => b.id === currentId);
-      actualizarEstadoVinculacion(postActualizado);
-      actualizarSelectorLangId(postActualizado?.lang || 'es', postActualizado?.langId || '');
-      Notificacion('Vínculo desasociado.', 'info');
+      await desvincularPostCluster(currentEditingUuid);
+      const act = obtenerBlogs().find((b) => b.id === currentEditingUuid);
+      actualizarEstadoVinculacion(act);
+      actualizarSelectorLangId(act?.lang || 'es', act?.langId || '');
+      Notificacion('Vínculo desasociado en local y D1.', 'info');
       return;
     }
+    const partnerPost = obtenerBlogs().find((b) => b.id === partnerId || b.postId === partnerId);
+    if (!partnerPost) return Notificacion('No se encontró el artículo seleccionado.', 'error');
 
-    const blogs = obtenerBlogs();
-    const partnerPost = blogs.find(b => b.id === partnerId || b.postId === partnerId);
-    if (!partnerPost) {
-      Notificacion('No se encontró el artículo seleccionado para vincular.', 'error');
-      return;
-    }
-
-    const clusterUid = vincularPostsCluster(currentId, partnerId);
-    const postActualizado = blogs.find(b => b.id === currentId);
-
-    actualizarEstadoVinculacion(postActualizado);
-    actualizarSelectorLangId(postActualizado?.lang || 'es', clusterUid);
+    const clusterUid = await vincularPostsCluster(currentEditingUuid, partnerPost.id);
+    const act = obtenerBlogs().find((b) => b.id === currentEditingUuid);
+    actualizarEstadoVinculacion(act);
+    actualizarSelectorLangId(act?.lang || 'es', clusterUid);
     renderizarPublicaciones();
-
-    Notificacion(`¡Artículo vinculado con éxito con "${partnerPost.titulo}"!`, 'success');
+    Notificacion(`¡Artículo vinculado con "${partnerPost.titulo}"!`, 'success');
   });
 
   function setEstadoBotonSubmit(esActualizar, tip = '') {
@@ -384,70 +249,57 @@ export function inicializarBlogs() {
     btnSubmitPost?.setAttribute('data-witip', tip || (esActualizar ? 'Guardar cambios del artículo' : 'Publicar artículo en vivo y en D1'));
   }
 
+  // Construye payload limpio 100% camelCase (0 contenido HTML duplicado, 0 'admin')
   function leerPayloadFormulario({ postId, clusterUid, estado, activo }) {
     const tituloVal = inTitulo?.value.trim() || '';
     const kwRaw = inKeywords?.value.trim() || '';
-    const contenidoVal = inContenido?.value.trim() || '';
-    const imgThumb = inImagen?.value.trim() || '/smile.avif';
+    const contenidoMD = inContenido?.value.trim() || '';
+    const imagen = inImagen?.value.trim() || '/smile.avif';
     return {
-      id: postId,
+      id: currentEditingUuid || '',
       postId,
       slug: slugify(inSlug?.value.trim() || tituloVal),
       lang: inLang?.value || 'es',
       langId: clusterUid,
       estado,
       activo,
-      pin: inPin ? inPin.checked : false,
-      userId: 'admin',
-      autor: inAutor?.value.trim() || getAutorPorDefecto(),
+      pin: Boolean(inPin?.checked),
+      userId: getUsuarioActivo()?.uid || '',
+      autor: inAutor?.value.trim() || getAutorDefault(),
       titulo: tituloVal,
       descripcion: inResumen?.value.trim() || '',
       categoria: inCategoria?.value.trim() || 'General',
-      imagen: imgThumb,
-      imagenTop: inImagenTop?.value.trim() || imgThumb,
+      imagen,
+      imagenTop: inImagenTop?.value.trim() || imagen,
       tags: [...currentTags],
-      keywords: kwRaw ? kwRaw.split(',').map(s => s.trim()).filter(Boolean) : [...currentTags],
-      metaSEO: { keywords: kwRaw || currentTags.join(', '), alt: tituloVal },
-      contenido: contenidoVal,
-      contenidoMD: contenidoVal
+      keywords: kwRaw ? kwRaw.split(',').map((s) => s.trim()).filter(Boolean) : [...currentTags],
+      contenidoMD
     };
   }
 
-  // ════════════════════════════════════════════════════════════
-  // 6. ACCIÓN: TRADUCIR CON IA (AUTO-GUARDA BORRADOR + SCHEMA)
-  // ════════════════════════════════════════════════════════════
   async function traducirArticuloConIA() {
     const tituloCheck = inTitulo?.value.trim() || '';
     const mdCheck = inContenido?.value.trim() || '';
     if (tituloCheck.length < 5 || mdCheck.length < 20) {
-      Notificacion('Completa un título (5+ chars) y contenido Markdown (20+ chars) antes de traducir.', 'warning');
-      return;
+      return Notificacion('Completa un título (5+ chars) y contenido Markdown (20+ chars) antes de traducir.', 'warning');
     }
 
-    let currentId = (inId?.value || inPostId?.value || '').trim();
     let blogs = obtenerBlogs();
-    let currentPost = currentId ? blogs.find(b => b.id === currentId || b.postId === currentId) : null;
+    let currentPost = currentEditingUuid ? blogs.find((b) => b.id === currentEditingUuid) : null;
 
-    // Smart Auto-Save: si es borrador nuevo sin guardar aún, persistirlo primero en local + D1
     if (!currentPost) {
-      if (!validarIdEnTiempoReal()) {
-        Notificacion('Verifica el ID de publicación antes de traducir.', 'error');
-        return;
-      }
-      const nuevoCluster = currentClusterUid || generarClusterUid();
-      currentClusterUid = nuevoCluster;
-      const baseDraft = leerPayloadFormulario({
+      if (!validarIdEnTiempoReal()) return Notificacion('Verifica el ID de publicación antes de traducir.', 'error');
+      currentClusterUid = currentClusterUid || generarClusterUid();
+      currentPost = await guardarBlog(leerPayloadFormulario({
         postId: (inPostId?.value || generarSiguientePostId(blogs)).trim(),
-        clusterUid: nuevoCluster,
+        clusterUid: currentClusterUid,
         estado: 'borrador',
         activo: false
-      });
-      currentPost = await guardarBlog(baseDraft, { forzarWrite: true });
+      }), { forzarWrite: true });
       isEditing = true;
-      currentEditingPostId = currentPost.id;
-      currentId = currentPost.id;
+      currentEditingUuid = currentPost.id;
       if (inId) inId.value = currentPost.id;
-      if (inPostId) inPostId.value = currentPost.postId || currentPost.id;
+      if (inPostId) inPostId.value = currentPost.postId;
       blogs = obtenerBlogs();
     }
 
@@ -459,13 +311,12 @@ export function inicializarBlogs() {
       btnTraducirIA.disabled = true;
       btnTraducirIA.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Traduciendo...</span>`;
     }
-
     Notificacion(`Traduciendo artículo al ${targetLangName} con Gemini IA...`, 'info');
 
     const liveForm = leerPayloadFormulario({
-      postId: currentPost.postId || currentPost.id,
+      postId: currentPost.postId,
       clusterUid: currentPost.langId || currentClusterUid || generarClusterUid(),
-      estado: currentPost.estado || (currentPost.activo ? 'publicado' : 'borrador'),
+      estado: currentPost.estado,
       activo: Boolean(currentPost.activo)
     });
 
@@ -492,17 +343,12 @@ ${JSON.stringify({
         thinkingLevel: 'LOW',
         timeoutMs: 55000
       });
-      if (!data || !data.titulo) {
-        throw new Error('La respuesta de Gemini no contiene los campos requeridos');
-      }
+      if (!data?.titulo) throw new Error('La respuesta de Gemini no contiene los campos requeridos');
 
-      const teniaCluster = Boolean(currentPost.langId);
       const clusterUid = currentPost.langId || liveForm.langId;
-      currentPost.langId = clusterUid;
-
-      let counterpartPost = blogs.find(b => b.langId === clusterUid && b.lang === targetLang && b.id !== currentPost.id);
+      let counterpart = blogs.find((b) => b.langId === clusterUid && b.lang === targetLang && b.id !== currentPost.id);
       const kwList = typeof data.keywords === 'string'
-        ? data.keywords.split(',').map(s => s.trim()).filter(Boolean)
+        ? data.keywords.split(',').map((s) => s.trim()).filter(Boolean)
         : (Array.isArray(data.keywords) ? data.keywords : []);
 
       const baseTraducida = {
@@ -516,35 +362,26 @@ ${JSON.stringify({
         imagenTop: liveForm.imagenTop,
         tags: Array.isArray(data.tags) ? data.tags : liveForm.tags,
         keywords: kwList,
-        metaSEO: { keywords: kwList.join(', '), alt: data.titulo },
-        contenido: data.contenido || '',
         contenidoMD: data.contenido || ''
       };
 
-      if (counterpartPost) {
-        counterpartPost = await guardarBlog({ ...counterpartPost, ...baseTraducida }, { forzarWrite: true });
-      } else {
-        const nuevoPostId = generarSiguientePostId(blogs);
-        counterpartPost = await guardarBlog({
-          ...baseTraducida,
-          id: nuevoPostId,
-          postId: nuevoPostId,
-          estado: 'borrador',
-          activo: false,
-          pin: Boolean(currentPost.pin),
-          userId: 'admin',
-          autor: liveForm.autor
-        }, { forzarWrite: true });
-        if (!teniaCluster) {
-          await guardarBlog(currentPost, { forzarWrite: true });
-        }
-      }
+      counterpart = counterpart
+        ? await guardarBlog({ ...counterpart, ...baseTraducida }, { forzarWrite: true })
+        : await guardarBlog({
+            ...baseTraducida,
+            id: crypto.randomUUID(),
+            postId: generarSiguientePostId(blogs),
+            estado: 'borrador',
+            activo: false,
+            pin: Boolean(currentPost.pin),
+            userId: getUsuarioActivo()?.uid || '',
+            autor: liveForm.autor
+          }, { forzarWrite: true });
 
-      cargarParaEditar(counterpartPost.id, { silent: false });
+      cargarParaEditar(counterpart.id, { silent: false });
       renderizarPublicaciones();
-      Notificacion(`✨ ¡Artículo traducido en Borrador (ID: ${counterpartPost.id})! Revísalo y pulsa Publicar cuando esté listo.`, 'success');
+      Notificacion(`✨ ¡Traducción creada en Borrador (ID: ${counterpart.postId})!`, 'success');
     } catch (err) {
-      console.error('[blogs.js] Error al traducir con Gemini:', err);
       Notificacion('Error al traducir: ' + (err.message || 'Consulta fallida'), 'error');
     } finally {
       if (btnTraducirIA) {
@@ -557,19 +394,10 @@ ${JSON.stringify({
 
   btnTraducirIA?.addEventListener('click', traducirArticuloConIA);
 
-  // ════════════════════════════════════════════════════════════
-  // 7. CONTADORES EN TIEMPO REAL Y SLUG AUTOMÁTICO
-  // ════════════════════════════════════════════════════════════
   function actualizarContadores() {
-    if (inTitulo && cntTitulo) {
-      cntTitulo.textContent = `${inTitulo.value.length}/60`;
-    }
-    if (inResumen && cntResumen) {
-      cntResumen.textContent = `${inResumen.value.length}/200`;
-    }
-    if (inKeywords && cntKeywords) {
-      cntKeywords.textContent = `${inKeywords.value.length}/160`;
-    }
+    if (inTitulo && cntTitulo) cntTitulo.textContent = `${inTitulo.value.length}/60`;
+    if (inResumen && cntResumen) cntResumen.textContent = `${inResumen.value.length}/200`;
+    if (inKeywords && cntKeywords) cntKeywords.textContent = `${inKeywords.value.length}/160`;
     if (inContenido) {
       const { words, min } = countWords(inContenido.value);
       if (livePalabras) livePalabras.textContent = `${words} palabras`;
@@ -577,80 +405,44 @@ ${JSON.stringify({
     }
   }
 
-  // Slug automático sincronizado con el título
   inTitulo?.addEventListener('input', () => {
-    if (inSlug && inSlug.dataset.manualEdited !== 'true') {
-      inSlug.value = slugify(inTitulo.value);
-    }
+    if (inSlug && inSlug.dataset.manualEdited !== 'true') inSlug.value = slugify(inTitulo.value);
     actualizarContadores();
   });
-
-  inSlug?.addEventListener('input', () => {
-    if (inSlug) inSlug.dataset.manualEdited = 'true';
-  });
-
+  inSlug?.addEventListener('input', () => { if (inSlug) inSlug.dataset.manualEdited = 'true'; });
   inResumen?.addEventListener('input', actualizarContadores);
   inKeywords?.addEventListener('input', actualizarContadores);
   inContenido?.addEventListener('input', actualizarContadores);
 
-  // ════════════════════════════════════════════════════════════
-  // 8. SUBTABS EDITOR / VISTA PREVIA EN VIVO
-  // ════════════════════════════════════════════════════════════
   function switchSubtab(sub = 'write') {
-    btnSubtabWrite?.classList.toggle('active', sub === 'write');
-    btnSubtabPreview?.classList.toggle('active', sub === 'preview');
-    if (panelWrite) panelWrite.style.display = sub === 'write' ? 'block' : 'none';
-    if (panelPreview) panelPreview.style.display = sub === 'preview' ? 'block' : 'none';
-
-    if (sub === 'preview' && previewBody && inContenido) {
-      const curLang = inLang?.value || 'es';
-      previewBody.innerHTML = wiSanihtml(mdToHtml(inContenido.value, curLang));
+    const esPrev = sub === 'preview';
+    btnSubtabWrite?.classList.toggle('active', !esPrev);
+    btnSubtabPreview?.classList.toggle('active', esPrev);
+    if (panelWrite) panelWrite.style.display = esPrev ? 'none' : 'block';
+    if (panelPreview) panelPreview.style.display = esPrev ? 'block' : 'none';
+    if (esPrev && previewBody && inContenido) {
+      previewBody.innerHTML = wiSanihtml(mdToHtml(inContenido.value, inLang?.value || 'es'));
     }
   }
 
   btnSubtabWrite?.addEventListener('click', () => switchSubtab('write'));
   btnSubtabPreview?.addEventListener('click', () => switchSubtab('preview'));
 
-  // ════════════════════════════════════════════════════════════
-  // 9. BARRA DE HERRAMIENTAS MARKDOWN
-  // ════════════════════════════════════════════════════════════
-  document.querySelectorAll('.bl-tool[data-cmd]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const cmd = btn.getAttribute('data-cmd');
-      if (!cmd || !inContenido) return;
-
-      const start = inContenido.selectionStart;
-      const end = inContenido.selectionEnd;
-      const sel = inContenido.value.substring(start, end);
-      let ins = '';
-
-      switch (cmd) {
-        case 'bold': ins = `**${sel || 'texto en negrita'}**`; break;
-        case 'italic': ins = `*${sel || 'texto en cursiva'}*`; break;
-        case 'h2': ins = `\n## ${sel || 'Título de Sección'}\n`; break;
-        case 'h3': ins = `\n### ${sel || 'Subtítulo Clínico'}\n`; break;
-        case 'link': ins = `[${sel || 'texto del enlace'}](https://)`; break;
-        case 'quote': ins = `\n> ${sel || 'Cita clínica o reflexión'}\n`; break;
-        case 'code': ins = `\`${sel || 'código'}\``; break;
-        case 'table': ins = `\n| Concepto | Detalle Clínico |\n| --- | --- |\n| Aspecto A | Explicación |\n| Aspecto B | Explicación |\n`; break;
-        case 'img': ins = `\n![Descripción de la imagen](/imgwii/servicios/psicoterapia-pareja.webp)\n`; break;
-        case 'note': ins = `\n> [!NOTE]\n> **Nota Clínica:** ${sel || 'Escribe aquí la recomendación o apunte clínico.'}\n`; break;
-        case 'tip': ins = `\n> [!TIP]\n> **Consejo Práctico:** ${sel || 'Pauta para aplicar en el día a día.'}\n`; break;
-        case 'warning': ins = `\n> [!WARNING]\n> **Advertencia:** ${sel || 'Pauta de cuidado o alerta clínica.'}\n`; break;
-      }
-
-      inContenido.setRangeText(ins, start, end, 'end');
-      inContenido.focus();
-      actualizarContadores();
-    });
+  // Barra Markdown delegada en 1 solo listener
+  root.addEventListener('click', (e) => {
+    const tool = e.target.closest('.bl-tool[data-cmd]');
+    if (!tool || !inContenido) return;
+    const fn = MD_SNIPPETS[tool.dataset.cmd];
+    if (!fn) return;
+    const { selectionStart: s, selectionEnd: end, value } = inContenido;
+    inContenido.setRangeText(fn(value.substring(s, end)), s, end, 'end');
+    inContenido.focus();
+    actualizarContadores();
   });
 
-  // ════════════════════════════════════════════════════════════
-  // 10. GESTOR DE CHIPS DE ETIQUETAS (TAGS)
-  // ════════════════════════════════════════════════════════════
   function renderTags() {
     if (!boxTags) return;
-    if (currentTags.length === 0) {
+    if (!currentTags.length) {
       boxTags.innerHTML = `<span class="bl-tags-empty"><i class="fa-solid fa-tags"></i> Sin etiquetas asignadas</span>`;
       return;
     }
@@ -660,245 +452,153 @@ ${JSON.stringify({
         <button type="button" class="bl-tag-del" data-tag-idx="${idx}" title="Eliminar #${tag}">
           <i class="fa-solid fa-xmark"></i>
         </button>
-      </span>
-    `).join('');
-
-    boxTags.querySelectorAll('.bl-tag-del').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const i = parseInt(btn.getAttribute('data-tag-idx'), 10);
-        if (!isNaN(i)) {
-          currentTags.splice(i, 1);
-          renderTags();
-        }
-      });
-    });
+      </span>`).join('');
   }
+
+  boxTags?.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-tag-idx]');
+    if (!del) return;
+    const i = parseInt(del.dataset.tagIdx, 10);
+    if (!isNaN(i)) { currentTags.splice(i, 1); renderTags(); }
+  });
 
   inTagsInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       const val = inTagsInput.value.replace(/#/g, '').trim().toLowerCase();
-      if (val && !currentTags.includes(val)) {
-        currentTags.push(val);
-        renderTags();
-      }
+      if (val && !currentTags.includes(val)) { currentTags.push(val); renderTags(); }
       inTagsInput.value = '';
     }
   });
 
-  // ════════════════════════════════════════════════════════════
-  // 11. PREVISUALIZACIÓN Y COPIA DE IMÁGENES
-  // ════════════════════════════════════════════════════════════
   function actualizarPrevisualizacionImagenes() {
     const urlMin = inImagen?.value.trim() || '/smile.avif';
-    const urlTop = inImagenTop?.value.trim() || inImagen?.value.trim() || '/smile.avif';
-
+    const urlTop = inImagenTop?.value.trim() || urlMin;
     if (previewThumb) previewThumb.src = urlMin;
     if (previewThumbTop) previewThumbTop.src = urlTop;
-
-    const fullUrlMin = resolverUrlCompleta(urlMin);
-    const fullUrlTop = resolverUrlCompleta(urlTop);
-
-    if (linkVerImagen) linkVerImagen.href = fullUrlMin;
-    if (linkVerImagenTop) linkVerImagenTop.href = fullUrlTop;
+    if (linkVerImagen) linkVerImagen.href = resolverUrlCompleta(urlMin);
+    if (linkVerImagenTop) linkVerImagenTop.href = resolverUrlCompleta(urlTop);
   }
 
   inImagen?.addEventListener('input', actualizarPrevisualizacionImagenes);
   inImagenTop?.addEventListener('input', actualizarPrevisualizacionImagenes);
+  inActivo?.addEventListener('change', () => setEstadoBotonSubmit(inActivo.checked && isEditing));
 
-  inActivo?.addEventListener('change', () => {
-    setEstadoBotonSubmit(inActivo.checked && isEditing);
-  });
+  btnCopyImgThumb?.addEventListener('click', () =>
+    wicopy(resolverUrlCompleta(inImagen?.value.trim() || '/smile.avif'), btnCopyImgThumb)
+  );
+  btnCopyImgTop?.addEventListener('click', () =>
+    wicopy(resolverUrlCompleta(inImagenTop?.value.trim() || inImagen?.value.trim() || '/smile.avif'), btnCopyImgTop)
+  );
 
-  btnCopyImgThumb?.addEventListener('click', async () => {
-    const url = resolverUrlCompleta(inImagen?.value.trim() || '/smile.avif');
-    try {
-      await navigator.clipboard.writeText(url);
-      Notificacion('URL de miniatura copiada: ' + url, 'success');
-    } catch (e) {
-      Notificacion('No se pudo copiar automáticamente: ' + url, 'warning');
-    }
-  });
-
-  btnCopyImgTop?.addEventListener('click', async () => {
-    const url = resolverUrlCompleta(inImagenTop?.value.trim() || inImagen?.value.trim() || '/smile.avif');
-    try {
-      await navigator.clipboard.writeText(url);
-      Notificacion('URL de cabecera copiada: ' + url, 'success');
-    } catch (e) {
-      Notificacion('No se pudo copiar automáticamente: ' + url, 'warning');
-    }
-  });
-
-  // ════════════════════════════════════════════════════════════
-  // 12. BOTÓN "NUEVO": AUTO-ID Y AUTO-SLUG
-  // ════════════════════════════════════════════════════════════
   btnNuevoPost?.addEventListener('click', () => {
-    const hayCambios = (inTitulo?.value.trim() !== '') || (inContenido?.value.trim() !== '');
-    if (hayCambios) {
-      const seguro = confirm('¿Deseas descartar los cambios actuales e iniciar una nueva publicación en blanco?');
-      if (!seguro) return;
-    }
+    if ((inTitulo?.value.trim() || inContenido?.value.trim()) && !confirm('¿Descartar los cambios actuales e iniciar una nueva publicación?')) return;
     limpiarFormulario();
     Notificacion('Nuevo borrador listo para redactar.', 'info');
   });
 
   function limpiarFormulario() {
     isEditing = false;
-    currentEditingPostId = '';
+    currentEditingUuid = '';
+    const nextPostId = generarSiguientePostId(obtenerBlogs());
+    currentClusterUid = generarClusterUid();
 
-    // Auto-generación del siguiente postId disponible desde 10001 (ej. 10001, 10002...)
-    const blogs = obtenerBlogs();
-    const nextPostId = generarSiguientePostId(blogs);
-    const newClusterUid = generarClusterUid();
-
+    if (inId) inId.value = '';
     if (inPostId) inPostId.value = nextPostId;
-    if (inId) inId.value = nextPostId;
-
-    currentClusterUid = newClusterUid;
-
     validarIdEnTiempoReal();
 
     if (inTitulo) inTitulo.value = '';
-    if (inSlug) {
-      inSlug.value = '';
-      inSlug.dataset.manualEdited = 'false';
-    }
+    if (inSlug) { inSlug.value = ''; inSlug.dataset.manualEdited = 'false'; }
     if (inResumen) inResumen.value = '';
     if (inKeywords) inKeywords.value = '';
     if (inContenido) inContenido.value = '';
     if (inCategoria) inCategoria.value = 'General';
-    if (inAutor) inAutor.value = getAutorPorDefecto();
+    if (inAutor) inAutor.value = getAutorDefault();
     if (inImagen) inImagen.value = resolverUrlCompleta('/smile.avif');
     if (inImagenTop) inImagenTop.value = resolverUrlCompleta('/smile.avif');
     if (inActivo) inActivo.checked = false;
     if (inPin) inPin.checked = false;
 
-    // Cambiar botón a Publicar
     setEstadoBotonSubmit(false, 'Publicar artículo en vivo y en D1');
-
-    if (instSelectLang) {
-      instSelectLang.setValue('es');
-    } else if (inLang) {
-      inLang.value = 'es';
-    }
+    instSelectLang ? instSelectLang.setValue('es') : (inLang && (inLang.value = 'es'));
 
     currentTags = [];
     renderTags();
     actualizarPrevisualizacionImagenes();
-    actualizarSelectorLangId('es', newClusterUid);
+    actualizarSelectorLangId('es', currentClusterUid);
     actualizarContadores();
     actualizarEstadoVinculacion(null);
-    actualizarCardIdiomaHeader('');
   }
 
-  // ════════════════════════════════════════════════════════════
-  // 13. GUARDAR / ACTUALIZAR PUBLICACIÓN (CON VALIDACIÓN DE ID)
-  // ════════════════════════════════════════════════════════════
   formEditor?.addEventListener('submit', async (e) => {
     e.preventDefault();
-
-    // Validar ID disponible
-    const idValido = validarIdEnTiempoReal();
-    if (!idValido) {
-      Notificacion('El ID ingresado ya está en uso o no es válido. Ingresa un ID disponible.', 'error');
+    if (!validarIdEnTiempoReal()) {
       inPostId?.focus();
-      return;
+      return Notificacion('El ID ingresado ya está en uso o no es válido.', 'error');
+    }
+    if (!inTitulo?.value.trim() || !inContenido?.value.trim()) {
+      return Notificacion('Debes completar el título y el contenido del artículo.', 'warning');
     }
 
-    const tituloVal = inTitulo?.value.trim();
-    const contenidoVal = inContenido?.value.trim();
-
-    if (!tituloVal || !contenidoVal) {
-      Notificacion('Debes completar el título y el contenido del artículo.', 'warning');
-      return;
-    }
-
-    const candidatePostId = (inPostId?.value || inId?.value || '').trim();
+    const candidatePostId = (inPostId?.value || '').trim();
     const clusterUid = currentClusterUid || generarClusterUid();
-
-    // Si el botón muestra 'Publicar' o el usuario pulsó publicar en un borrador, se activa canónicamente
-    const esAccionPublicar = btnSubmitText?.textContent === 'Publicar';
-    const activoFinal = esAccionPublicar ? true : (inActivo ? inActivo.checked : true);
-    const estadoFinal = activoFinal ? 'publicado' : 'borrador';
-
+    const activoFinal = btnSubmitText?.textContent === 'Publicar' ? true : Boolean(inActivo?.checked ?? true);
     if (inActivo) inActivo.checked = activoFinal;
 
-    const payload = leerPayloadFormulario({
+    const guardado = await guardarBlog(leerPayloadFormulario({
       postId: candidatePostId,
       clusterUid,
-      estado: estadoFinal,
+      estado: activoFinal ? 'publicado' : 'borrador',
       activo: activoFinal
-    });
+    }), { forzarWrite: true });
 
-    const guardado = await guardarBlog(payload, { forzarWrite: true });
     isEditing = true;
-    currentEditingPostId = guardado.id;
-
+    currentEditingUuid = guardado.id;
     if (inId) inId.value = guardado.id;
-    if (inPostId) inPostId.value = guardado.postId || guardado.id;
+    if (inPostId) inPostId.value = guardado.postId;
 
-    // Si se seleccionó vincular con un artículo hermano existente
-    const selectedPartnerId = inLangId?.value;
-    if (selectedPartnerId) {
-      vincularPostsCluster(guardado.id, selectedPartnerId);
-    }
+    if (inLangId?.value) await vincularPostsCluster(guardado.id, inLangId.value);
 
     validarIdEnTiempoReal();
-
-    // Conmutar botón a Actualizar una vez publicado
-    setEstadoBotonSubmit(true, 'Guardar cambios del artículo publicado');
-
-    syncUrlParams(guardado.id, 'redactor');
+    setEstadoBotonSubmit(activoFinal, 'Guardar cambios del artículo');
+    syncUrlParams(guardado.postId || guardado.id, 'redactor');
     actualizarEstadoVinculacion(guardado);
     actualizarSelectorLangId(guardado.lang, guardado.langId);
-    actualizarCardIdiomaHeader(guardado.id);
     renderizarPublicaciones();
   });
 
-  // ════════════════════════════════════════════════════════════
-  // 14. CARGAR PARA EDITAR (CON MODO SILENCIOSO ANTI-DUPLICADOS)
-  // ════════════════════════════════════════════════════════════
-  function cargarParaEditar(id, { silent = false } = {}) {
-    const blogs = obtenerBlogs();
-    const idRaw = String(id || '').trim();
+  function cargarParaEditar(idOrPostId, { silent = false } = {}) {
+    const idRaw = String(idOrPostId || '').trim();
     const idNum = /^\d+$/.test(idRaw) ? String(parseInt(idRaw, 10)) : idRaw;
-    const post = blogs.find(b => b.id === idRaw || b.postId === idRaw || b.id === idNum || b.postId === idNum || (idNum === '1' && (b.id === '10001' || b.postId === '10001')));
+    const post = obtenerBlogs().find((b) =>
+      b.id === idRaw || b.postId === idRaw || b.postId === idNum || (idNum === '1' && b.postId === '10001')
+    );
     if (!post) return;
 
     isEditing = true;
-    currentEditingPostId = post.id;
+    currentEditingUuid = post.id;
     activarTab('redactor', false);
 
     if (inId) inId.value = post.id;
-    if (inPostId) inPostId.value = post.postId || post.id;
+    if (inPostId) inPostId.value = post.postId;
     validarIdEnTiempoReal();
 
     if (inTitulo) inTitulo.value = post.titulo;
-    if (inSlug) {
-      inSlug.value = post.slug;
-      inSlug.dataset.manualEdited = 'true';
-    }
+    if (inSlug) { inSlug.value = post.slug; inSlug.dataset.manualEdited = 'true'; }
     if (inResumen) inResumen.value = post.descripcion || '';
-    if (inKeywords) inKeywords.value = Array.isArray(post.keywords) ? post.keywords.join(', ') : (post.metaSEO?.keywords || '');
-    if (inContenido) inContenido.value = post.contenidoMD || post.contenido || '';
+    if (inKeywords) inKeywords.value = Array.isArray(post.keywords) ? post.keywords.join(', ') : '';
+    if (inContenido) inContenido.value = post.contenidoMD || '';
     if (inCategoria) inCategoria.value = post.categoria || 'General';
-    if (inAutor) inAutor.value = post.autor || getAutorPorDefecto();
+    if (inAutor) inAutor.value = post.autor || getAutorDefault();
     if (inImagen) inImagen.value = resolverUrlCompleta(post.imagen || '/smile.avif');
     if (inImagenTop) inImagenTop.value = resolverUrlCompleta(post.imagenTop || post.imagen || '/smile.avif');
-    
+
     const esBorrador = post.activo === false || post.estado === 'borrador';
     if (inActivo) inActivo.checked = !esBorrador;
     if (inPin) inPin.checked = Boolean(post.pin);
-
-    // Contextualizar botón: Borrador -> 'Publicar' (avión), Publicado -> 'Actualizar' (disquete)
     setEstadoBotonSubmit(!esBorrador, esBorrador ? 'Publicar este borrador en vivo y en D1' : 'Guardar cambios del artículo publicado');
 
-    if (instSelectLang) {
-      instSelectLang.setValue(post.lang || 'es');
-    } else if (inLang) {
-      inLang.value = post.lang || 'es';
-    }
+    instSelectLang ? instSelectLang.setValue(post.lang || 'es') : (inLang && (inLang.value = post.lang || 'es'));
 
     currentTags = Array.isArray(post.tags) ? [...post.tags] : [];
     renderTags();
@@ -906,20 +606,10 @@ ${JSON.stringify({
     actualizarSelectorLangId(post.lang || 'es', post.langId || '');
     actualizarContadores();
     actualizarEstadoVinculacion(post);
-    actualizarCardIdiomaHeader(post.id);
-    syncUrlParams(post.id, 'redactor');
+    syncUrlParams(post.postId || post.id, 'redactor');
     switchSubtab('write');
 
-    if (!silent) {
-      Notificacion(`Editando: "${post.titulo}" (ID: ${post.id})`, 'info');
-    }
-  }
-
-  // ════════════════════════════════════════════════════════════
-  // 15. TABLA DE PUBLICACIONES (CON VÍNCULOS POR CLUSTER UID)
-  // ════════════════════════════════════════════════════════════
-  function actualizarListaPublicaciones() {
-    renderizarPublicaciones();
+    if (!silent) Notificacion(`Editando: "${post.titulo}" (#${post.postId})`, 'info');
   }
 
   function renderizarPublicaciones() {
@@ -927,14 +617,13 @@ ${JSON.stringify({
     const query = (inSearch?.value || '').toLowerCase().trim();
     const cat = selectCat?.value || 'todas';
 
-    // Filtrar lista
-    let filtrados = blogs.filter(b => {
+    const filtrados = blogs.filter((b) => {
       const matchLang = activeLangFilter === 'todos' || b.lang === activeLangFilter;
       const matchCat = cat === 'todas' || b.categoria === cat;
-      const matchQuery = !query || 
-        (b.id && b.id.includes(query)) ||
-        (b.postId && b.postId.includes(query)) ||
-        b.titulo.toLowerCase().includes(query) || 
+      const matchQuery = !query ||
+        b.id?.toLowerCase().includes(query) ||
+        b.postId?.includes(query) ||
+        b.titulo.toLowerCase().includes(query) ||
         b.slug.toLowerCase().includes(query) ||
         b.descripcion.toLowerCase().includes(query);
       return matchLang && matchCat && matchQuery;
@@ -943,227 +632,147 @@ ${JSON.stringify({
     if (tableTotalBadge) {
       tableTotalBadge.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'publicación' : 'publicaciones'}`;
     }
-
     if (!tableBody) return;
 
-    if (filtrados.length === 0) {
+    if (!filtrados.length) {
       tableBody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align: center; padding: 48px 20px;">
-            <i class="fa-solid fa-folder-open" style="font-size: 2.2rem; color: var(--muted); margin-bottom: 10px; display:block;"></i>
-            <strong style="color: var(--ink); font-size: 14.5px;">No se encontraron publicaciones</strong>
-            <p style="color: var(--muted); font-size: 12.5px; margin: 4px 0 14px 0;">Intenta con otro término de búsqueda o crea una nueva publicación.</p>
-            <button type="button" class="bl-btn-sec" id="blBtnIrACrearVacio">
+          <td colspan="7" style="text-align:center; padding:48px 20px;">
+            <i class="fa-solid fa-folder-open" style="font-size:2.2rem; color:var(--muted); margin-bottom:10px; display:block;"></i>
+            <strong style="color:var(--ink); font-size:14.5px;">No se encontraron publicaciones</strong>
+            <p style="color:var(--muted); font-size:12.5px; margin:4px 0 14px 0;">Intenta con otro término o crea una nueva publicación.</p>
+            <button type="button" class="bl-btn-sec" data-table-action="new">
               <i class="fa-solid fa-plus"></i> Redactar Nueva Publicación
             </button>
           </td>
-        </tr>
-      `;
-      document.getElementById('blBtnIrACrearVacio')?.addEventListener('click', () => {
-        limpiarFormulario();
-        activarTab('redactor', true);
-      });
+        </tr>`;
       return;
     }
 
-    tableBody.innerHTML = filtrados.map(b => {
-      const publicUrl = (b.lang && b.lang !== 'es') ? `/${b.lang}/${b.slug}` : `/${b.slug}`;
+    tableBody.innerHTML = filtrados.map((b) => {
+      const publicUrl = b.lang && b.lang !== 'es' ? `/${b.lang}/${b.slug}` : `/${b.slug}`;
+      const tituloTruncado = truncar(b.titulo, 30);
+      const slugTruncado = truncar(publicUrl, 28);
+      const fechaFmt = b.publicado || hoySlash(new Date(b.creado || Date.now()));
+      const horaFmt = horaLocalSeg(b.actualizado || b.creado);
 
-      // Título truncado a 30 caracteres
-      const tituloTruncado = truncarTexto(b.titulo, 30);
+      const esPub = Boolean(b.activo && b.estado !== 'borrador');
+      const partner = b.langId ? blogs.find((x) => x.langId === b.langId && x.id !== b.id) : null;
+      const partnerPub = Boolean(partner?.activo && partner.estado !== 'borrador');
+      const partnerUrl = partner ? (partner.lang !== 'es' ? `/${partner.lang}/${partner.slug}` : `/${partner.slug}`) : '';
 
-      // Slug truncado a 28 caracteres
-      const slugTruncado = truncarTexto(publicUrl, 28);
-
-      // Formateo de Fecha y Hora con segundos (HH:mm:ss)
-      const ts = b.actualizado || b.creado || (b.publicado ? new Date(b.publicado).getTime() : Date.now());
-      const d = new Date(ts);
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      const hh = String(d.getHours()).padStart(2, '0');
-      const min = String(d.getMinutes()).padStart(2, '0');
-      const ss = String(d.getSeconds()).padStart(2, '0');
-      const fechaFmt = b.publicado || `${yyyy}/${mm}/${dd}`;
-      const horaFmt = `${hh}:${min}:${ss}`;
-
-      const esPublicado = Boolean(b.activo && b.estado !== 'borrador');
-      const partner = b.langId ? blogs.find(x => x.langId === b.langId && x.id !== b.id) : null;
-      const partnerPublicado = Boolean(partner && partner.activo && partner.estado !== 'borrador');
-      const partnerUrl = partner ? ((partner.lang && partner.lang !== 'es') ? `/${partner.lang}/${partner.slug}` : `/${partner.slug}`) : '';
-
-      const partnerInfo = partner 
+      const partnerInfo = partner
         ? `<div class="bl-partner-pill-group">
-             <button type="button" class="bl-badge-linked-btn bl-btn-edit-partner" data-edit-partner-id="${partner.id}" data-witip="Editar versión vinculada [${(partner.lang || 'en').toUpperCase()}]: ${partner.titulo}" data-wtipo="top">
+             <button type="button" class="bl-badge-linked-btn" data-edit-id="${partner.id}" data-witip="Editar versión [${(partner.lang || 'en').toUpperCase()}]: ${partner.titulo}" data-wtipo="top">
                <span class="bl-partner-tag">${(partner.lang || 'en').toUpperCase()}</span>
-               <span class="bl-partner-id-text">#${partner.postId || partner.id}</span>
+               <span class="bl-partner-id-text">#${partner.postId}</span>
                <i class="fa-solid fa-pen-to-square bl-partner-edit-icon"></i>
              </button>
-             ${partnerPublicado
-               ? `<a href="${partnerUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-link-partner-web" data-witip="Abrir versión [${(partner.lang || 'en').toUpperCase()}] en nueva pestaña" data-wtipo="top"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>`
-               : ''}
+             ${partnerPub ? `<a href="${partnerUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-link-partner-web" data-witip="Abrir versión [${(partner.lang || 'en').toUpperCase()}]" data-wtipo="top"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}
            </div>`
-        : `<button type="button" class="bl-badge-action-vincular" data-vincular-id="${b.id}" data-witip="Haz clic para vincular o redactar versión en otro idioma" data-wtipo="top">
-             <i class="fa-solid fa-link-slash"></i>
-             <span>Sin versión</span>
-             <span class="bl-vincular-cta">+ Vincular</span>
+        : `<button type="button" class="bl-badge-action-vincular" data-vincular-id="${b.id}" data-witip="Vincular o traducir versión en otro idioma" data-wtipo="top">
+             <i class="fa-solid fa-link-slash"></i><span>Sin versión</span><span class="bl-vincular-cta">+ Vincular</span>
            </button>`;
 
-      // Enlaces reales solo cuando el post está publicado (evita 404 de Astro prefetch en borradores)
-      const thumbEl = esPublicado
-        ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-thumb-link" data-witip="Abrir artículo en nueva pestaña" data-wtipo="top"><img src="${b.imagen || '/smile.avif'}" alt="${b.titulo}" class="bl-table-thumb" loading="lazy" /></a>`
-        : `<span role="button" class="bl-table-thumb-link bl-btn-edit" data-edit-id="${b.id}" data-witip="Borrador — clic para editar en el redactor" data-wtipo="top"><img src="${b.imagen || '/smile.avif'}" alt="${b.titulo}" class="bl-table-thumb" loading="lazy" /></span>`;
-      const titleEl = esPublicado
+      const thumbEl = esPub
+        ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-thumb-link" data-witip="Abrir artículo" data-wtipo="top"><img src="${b.imagen || '/smile.avif'}" alt="${b.titulo}" class="bl-table-thumb" loading="lazy" /></a>`
+        : `<span role="button" class="bl-table-thumb-link" data-edit-id="${b.id}" data-witip="Borrador — clic para editar" data-wtipo="top"><img src="${b.imagen || '/smile.avif'}" alt="${b.titulo}" class="bl-table-thumb" loading="lazy" /></span>`;
+      const titleEl = esPub
         ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-title-link" title="${b.titulo}" data-witip="${b.titulo}" data-wtipo="top"><strong class="bl-table-title">${tituloTruncado}</strong></a>`
-        : `<span role="button" class="bl-table-title-link bl-btn-edit" data-edit-id="${b.id}" title="${b.titulo}" data-witip="${b.titulo} (Borrador)" data-wtipo="top"><strong class="bl-table-title">${tituloTruncado}</strong></span>`;
-      const slugEl = esPublicado
-        ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-slug-link" title="${publicUrl}" data-witip="Abrir: ${publicUrl}" data-wtipo="top"><span class="bl-table-id-badge">ID: ${b.postId || b.id}</span><span class="bl-table-slug-text">· ${slugTruncado}</span><i class="fa-solid fa-arrow-up-right-from-square bl-slug-open-icon"></i></a>`
-        : `<span role="button" class="bl-table-slug-link bl-btn-edit" data-edit-id="${b.id}" data-witip="Borrador sin URL pública hasta publicar" data-wtipo="top"><span class="bl-table-id-badge">ID: ${b.postId || b.id}</span><span class="bl-table-slug-text">· ${slugTruncado}</span></span>`;
+        : `<span role="button" class="bl-table-title-link" data-edit-id="${b.id}" title="${b.titulo}" data-witip="${b.titulo} (Borrador)" data-wtipo="top"><strong class="bl-table-title">${tituloTruncado}</strong></span>`;
+      const slugEl = esPub
+        ? `<a href="${publicUrl}" target="_blank" rel="noopener noreferrer" data-astro-prefetch="false" class="bl-table-slug-link" title="${publicUrl}" data-witip="Abrir: ${publicUrl}" data-wtipo="top"><span class="bl-table-id-badge">ID: ${b.postId}</span><span class="bl-table-slug-text">· ${slugTruncado}</span><i class="fa-solid fa-arrow-up-right-from-square bl-slug-open-icon"></i></a>`
+        : `<span role="button" class="bl-table-slug-link" data-edit-id="${b.id}" data-witip="UUID: ${b.id}" data-wtipo="top"><span class="bl-table-id-badge">ID: ${b.postId}</span><span class="bl-table-slug-text">· ${slugTruncado}</span></span>`;
 
       return `
         <tr data-post-id="${b.id}">
-          <td>
-            <div class="bl-table-post-cell">
-              ${thumbEl}
-              <div class="bl-table-info">
-                ${titleEl}
-                ${slugEl}
-              </div>
-            </div>
-          </td>
+          <td><div class="bl-table-post-cell">${thumbEl}<div class="bl-table-info">${titleEl}${slugEl}</div></div></td>
           <td>
             <div class="bl-table-lang-stack">
-              <span class="bl-badge-primary-lang ${b.lang === 'en' ? 'is-en' : 'is-es'}">
-                <i class="fa-solid fa-globe"></i>
-                <span>${b.lang === 'en' ? 'English (EN)' : 'Español (ES)'}</span>
-              </span>
+              <span class="bl-badge-primary-lang ${b.lang === 'en' ? 'is-en' : 'is-es'}"><i class="fa-solid fa-globe"></i><span>${b.lang === 'en' ? 'English (EN)' : 'Español (ES)'}</span></span>
               ${partnerInfo}
             </div>
           </td>
           <td>
             <div class="bl-table-date-col">
-              <span class="bl-table-date-text" title="Fecha de publicación">
-                <i class="fa-regular fa-calendar"></i>${fechaFmt}
-              </span>
-              <span class="bl-table-time-text" title="Hora exacta de actualización">
-                <i class="fa-regular fa-clock"></i>${horaFmt}
-              </span>
+              <span class="bl-table-date-text" title="Fecha local de publicación"><i class="fa-regular fa-calendar"></i>${fechaFmt}</span>
+              <span class="bl-table-time-text" title="Hora local de tu PC"><i class="fa-regular fa-clock"></i>${horaFmt}</span>
             </div>
           </td>
-          <td>
-            <span class="bl-metric-single views" title="${(b.vistas || 0).toLocaleString()} vistas">
-              <i class="fa-regular fa-eye"></i> <span>${(b.vistas || 0).toLocaleString()}</span>
-            </span>
-          </td>
-          <td>
-            <span class="bl-metric-single likes" title="${(b.likes || 0).toLocaleString()} me gusta">
-              <i class="fa-solid fa-heart"></i> <span>${(b.likes || 0).toLocaleString()}</span>
-            </span>
-          </td>
+          <td><span class="bl-metric-single views"><i class="fa-regular fa-eye"></i> <span>${(b.vistas || 0).toLocaleString()}</span></span></td>
+          <td><span class="bl-metric-single likes"><i class="fa-solid fa-heart"></i> <span>${(b.likes || 0).toLocaleString()}</span></span></td>
           <td>
             <div style="display:flex; align-items:center;">
-              <button type="button" class="bl-badge-status bl-btn-toggle-status ${(b.activo && b.estado !== 'borrador') ? 'bl-badge-active' : 'bl-badge-draft'}" data-toggle-id="${b.id}" data-witip="Cambiar estado entre Borrador y Publicado" data-wtipo="top">
-                ${(b.activo && b.estado !== 'borrador') ? 'Publicado' : 'Borrador'}
-              </button>
+              <button type="button" class="bl-badge-status ${esPub ? 'bl-badge-active' : 'bl-badge-draft'}" data-toggle-id="${b.id}" data-witip="Cambiar entre Borrador y Publicado" data-wtipo="top">${esPub ? 'Publicado' : 'Borrador'}</button>
               ${b.pin ? '<span class="bl-badge-pin" data-witip="Fijado en portada" data-wtipo="top"><i class="fa-solid fa-thumbtack"></i></span>' : ''}
             </div>
           </td>
           <td style="text-align:right;">
             <div class="bl-table-actions">
-              <button type="button" class="bl-action-btn bl-btn-edit" data-edit-id="${b.id}" data-witip="Editar artículo en el redactor" data-wtipo="top">
-                <i class="fa-solid fa-pen-to-square"></i> Editar
-              </button>
-              <button type="button" class="bl-action-btn bl-btn-pin" data-pin-id="${b.id}" data-witip="${b.pin ? 'Quitar Pin de portada' : 'Fijar en Portada'}" data-wtipo="top">
-                <i class="fa-solid fa-thumbtack" style="${b.pin ? 'color:var(--brand-primary, #104356);' : ''}"></i>
-              </button>
-              <button type="button" class="bl-action-btn btn-del bl-btn-del" data-del-id="${b.id}" data-witip="Eliminar publicación" data-wtipo="top">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
+              <button type="button" class="bl-action-btn" data-edit-id="${b.id}" data-witip="Editar artículo" data-wtipo="top"><i class="fa-solid fa-pen-to-square"></i> Editar</button>
+              <button type="button" class="bl-action-btn" data-pin-id="${b.id}" data-witip="${b.pin ? 'Quitar Pin' : 'Fijar en Portada'}" data-wtipo="top"><i class="fa-solid fa-thumbtack" style="${b.pin ? 'color:var(--brand-primary, #104356);' : ''}"></i></button>
+              <button type="button" class="bl-action-btn btn-del" data-del-id="${b.id}" data-witip="Eliminar publicación" data-wtipo="top"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </td>
-        </tr>
-      `;
+        </tr>`;
     }).join('');
-
-    // Listeners interactivos de vinculación de idioma
-    tableBody.querySelectorAll('.bl-badge-action-vincular').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = btn.getAttribute('data-vincular-id');
-        if (!id) return;
-        cargarParaEditar(id, { silent: false });
-        activarTab('redactor', true);
-        setTimeout(() => {
-          const cardVincular = document.getElementById('blSelectLangId')?.closest('.bl-card');
-          if (cardVincular) {
-            cardVincular.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            cardVincular.classList.add('bl-highlight-pulse');
-            setTimeout(() => cardVincular.classList.remove('bl-highlight-pulse'), 2500);
-          }
-          Notificacion('Selecciona un artículo en "Vincular Artículo" o pulsa "Traducir" para crear su par bilingüe.', 'info');
-        }, 150);
-      });
-    });
-
-    tableBody.querySelectorAll('.bl-btn-edit-partner').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const partnerId = btn.getAttribute('data-edit-partner-id');
-        if (partnerId) {
-          cargarParaEditar(partnerId, { silent: false });
-          activarTab('redactor', true);
-        }
-      });
-    });
-
-    // Listeners de la tabla
-    tableBody.querySelectorAll('.bl-btn-edit').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-edit-id');
-        if (id) cargarParaEditar(id, { silent: false });
-      });
-    });
-
-    tableBody.querySelectorAll('.bl-btn-toggle-status').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-toggle-id');
-        if (!id) return;
-        await toggleActivoBlog(id);
-        renderizarPublicaciones();
-      });
-    });
-
-    tableBody.querySelectorAll('.bl-btn-pin').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-pin-id');
-        if (id) {
-          const isPinned = togglePinBlog(id);
-          Notificacion(isPinned ? 'Artículo fijado en portada.' : 'Artículo desanclado de portada.', 'info');
-          renderizarPublicaciones();
-        }
-      });
-    });
-
-    tableBody.querySelectorAll('.bl-btn-del').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-del-id');
-        if (id && confirm(`¿Estás seguro de eliminar permanentemente esta publicación (ID: ${id})?`)) {
-          eliminarBlog(id);
-          Notificacion('Publicación eliminada con éxito.', 'warning');
-          renderizarPublicaciones();
-        }
-      });
-    });
 
     wiTip();
   }
 
+  // Delegación O(1) para toda la tabla de publicaciones (0 listeners recreados en cada búsqueda)
+  tableBody?.addEventListener('click', async (e) => {
+    const newBtn = e.target.closest('[data-table-action="new"]');
+    if (newBtn) { limpiarFormulario(); activarTab('redactor', true); return; }
+
+    const vincBtn = e.target.closest('[data-vincular-id]');
+    if (vincBtn) {
+      cargarParaEditar(vincBtn.dataset.vincularId, { silent: false });
+      activarTab('redactor', true);
+      setTimeout(() => {
+        const card = $('blSelectLangId')?.closest('.bl-card');
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.classList.add('bl-highlight-pulse');
+          setTimeout(() => card.classList.remove('bl-highlight-pulse'), 2500);
+        }
+        Notificacion('Selecciona un artículo en "Vincular Artículo" o pulsa "Traducir".', 'info');
+      }, 150);
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-edit-id]');
+    if (editBtn) { cargarParaEditar(editBtn.dataset.editId, { silent: false }); activarTab('redactor', true); return; }
+
+    const toggleBtn = e.target.closest('[data-toggle-id]');
+    if (toggleBtn) { await toggleActivoBlog(toggleBtn.dataset.toggleId); renderizarPublicaciones(); return; }
+
+    const pinBtn = e.target.closest('[data-pin-id]');
+    if (pinBtn) {
+      const act = await togglePinBlog(pinBtn.dataset.pinId);
+      Notificacion(act?.pin ? 'Artículo fijado en portada.' : 'Artículo desanclado de portada.', 'info');
+      renderizarPublicaciones();
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-del-id]');
+    if (delBtn) {
+      const id = delBtn.dataset.delId;
+      const target = obtenerBlogs().find((b) => b.id === id);
+      if (id && confirm(`¿Eliminar permanentemente "${target?.titulo || id}" (#${target?.postId || id})?`)) {
+        eliminarBlog(id);
+        Notificacion('Publicación eliminada con éxito.', 'warning');
+        renderizarPublicaciones();
+      }
+    }
+  });
+
   inSearch?.addEventListener('input', renderizarPublicaciones);
   selectCat?.addEventListener('change', renderizarPublicaciones);
 
-  pillsLang.forEach(pill => {
+  pillsLang.forEach((pill) => {
     pill.addEventListener('click', () => {
-      pillsLang.forEach(p => p.classList.remove('active'));
+      pillsLang.forEach((p) => p.classList.remove('active'));
       pill.classList.add('active');
       activeLangFilter = pill.getAttribute('data-filter-lang') || 'todos';
       renderizarPublicaciones();
@@ -1173,51 +782,37 @@ ${JSON.stringify({
   btnSyncSemillas?.addEventListener('click', () => {
     sincronizarConSemilla();
     renderizarPublicaciones();
-    Notificacion('¡Artículos sincronizados exitosamente desde blogs.json!', 'success');
+    Notificacion('¡Artículos sincronizados desde semillas!', 'success');
   });
 
   btnExportarJson?.addEventListener('click', () => {
-    const blogs = obtenerBlogs();
-    const mapObj = {};
-    blogs.forEach(b => {
-      mapObj[b.id] = b;
-    });
-    const blob = new Blob([JSON.stringify(mapObj, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(exportarBlogsMap(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'blogs.json';
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'blogs.json' });
     document.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
+    a.remove();
     URL.revokeObjectURL(url);
-    Notificacion('¡Archivo blogs.json descargado en formato Map/Object!', 'success');
+    Notificacion('¡Archivo blogs.json descargado!', 'success');
   });
 
-  // ════════════════════════════════════════════════════════════
-  // 16. INICIALIZAR ESTADO SEGÚN URL (?id=... &tab=...)
-  // ════════════════════════════════════════════════════════════
   const params = new URLSearchParams(window.location.search);
   const idParam = params.get('id');
   const tabParam = params.get('tab');
 
-  if (idParam) {
-    cargarParaEditar(idParam, { silent: true });
-  } else if (tabParam === 'publicaciones') {
-    activarTab('publicaciones', false);
-  } else {
-    limpiarFormulario();
-    activarTab('redactor', false);
-  }
+  if (idParam) cargarParaEditar(idParam, { silent: true });
+  else if (tabParam === 'publicaciones') activarTab('publicaciones', false);
+  else { limpiarFormulario(); activarTab('redactor', false); }
 
-  // Sincronización silenciosa con D1 para traer vistas, likes y artículos reales más recientes
   leerD1('blogs').then((items) => {
-    if (Array.isArray(items) && items.length > 0) {
-      reconciliarBlogsDesdeD1(items);
-      renderizarPublicaciones();
+    if (!Array.isArray(items) || !items.length) return;
+    const reconciliados = reconciliarBlogsDesdeD1(items);
+    if (isEditing && inPostId?.value) {
+      const match = reconciliados.find((b) => b.id === currentEditingUuid || b.postId === inPostId.value);
+      if (match) { currentEditingUuid = match.id; if (inId) inId.value = match.id; }
     }
+    renderizarPublicaciones();
   }).catch(() => {});
 }
 
-// Inicialización idempotente gestionada vía wiInit
 wiInit(inicializarBlogs);

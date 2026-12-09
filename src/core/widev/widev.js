@@ -7,7 +7,7 @@ export { wiTip } from './witip.js';
 export { wiVista, herowi, showi, wiFade } from './animacion.js';
 export { wicopy } from './copy.js';
 export { comprimirImagen } from './comprimir.js';
-export { year, wiDate, fechaHoy, formatearFechaParaInput, formatearFechaHora, wiTiempo, calcMeses } from './fecha.js';
+export { year, ahoraUtc, toIsoUtc, hoySlash, wiDate, fechaHoy, formatearFechaParaInput, formatearFechaHora, wiTiempo, calcMeses } from './fecha.js';
 export { imgwii } from './imgwii.js';
 export { Mensaje, Notificacion } from './mensajes.js';
 export { wiConfirmar } from './confirmar.js';

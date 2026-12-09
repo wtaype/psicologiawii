@@ -3,6 +3,8 @@
 import { imgwii } from '@widev/imgwii.js';
 import { getls, savels } from '@widev/storage.js';
 import { resolverRutaIdioma } from '@idioma';
+import { hidratarBlogInicio, refrescarStatsBlogs } from '../../blogs/blogPage.js';
+export { hidratarBlogInicio as hidratarBlogGrid };
 
 let _globalsBound = false;
 
@@ -237,98 +239,14 @@ export function hidratarNoticiasDOM(lista = null) {
   } catch {}
 }
 
-export function hidratarBlogGrid(posts = null) {
-  const sec = document.getElementById('blog');
-  const grid = document.getElementById('blogInicioGrid');
-  if (!sec || !grid) return;
-  try {
-    if (!Array.isArray(posts) || !posts.length) {
-      const local = getls('wi_blogs_data_v9');
-      posts = Array.isArray(local) ? local : [];
-    }
-    if (!Array.isArray(posts) || !posts.length) return;
-
-    const idioma = sec.getAttribute('data-idioma') || 'es';
-    const vistasLabel = sec.getAttribute('data-vistas-label') || 'vistas';
-    const filtrados = posts
-      .filter((b) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.activo !== false && b.estado !== 'borrador')
-      .slice(0, 8);
-    if (!filtrados.length) return;
-
-    grid.innerHTML = filtrados.map((art) => {
-      const linkArticulo = (idioma && idioma !== 'es') ? `/${idioma}/${art.slug}` : `/${art.slug}`;
-      const tituloTxt = resolverTxt(art.titulo, idioma);
-      const descTxt = resolverTxt(art.descripcion, idioma);
-      const catTxt = resolverTxt(art.categoria || 'General', idioma);
-      const fechaTxt = art.publicado || '2026-10-26';
-      const numVistas = art.vistas ?? 0;
-      const numLikes = art.likes ?? 0;
-      const img = art.imagen || art.imagenTop || '/imgwii/consultorio-interior.webp';
-
-      return `
-        <article class="blog-card-item" data-blog-id="${art.id || art.slug}" data-blog-slug="${art.slug || art.id}">
-          <div class="blog-image-box">
-            <img src="${img}" alt="${tituloTxt}" class="blog-img" width="400" height="250" loading="lazy" decoding="async" />
-          </div>
-          <div class="blog-content-body">
-            <span class="blog-badge-cat">${catTxt}</span>
-            <h3 class="blog-title-h3" title="${tituloTxt}">
-              <a href="${linkArticulo}" class="blog-card-item__link">${tituloTxt}</a>
-            </h3>
-            <p class="blog-excerpt-para">${descTxt}</p>
-            <div class="blog-footer-row">
-              <span class="blog-date-col"><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>${fechaTxt}</span></span>
-              <div class="blog-stats-cluster">
-                <span class="blog-stat-item blog-stat-item--views" title="${numVistas} ${vistasLabel}"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>${numVistas}</span></span>
-                <span class="blog-stat-item blog-stat-item--likes" title="${numLikes} me gusta"><i class="fa-regular fa-heart" aria-hidden="true"></i><span>${numLikes}</span></span>
-              </div>
-            </div>
-          </div>
-        </article>`;
-    }).join('');
-  } catch {}
-}
-
-function aplicarStatsBlogsHome(statsMap = null) {
-  const sec = document.getElementById('blog');
-  if (!sec) return;
-  const map = statsMap || getls('wi_blog_stats_map');
-  if (map && typeof map === 'object') {
-    sec.querySelectorAll('.blog-card-item').forEach((card) => {
-      const id = card.getAttribute('data-blog-id') || '';
-      const slug = card.getAttribute('data-blog-slug') || '';
-      const st = map[id] || map[slug];
-      if (!st) return;
-      const vSpan = card.querySelector('.blog-stat-item--views span');
-      const lSpan = card.querySelector('.blog-stat-item--likes span');
-      if (vSpan && st.vistas !== undefined) vSpan.textContent = String(st.vistas);
-      if (lSpan && st.likes !== undefined) lSpan.textContent = String(st.likes);
-    });
-  }
-}
-
-function refrescarStatsBlogsHome() {
-  if (!document.getElementById('blog')) return;
-  aplicarStatsBlogsHome();
-  fetch('/api/public/blogs/stats', { headers: { Accept: 'application/json' } })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((res) => {
-      if (res?.ok && res.stats) {
-        savels('wi_blog_stats_map', res.stats, 24);
-        aplicarStatsBlogsHome(res.stats);
-      }
-    })
-    .catch(() => {});
-}
-
 function refrescarVista() {
   imgwii.ver();
   actualizarAuthUi();
   initLanguageSwitcher();
   reconciliarServiciosUI();
   hidratarNoticiasDOM();
-  hidratarBlogGrid();
-  refrescarStatsBlogsHome();
+  hidratarBlogInicio();
+  if (document.getElementById('blog')) refrescarStatsBlogs();
 }
 
 export function initInicioInteractivo() {
@@ -343,13 +261,13 @@ export function initInicioInteractivo() {
     if (Array.isArray(e.detail)) hidratarNoticiasDOM(e.detail);
   });
   window.addEventListener('wi:blogs-actualizado', (e) => {
-    if (Array.isArray(e.detail)) hidratarBlogGrid(e.detail);
+    if (Array.isArray(e.detail)) hidratarBlogInicio(e.detail);
   });
   window.addEventListener('storage', (e) => {
     if (e.key === 'wiSmile') actualizarAuthUi();
     else if (e.key === 'wi_servicios') reconciliarServiciosUI();
     else if (e.key === 'wi_noticias') hidratarNoticiasDOM();
-    else if (e.key === 'wi_blogs_data_v9') hidratarBlogGrid();
+    else if (e.key === 'wi_blogs_data_v9') hidratarBlogInicio();
   });
   document.addEventListener('astro:page-load', refrescarVista);
 
@@ -374,7 +292,7 @@ export function initInicioInteractivo() {
           }
           if (Array.isArray(d.blogs) && d.blogs.length) {
             savels('wi_blogs_data_v9', d.blogs, 24);
-            hidratarBlogGrid(d.blogs);
+            hidratarBlogInicio(d.blogs);
           }
         })
         .catch(() => {});

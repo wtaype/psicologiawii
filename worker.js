@@ -1,6 +1,8 @@
 // worker.js — Cloudflare Worker Edge Router (Auto-Migración D1 + Edge Cache + R2 MEDIA + Deploy Hook Selectivo)
 import {
   prepararBaseD1,
+  ahoraUtc,
+  hoyLocalSlash,
   FORM_TIPOS,
   armarNegocioDesdeFilas,
   guardarNegocioD1,
@@ -15,6 +17,7 @@ import {
   normalizarFilaForm
 } from './src/semillas/tablas/tablas.js';
 import blogsSemilla from './src/semillas/blogs.js';
+import noticiasSemilla from './src/semillas/noticias.js';
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
@@ -206,12 +209,13 @@ async function guardarGaleriaR2(env, items = []) {
 // =============================================================================
 async function leerBootstrapD1(env) {
   await prepararBaseD1(env.DB);
-  let negBatch, srvBatch, blgBatch;
+  let negBatch, srvBatch, blgBatch, notBatch;
   try {
-    [negBatch, srvBatch, blgBatch] = await env.DB.batch([
+    [negBatch, srvBatch, blgBatch, notBatch] = await env.DB.batch([
       env.DB.prepare(`SELECT * FROM negocio`),
       env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`),
-      env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`)
+      env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`),
+      env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`)
     ]);
   } catch (err) {
     if (String(err?.message || err).includes('no such table')) {
@@ -220,13 +224,12 @@ async function leerBootstrapD1(env) {
   }
 
   const galeriaAll = await leerGaleriaR2(env);
-  const allPubs = blgBatch?.results || [];
   return {
     ok: true,
     negocio: armarNegocioDesdeFilas(negBatch?.results || []),
     servicios: armarServiciosDesdeFilas(srvBatch?.results || []),
-    blogs: allPubs.filter((r) => (r.tipo || 'blog') === 'blog').map(filaBlogAPost),
-    noticias: armarNoticiasDesdeFilas(allPubs.filter((r) => r.tipo === 'noticia')),
+    blogs: (blgBatch?.results || []).map(filaBlogAPost),
+    noticias: armarNoticiasDesdeFilas(notBatch?.results || []),
     galeria: (galeriaAll || []).filter((g) => g && g.estado !== 'eliminado'),
     ts: Date.now()
   };
@@ -273,16 +276,17 @@ async function handlePublicBlogStats(request, env, url, ctx) {
   if (request.method === 'GET') {
     const id = String(url.searchParams.get('id') || '').trim().slice(0, 80);
     if (!id) {
-      const { results } = await env.DB.prepare(`SELECT id, post_id, slug, vistas, likes FROM blogs WHERE tipo = 'blog'`).all();
+      const { results } = await env.DB.prepare(`SELECT id, postId, slug, vistas, likes FROM blogs`).all();
       const stats = {};
       for (const r of results || []) {
         const entry = { id: r.id, vistas: Number(r.vistas || 0), likes: Number(r.likes || 0) };
         stats[r.id] = entry;
+        if (r.postId) stats[r.postId] = entry;
         if (r.slug) stats[r.slug] = entry;
       }
       return json({ ok: true, stats });
     }
-    const row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(id, id, id).first();
+    const row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR postId = ? OR slug = ? LIMIT 1`).bind(id, id, id).first();
     if (!row) {
       const seed = buscarBlogSemilla(id);
       if (seed || esHostLocal(url.host)) return json({ ok: true, id: String(seed?.id || id), vistas: 0, likes: 0 });
@@ -298,21 +302,25 @@ async function handlePublicBlogStats(request, env, url, ctx) {
     const accion = String(body?.accion || '').trim().toLowerCase();
     if (!rawId || !['vista', 'like', 'unlike'].includes(accion)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
 
-    let row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(rawId, rawId, rawId).first();
+    const tz = request.cf?.timezone || '';
+    let row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR postId = ? OR slug = ? LIMIT 1`).bind(rawId, rawId, rawId).first();
     if (!row) {
       const seed = buscarBlogSemilla(rawId);
       if (seed) {
-        await guardarBlogD1(env.DB, { ...seed, vistas: 0, likes: 0 });
-        row = { id: String(seed.id), vistas: 0, likes: 0 };
+        const creado = await guardarBlogD1(env.DB, { ...seed, vistas: 0, likes: 0 }, '', tz);
+        row = { id: creado.id, vistas: 0, likes: 0 };
       } else if (esHostLocal(url.host)) {
         const slugVal = String(body?.slug || rawId).trim().slice(0, 140);
         const langVal = String(body?.lang || 'es').trim().slice(0, 8);
         const titVal = String(body?.titulo || slugVal).trim().slice(0, 180);
-        const now = Date.now();
+        const pId = /^\d+$/.test(rawId) ? rawId : '';
+        const uid = pId ? crypto.randomUUID() : rawId;
+        const nowIso = ahoraUtc();
+        const pubFmt = String(body?.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
         await env.DB.prepare(
-          `INSERT OR IGNORE INTO blogs (id, post_id, tipo, slug, lang, estado, activo, titulo, vistas, likes, creado, actualizado) VALUES (?, ?, 'blog', ?, ?, 'publicado', 1, ?, 0, 0, ?, ?)`
-        ).bind(rawId, rawId, slugVal, langVal, titVal, now, now).run();
-        row = { id: rawId, vistas: 0, likes: 0 };
+          `INSERT OR IGNORE INTO blogs (id, postId, likes, pin, vistas, activo, estado, lang, slug, titulo, publicado, userId, creado, actualizado) VALUES (?, ?, 0, 0, 0, 1, 'publicado', ?, ?, ?, ?, '', ?, ?)`
+        ).bind(uid, pId, langVal, slugVal, titVal, pubFmt, nowIso, nowIso).run();
+        row = { id: uid, vistas: 0, likes: 0 };
       } else {
         return json({ ok: false, error: 'Artículo no encontrado' }, 404);
       }
@@ -326,6 +334,56 @@ async function handlePublicBlogStats(request, env, url, ctx) {
     const upd = await env.DB.prepare(sql).bind(row.id).first();
     if (ctx?.waitUntil) ctx.waitUntil(purgePublicCache(url.origin));
     return json({ ok: true, id: row.id, vistas: Number(upd?.vistas ?? row.vistas), likes: Number(upd?.likes ?? row.likes) });
+  }
+  return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
+async function handlePublicNoticiaStats(request, env, url, ctx) {
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+  await prepararBaseD1(env.DB);
+
+  if (request.method === 'GET') {
+    const id = String(url.searchParams.get('id') || '').trim().slice(0, 80);
+    if (!id) {
+      const { results } = await env.DB.prepare(`SELECT id, MAX(likes) AS likes FROM noticias GROUP BY id`).all();
+      const stats = Object.fromEntries((results || []).map((r) => [r.id, { id: r.id, likes: Number(r.likes || 0) }]));
+      return json({ ok: true, stats });
+    }
+    const row = await env.DB.prepare(`SELECT id, MAX(likes) AS likes FROM noticias WHERE id = ? GROUP BY id`).bind(id).first();
+    return json({ ok: true, id, likes: Number(row?.likes || 0) });
+  }
+
+  if (request.method === 'POST') {
+    if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+    const body = await request.json().catch(() => null);
+    const rawId = String(body?.id || '').trim().slice(0, 80);
+    const accion = String(body?.accion || '').trim().toLowerCase();
+    if (!rawId || !['like', 'unlike'].includes(accion)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
+
+    let row = await env.DB.prepare(`SELECT id, likes FROM noticias WHERE id = ? LIMIT 1`).bind(rawId).first();
+    if (!row) {
+      const seed = (Array.isArray(noticiasSemilla) ? noticiasSemilla : []).find((n) => n?.id === rawId);
+      if (seed) {
+        await guardarNoticiaD1(env.DB, { ...seed, likes: 0 });
+        row = { id: rawId, likes: 0 };
+      } else if (esHostLocal(url.host)) {
+        const nowIso = ahoraUtc();
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO noticias (id, lang, likes, pin, activo, estado, titulo, creado, actualizado) VALUES (?, 'es', 0, 0, 1, 'activo', ?, ?, ?)`
+        ).bind(rawId, String(body?.titulo || rawId).slice(0, 160), nowIso, nowIso).run();
+        row = { id: rawId, likes: 0 };
+      } else {
+        return json({ ok: false, error: 'Noticia no encontrada' }, 404);
+      }
+    }
+
+    const sql = accion === 'like'
+      ? `UPDATE noticias SET likes = COALESCE(likes, 0) + 1 WHERE id = ?`
+      : `UPDATE noticias SET likes = MAX(0, COALESCE(likes, 0) - 1) WHERE id = ?`;
+    await env.DB.prepare(sql).bind(rawId).run();
+    const upd = await env.DB.prepare(`SELECT MAX(likes) AS likes FROM noticias WHERE id = ?`).bind(rawId).first();
+    if (ctx?.waitUntil) ctx.waitUntil(purgePublicCache(url.origin));
+    return json({ ok: true, id: rawId, likes: Number(upd?.likes ?? row.likes) });
   }
   return json({ ok: false, error: 'Method Not Allowed' }, 405);
 }
@@ -481,11 +539,11 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
       return json({ ok: true, items: armarServiciosDesdeFilas(results || []) });
     }
     if (recurso === 'blogs') {
-      const { results } = await env.DB.prepare(`SELECT * FROM blogs WHERE tipo = 'blog' ORDER BY pin DESC, creado DESC`).all();
+      const { results } = await env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`).all();
       return json({ ok: true, items: (results || []).map(filaBlogAPost) });
     }
     if (recurso === 'noticias') {
-      const { results } = await env.DB.prepare(`SELECT * FROM blogs WHERE tipo = 'noticia' ORDER BY pin DESC, actualizado DESC`).all();
+      const { results } = await env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`).all();
       return json({ ok: true, items: armarNoticiasDesdeFilas(results || []) });
     }
   }
@@ -496,10 +554,11 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     const guardarFn = { negocio: guardarNegocioD1, servicios: guardarServicioD1, blogs: guardarBlogD1, noticias: guardarNoticiaD1 }[recurso];
     if (!guardarFn) return json({ ok: false, error: 'Recurso no soportado' }, 400);
 
+    const tz = request.cf?.timezone || '';
     const lista = Array.isArray(body.items) ? body.items : [body.datos || body];
     const resultados = [];
     for (const item of lista) {
-      if (item && typeof item === 'object') resultados.push(await guardarFn(env.DB, item, gestor.uid));
+      if (item && typeof item === 'object') resultados.push(await guardarFn(env.DB, item, gestor.uid, tz));
     }
     await purgePublicCache(url.origin);
     return json({ ok: true, datos: resultados[0] || null, total: resultados.length });
@@ -510,8 +569,8 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
     if (recurso === 'negocio') return json({ ok: false, error: 'No se puede eliminar negocio principal' }, 400);
     if (recurso === 'servicios') await env.DB.prepare(`DELETE FROM servicios WHERE id = ?`).bind(id).run();
-    else if (recurso === 'noticias') await env.DB.prepare(`DELETE FROM blogs WHERE tipo = 'noticia' AND (id = ? OR lang_id = ?)`).bind(id, id).run();
-    else if (recurso === 'blogs') await env.DB.prepare(`DELETE FROM blogs WHERE id = ?`).bind(id).run();
+    else if (recurso === 'noticias') await env.DB.prepare(`DELETE FROM noticias WHERE id = ?`).bind(id).run();
+    else if (recurso === 'blogs') await env.DB.prepare(`DELETE FROM blogs WHERE id = ? OR postId = ?`).bind(id, id).run();
     await purgePublicCache(url.origin);
     return json({ ok: true, id });
   }
@@ -713,6 +772,7 @@ export default {
     if (path === '/api/ai') return handlePublicAi(request, env, url);
     if (path === '/api/public/psicologiawii') return handlePublicBootstrap(request, env, url, ctx);
     if (path === '/api/public/blogs/stats') return handlePublicBlogStats(request, env, url, ctx);
+    if (path === '/api/public/noticias/stats') return handlePublicNoticiaStats(request, env, url, ctx);
     if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
     if (path === '/api/public/citas' || path === '/api/public/cita-solicitud') return handlePublicCitaSolicitud(request, env, url);
 

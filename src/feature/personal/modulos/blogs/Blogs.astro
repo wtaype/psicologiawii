@@ -3,7 +3,7 @@
 // Módulo Oficial de Blogs en Personal Backoffice
 // Redactor Amplio por Defecto + Tab de Publicaciones
 import { datosNegocio } from '@/negocio.js';
-import blogCss from '../../../blogs/blog.css?inline';
+import postCss from '../../../blogs/post.css?inline';
 
 interface Props {
   esActivo?: boolean;
@@ -13,8 +13,8 @@ const { esActivo = true } = Astro.props;
 const autorPorDefecto = datosNegocio.especialista || datosNegocio.nombre || 'Autor';
 ---
 
-<!-- Inyección de estilos de lectura del Feature Blog para Vista Previa 100% fiel -->
-<style is:global set:html={blogCss}></style>
+<!-- Inyección de estilos de lectura del Artículo para Vista Previa 100% fiel -->
+<style is:global set:html={postCss}></style>
 
 <section class={`ps-panel ${esActivo ? 'active' : ''}`} id="panel-blogs">
   <div class="bl-admin-shell">

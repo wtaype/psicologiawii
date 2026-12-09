@@ -1,83 +1,67 @@
 // src/feature/personal/modulos/blogs/dataBlogs.js
-// 🎯 Gestor Canónico Local-First para Módulo Blogs
-// Fuente Canónica: Semilla src/semillas/blogs.js · Local-First (0ms)
-import { getls, savels } from '@widev';
+// 🎯 Gestor Canónico Local-First para Módulo Blogs (100% camelCase · UUID id + postId 10001+ · 0 HTML duplicado)
+import { getls, savels, ahoraUtc, toIsoUtc, hoySlash } from '@widev';
 import blogsSemilla from '@semillas/blogs.js';
-import { slugify, countWords, mdToHtml } from '../../../blogs/lib/procesarmd.js';
+import { slugify, countWords } from '../../../blogs/lib/procesarmd.js';
 import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
-import { datosNegocio, resolverUrlCompleta, arrayizarBlogs } from '@/negocio.js';
+import { datosNegocio, resolverUrlCompleta, arrayizarBlogs, STORAGE_KEY_BLOGS } from '@/negocio.js';
+
 export { resolverUrlCompleta, arrayizarBlogs };
 
-export const STORAGE_KEY = 'wi_blogs_data_v9';
-export const SEED_FP_KEY = 'wi_blogs_seed_fp';
+export const STORAGE_KEY = STORAGE_KEY_BLOGS;
+export const SEED_FP_KEY = 'wi_blogs_seed_fp_v10';
 export const BASE_POST_ID = 10001;
 
-// Normaliza un ID numérico de publicación sin ceros a la izquierda (10001+)
+let _memoriaBlogs = null;
+
+const cleanUid = (v = '') => String(v ?? '').trim().replace(/^admin(_sofia)?$/i, '');
+
+const toArrayPipeOrComma = (val) => {
+  if (Array.isArray(val)) return val.map((x) => String(x || '').trim()).filter(Boolean);
+  if (typeof val === 'string' && val.trim()) {
+    const sep = val.includes('|') ? '|' : ',';
+    return val.split(sep).map((x) => x.trim()).filter(Boolean);
+  }
+  return [];
+};
+
 export function normalizarIdPost(raw = '') {
   const s = String(raw || '').trim();
   if (!s) return '';
   if (/^\d+$/.test(s)) {
     const n = parseInt(s, 10);
-    if (!isNaN(n) && n > 0 && n < BASE_POST_ID && /^0+\d+$/.test(s)) {
-      return String(BASE_POST_ID + n - 1);
-    }
+    if (!isNaN(n) && n > 0 && n < BASE_POST_ID && /^0+\d+$/.test(s)) return String(BASE_POST_ID + n - 1);
     return String(n);
   }
   return s;
 }
 
-// Memoria volátil en sesión
-let _memoriaBlogs = null;
-
-/**
- * Genera un UID alfanumérico único para el cluster de traducción (estilo Firebase push ID)
- * ej: "cl_k7b9mX2pLq9v1Rt3Wz"
- */
 export function generarClusterUid() {
-  const timestamp = Date.now().toString(36);
-  const randomPart = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 8);
-  return `cl_${timestamp}_${randomPart}`;
+  return `cl_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
 }
 
-/**
- * Genera el siguiente ID numérico único desde 10001 (ej: "10001", "10002")
- * Evita ceros a la izquierda que Excel o planillas eliminan automáticamente.
- */
 export function generarSiguientePostId(blogs = []) {
   const lista = (blogs && blogs.length) ? blogs : (obtenerBlogs() || []);
-  const nums = lista
-    .map(b => parseInt(b.postId || b.id, 10))
-    .filter(n => !isNaN(n) && n >= BASE_POST_ID);
-  const max = nums.length > 0 ? Math.max(...nums) : (BASE_POST_ID - 1);
-  return String(max + 1);
+  const nums = lista.map((b) => parseInt(b.postId || b.id, 10)).filter((n) => !isNaN(n) && n >= BASE_POST_ID);
+  return String((nums.length ? Math.max(...nums) : BASE_POST_ID - 1) + 1);
 }
 export const generarSiguienteBlogId = generarSiguientePostId;
 
-/**
- * Valida si un ID numérico (desde 10001, sin ceros a la izquierda) está disponible
- */
-export function validarDisponibilidadPostId(candidateId = '', postActualId = '') {
+export function validarDisponibilidadPostId(candidateId = '', actualUuidOrPostId = '') {
   const limpia = String(candidateId || '').trim();
-  if (!limpia) {
-    return { disponible: false, idNormalizado: '', mensaje: 'El ID no puede estar vacío.' };
-  }
-  if (!/^\d{1,8}$/.test(limpia)) {
-    return { disponible: false, idNormalizado: limpia, mensaje: 'El ID debe contener solo dígitos numéricos (ej: 10001).' };
-  }
+  if (!limpia) return { disponible: false, idNormalizado: '', mensaje: 'El ID no puede estar vacío.' };
+  if (!/^\d{1,8}$/.test(limpia)) return { disponible: false, idNormalizado: limpia, mensaje: 'El ID debe contener solo dígitos numéricos (ej: 10001).' };
   if (/^0/.test(limpia) || Number(limpia) < BASE_POST_ID) {
-    return {
-      disponible: false,
-      idNormalizado: limpia,
-      mensaje: `El ID debe comenzar desde ${BASE_POST_ID} sin ceros a la izquierda (compatible con Excel).`
-    };
+    return { disponible: false, idNormalizado: limpia, mensaje: `El ID debe comenzar desde ${BASE_POST_ID} sin ceros a la izquierda.` };
   }
 
   const idNormalizado = String(parseInt(limpia, 10));
-  const blogs = obtenerBlogs();
-  const actualId = normalizarIdPost(postActualId);
-  const ocupado = blogs.find(b => {
-    const bId = normalizarIdPost(b.postId || b.id);
-    return bId === idNormalizado && bId !== actualId;
+  const actualKey = String(actualUuidOrPostId || '').trim();
+  const esUuid = Boolean(actualKey && !/^\d+$/.test(actualKey));
+  const ocupado = obtenerBlogs().find((b) => {
+    const bPostId = normalizarIdPost(b.postId);
+    if (bPostId !== idNormalizado) return false;
+    return esUuid ? b.id !== actualKey : bPostId !== normalizarIdPost(actualKey);
   });
 
   if (ocupado) {
@@ -88,183 +72,116 @@ export function validarDisponibilidadPostId(candidateId = '', postActualId = '')
       postExistente: ocupado
     };
   }
-
-  return {
-    disponible: true,
-    idNormalizado,
-    mensaje: `✓ ID ${idNormalizado} disponible.`
-  };
+  return { disponible: true, idNormalizado, mensaje: `✓ ID ${idNormalizado} disponible.` };
 }
 
 /**
- * Normaliza un artículo de blog al esquema unificado Workwii con postId desde 10001 y langId como Cluster UID alfanumérico
+ * Normaliza un artículo a las 24 columnas camelCase exactas de TABLA_BLOGS (0 HTML duplicado)
  */
 export function normalizarBlog(p = {}) {
-  const md = p.contenidoMD || p.contenido || '';
-  const wordsInfo = countWords(md);
-  const ahora = Date.now();
-  const fechaHoy = new Date().toISOString().split('T')[0].replace(/-/g, '/'); // YYYY/MM/DD
+  const md = String(p.contenidoMD || '').trim();
+  const { min } = countWords(md);
+  const nowIso = ahoraUtc();
 
-  const idRaw = p.postId || p.id;
-  const idFinal = idRaw ? normalizarIdPost(idRaw) : generarSiguientePostId(_memoriaBlogs || arrayizarBlogs(blogsSemilla) || []);
+  const rawPostId = p.postId || (/^\d+$/.test(String(p.id || '')) ? p.id : '');
+  const postId = rawPostId
+    ? normalizarIdPost(rawPostId)
+    : generarSiguientePostId(_memoriaBlogs || arrayizarBlogs(blogsSemilla) || []);
 
-  // Pre-renderizado HTML instantáneo para Web (0ms)
-  let html = p.contenido || '';
-  if (!html || !html.includes('<h2')) {
-    html = mdToHtml(md, p.lang || 'es');
-  }
+  const rawId = String(p.id || '').trim();
+  const seedMatch = blogsSemilla?.[postId];
+  const id = (rawId && rawId !== postId && !/^\d+$/.test(rawId))
+    ? rawId
+    : (seedMatch?.id && seedMatch.id !== postId ? seedMatch.id : crypto.randomUUID());
 
-  // Formato internacional de fecha YYYY/MM/DD
-  const publicadoISO = (p.publicado || fechaHoy).toString().replace(/-/g, '/');
-
-  // Normalización de keywords como array
-  let keywordsList = [];
-  if (Array.isArray(p.keywords)) {
-    keywordsList = p.keywords;
-  } else if (typeof p.keywords === 'string' && p.keywords.trim()) {
-    keywordsList = p.keywords.split(',').map(s => s.trim()).filter(Boolean);
-  } else if (p.metaSEO?.keywords) {
-    keywordsList = p.metaSEO.keywords.split(',').map(s => s.trim()).filter(Boolean);
-  } else if (Array.isArray(p.tags)) {
-    keywordsList = [...p.tags];
-  }
-
-  // Cluster UID compartido para versiones multilingües
-  const clusterUid = (p.langId && String(p.langId).trim()) ? String(p.langId).trim() : generarClusterUid();
-
-  // Autor y Categoría dinámicos (100% agnóstico y reutilizable para cualquier proyecto)
-  const autorDinamico = p.autor || datosNegocio.especialista || datosNegocio.nombre || 'Autor';
-  const categoriaDinamica = p.categoria || 'General';
-
-  // Estado canónico (Borrador vs Publicado)
+  const tags = toArrayPipeOrComma(p.tags);
+  const kwParsed = toArrayPipeOrComma(p.keywords?.length ? p.keywords : p.metaSEO?.keywords);
   const esBorrador = p.activo === false || p.estado === 'borrador';
 
   return {
-    id: String(idFinal),
-    postId: String(idFinal),
-    slug: slugify(p.slug || p.titulo || 'articulo'),
-    lang: p.lang || 'es',
-    langId: clusterUid,
-    estado: esBorrador ? 'borrador' : (p.estado || 'publicado'),
-    activo: !esBorrador,
+    id,
+    postId: String(postId),
+    likes: Number(p.likes || 0),
     pin: Boolean(p.pin),
-    userId: p.userId || '',
-    autor: autorDinamico,
-    titulo: p.titulo || 'Sin Título',
-    descripcion: p.descripcion || '',
-    categoria: categoriaDinamica,
+    vistas: Number(p.vistas || 0),
+    activo: !esBorrador,
+    estado: esBorrador ? 'borrador' : 'publicado',
+    lang: String(p.lang || 'es').trim(),
+    langId: String(p.langId || '').trim() || generarClusterUid(),
+    slug: slugify(p.slug || p.titulo || 'articulo'),
+    titulo: String(p.titulo || 'Sin Título').trim(),
+    categoria: String(p.categoria || 'General').trim(),
+    autor: String(p.autor || datosNegocio.especialista || datosNegocio.nombre || 'Autor').trim(),
+    descripcion: String(p.descripcion || '').trim(),
+    contenidoMD: md,
     imagen: p.imagen || '/smile.avif',
     imagenTop: p.imagenTop || p.imagen || '/smile.avif',
-    tags: Array.isArray(p.tags) ? p.tags : [],
-    keywords: keywordsList,
-    vistas: Number(p.vistas || 0),
-    likes: Number(p.likes || 0),
-    lecturaTM: p.lecturaTM || `${wordsInfo.min} min`,
-    creado: typeof p.creado === 'number' ? p.creado : ahora,
-    publicado: publicadoISO,
-    actualizado: typeof p.actualizado === 'number' ? p.actualizado : ahora,
-    contenido: html,
-    contenidoMD: md
+    tags,
+    keywords: kwParsed.length ? kwParsed : [...tags],
+    lecturaTM: p.lecturaTM || `${min} min`,
+    publicado: String(p.publicado || hoySlash()).replace(/-/g, '/'),
+    userId: cleanUid(p.userId),
+    creado: toIsoUtc(p.creado, nowIso),
+    actualizado: toIsoUtc(p.actualizado, nowIso)
   };
 }
 
-/**
- * Calcula la huella única de las semillas para auto-detección instantánea de cambios en blogs.json
- */
 function calcularSeedFingerprint() {
   try {
-    const keys = Object.keys(blogsSemilla || {}).sort();
-    return keys.map(k => `${k}:${blogsSemilla[k]?.actualizado || blogsSemilla[k]?.creado || ''}:${blogsSemilla[k]?.activo}:${blogsSemilla[k]?.estado || ''}`).join('|');
-  } catch(e) {
-    return 'seed_v1';
+    return Object.keys(blogsSemilla || {}).sort()
+      .map((k) => `${k}:${blogsSemilla[k]?.id || ''}:${blogsSemilla[k]?.actualizado || ''}:${blogsSemilla[k]?.activo}`)
+      .join('|');
+  } catch {
+    return 'seed_v10';
   }
 }
 
-/**
- * Obtiene todos los artículos (Local-First con auto-detección de cambios en semillas)
- */
 export function obtenerBlogs(force = false) {
   if (_memoriaBlogs && !force) return _memoriaBlogs;
 
   const currentSeedFp = calcularSeedFingerprint();
   const semillas = arrayizarBlogs(blogsSemilla).map(normalizarBlog);
-  const seedIdsSet = new Set(semillas.map(s => String(s.postId || s.id)));
+  const seedPostIds = new Set(semillas.map((s) => s.postId));
 
   if (!force) {
     try {
       if (typeof localStorage !== 'undefined') localStorage.removeItem('wi_blogs_data_v8');
-      const storedSeedFp = getls(SEED_FP_KEY);
-      const local = getls(STORAGE_KEY);
-      const listaLocal = arrayizarBlogs(local);
+      const storedFp = getls(SEED_FP_KEY);
+      const listaLocal = arrayizarBlogs(getls(STORAGE_KEY));
 
       if (listaLocal.length > 0) {
-        // Si la huella de la semilla coincide, usar caché local (0ms)
-        if (storedSeedFp === currentSeedFp) {
+        if (storedFp === currentSeedFp) {
           _memoriaBlogs = listaLocal.map(normalizarBlog);
           return _memoriaBlogs;
         }
-
-        // Reconciliación automática ante cambios en semillas:
-        // 1. Conservar semillas frescas actuales (respetando métricas reales si ya existían en local)
-        const listaReconciliada = [];
-        semillas.forEach(s => {
-          const id = String(s.postId || s.id);
-          const localMatch = listaLocal.find(l => normalizarIdPost(l.postId || l.id) === id);
-          if (localMatch) {
-            listaReconciliada.push(normalizarBlog({
-              ...s,
-              vistas: localMatch.vistas !== undefined ? localMatch.vistas : s.vistas,
-              likes: localMatch.likes !== undefined ? localMatch.likes : s.likes
-            }));
-          } else {
-            listaReconciliada.push(s);
-          }
+        const reconciliada = semillas.map((s) => {
+          const hit = listaLocal.find((l) => l.id === s.id || normalizarIdPost(l.postId || l.id) === s.postId);
+          return hit ? normalizarBlog({ ...s, id: hit.id && !/^\d+$/.test(String(hit.id)) ? hit.id : s.id, vistas: hit.vistas ?? s.vistas, likes: hit.likes ?? s.likes }) : s;
         });
-
-        // 2. Conservar posts creados/traducidos por el usuario que no son la semilla retirada
-        listaLocal.forEach(l => {
-          const rawId = String(l.postId || l.id || '');
-          const normId = normalizarIdPost(rawId);
-          if (rawId === '00000002' || l.slug === 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution') return;
-          if (!seedIdsSet.has(normId)) {
-            listaReconciliada.push(normalizarBlog(l));
-          }
+        listaLocal.forEach((l) => {
+          const pId = normalizarIdPost(l.postId || l.id || '');
+          if (!seedPostIds.has(pId)) reconciliada.push(normalizarBlog(l));
         });
-
-        _memoriaBlogs = listaReconciliada;
+        _memoriaBlogs = reconciliada;
         savels(STORAGE_KEY, _memoriaBlogs);
         savels(SEED_FP_KEY, currentSeedFp);
         return _memoriaBlogs;
       }
-    } catch (e) {
-      console.warn('[dataBlogs] Error al leer localStorage:', e);
-    }
+    } catch {}
   }
 
-  // Fallback o carga inicial forzada
   _memoriaBlogs = semillas;
   savels(STORAGE_KEY, _memoriaBlogs);
   savels(SEED_FP_KEY, currentSeedFp);
   return _memoriaBlogs;
 }
 
-/**
- * Sincroniza y recarga forzosamente los artículos desde el archivo JSON de semillas
- */
-export function sincronizarConSemilla() {
-  return obtenerBlogs(true);
-}
+export const sincronizarConSemilla = () => obtenerBlogs(true);
 
-/**
- * Sincroniza la lista local con filas vivas provenientes de Cloudflare D1
- * para asegurar vistas, likes y traducciones 100% reales.
- */
 export function reconciliarBlogsDesdeD1(itemsD1 = []) {
   if (!Array.isArray(itemsD1) || itemsD1.length === 0) return obtenerBlogs();
-  const limpios = itemsD1
-    .filter(item => item && item.slug !== 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution')
-    .map(normalizarBlog);
-  if (limpios.length === 0) return obtenerBlogs();
+  const limpios = itemsD1.filter(Boolean).map(normalizarBlog);
+  if (!limpios.length) return obtenerBlogs();
   _memoriaBlogs = limpios;
   savels(STORAGE_KEY, _memoriaBlogs);
   if (typeof window !== 'undefined') {
@@ -273,43 +190,31 @@ export function reconciliarBlogsDesdeD1(itemsD1 = []) {
   return _memoriaBlogs;
 }
 
-/**
- * Guarda o actualiza un artículo de blog
- */
+const findPostIdx = (blogs, keyId = '', postId = '') =>
+  blogs.findIndex((b) => (keyId && b.id === keyId) || (postId && b.postId === postId && (!keyId || /^\d+$/.test(keyId))));
+
 export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
-  const blogs = obtenerBlogs();
-  const normalizado = normalizarBlog(blogData);
-  normalizado.actualizado = Date.now();
+  const blogs = [...obtenerBlogs()];
+  const candidatePostId = normalizarIdPost(blogData.postId || (/^\d+$/.test(String(blogData.id || '')) ? blogData.id : ''));
+  const idx = findPostIdx(blogs, String(blogData.id || ''), candidatePostId);
+  const prev = idx >= 0 ? blogs[idx] : null;
 
-  const idx = blogs.findIndex(b => b.id === normalizado.id || (normalizado.id && b.slug === normalizado.slug && b.id !== normalizado.id));
+  const normalizado = normalizarBlog({
+    ...prev,
+    ...blogData,
+    id: (prev?.id && !/^\d+$/.test(prev.id)) ? prev.id : blogData.id,
+    postId: candidatePostId || prev?.postId,
+    vistas: blogData.vistas ?? prev?.vistas ?? 0,
+    likes: blogData.likes ?? prev?.likes ?? 0,
+    publicado: blogData.publicado || prev?.publicado || hoySlash(),
+    creado: prev?.creado || blogData.creado || ahoraUtc(),
+    actualizado: ahoraUtc()
+  });
 
-  let actualizados;
-  if (idx >= 0) {
-    const prev = blogs[idx];
-    // Conservar métricas reales cuando el editor guarda contenido sin incluir vistas/likes
-    if (blogData.vistas === undefined) normalizado.vistas = Number(prev.vistas || 0);
-    if (blogData.likes === undefined) normalizado.likes = Number(prev.likes || 0);
-    blogs[idx] = { ...prev, ...normalizado };
-    actualizados = [...blogs];
-  } else {
-    actualizados = [normalizado, ...blogs];
-  }
+  if (idx >= 0) blogs[idx] = normalizado;
+  else blogs.unshift(normalizado);
+  _memoriaBlogs = blogs;
 
-  _memoriaBlogs = actualizados;
-
-  // Sincronización del Cluster de Traducción (langId compartido entre idiomas)
-  if (normalizado.langId) {
-    const postHermano = actualizados.find(b => (b.id === normalizado.langId || b.postId === normalizado.langId) && b.id !== normalizado.id);
-    if (postHermano) {
-      const targetClusterUid = (postHermano.langId && postHermano.langId.startsWith('cl_'))
-        ? postHermano.langId
-        : ((normalizado.langId && normalizado.langId.startsWith('cl_')) ? normalizado.langId : generarClusterUid());
-      normalizado.langId = targetClusterUid;
-      postHermano.langId = targetClusterUid;
-    }
-  }
-
-  // Sincronización universal (Fase 1: Vista 0ms + D1 · Fase 2: Smart Dock Redeploy)
   await actualizarCentral({
     modulo: 'blogs',
     coleccion: 'blogs',
@@ -317,7 +222,7 @@ export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
     storageKey: STORAGE_KEY,
     evento: 'wi:blogs-actualizado',
     datos: normalizado,
-    listaStorage: actualizados,
+    listaStorage: blogs,
     redeploy: true,
     forzarWrite: Boolean(forzarWrite),
     mensajeExito: `Artículo "${normalizado.titulo}" ${normalizado.activo ? 'publicado' : 'guardado'} con éxito`
@@ -326,20 +231,17 @@ export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
   return normalizado;
 }
 
-/**
- * Elimina un artículo por su ID
- */
-export function eliminarBlog(id) {
+export function eliminarBlog(idOrPostId) {
   const blogs = obtenerBlogs();
-  const filtrados = blogs.filter(b => b.id !== id);
-  const hermanoIdx = filtrados.findIndex(b => b.langId === id);
-  if (hermanoIdx >= 0) filtrados[hermanoIdx].langId = null;
+  const target = blogs.find((b) => b.id === idOrPostId || b.postId === idOrPostId);
+  const docId = target?.id || idOrPostId;
+  const filtrados = blogs.filter((b) => b.id !== docId);
   _memoriaBlogs = filtrados;
 
   eliminarCentral({
     modulo: 'blogs',
     coleccion: 'blogs',
-    docId: id,
+    docId,
     storageKey: STORAGE_KEY,
     evento: 'wi:blogs-actualizado',
     listaActualizada: filtrados,
@@ -351,83 +253,43 @@ export function eliminarBlog(id) {
   return filtrados;
 }
 
-/**
- * Cambia el estado publicado/borrador de un artículo
- */
 export function toggleActivoBlog(id) {
-  const blogs = obtenerBlogs();
-  const post = blogs.find(b => b.id === id);
+  const post = obtenerBlogs().find((b) => b.id === id || b.postId === id);
   if (!post) return null;
-  post.activo = !post.activo;
-  post.estado = post.activo ? 'publicado' : 'borrador';
-  return guardarBlog(post);
+  const activo = !post.activo;
+  return guardarBlog({ ...post, activo, estado: activo ? 'publicado' : 'borrador' });
 }
 
-/**
- * Cambia el estado fijado (pin) de un artículo
- */
 export function togglePinBlog(id) {
-  const blogs = obtenerBlogs();
-  const post = blogs.find(b => b.id === id);
-  if (!post) return null;
-  post.pin = !post.pin;
-  return guardarBlog(post);
+  const post = obtenerBlogs().find((b) => b.id === id || b.postId === id);
+  return post ? guardarBlog({ ...post, pin: !post.pin }) : null;
 }
 
-/**
- * Vincula dos o más artículos a un mismo Cluster UID de traducción compartido
- */
-export function vincularPostsCluster(postAId, postBId) {
+export async function vincularPostsCluster(postAId, postBId) {
   const blogs = obtenerBlogs();
-  const postA = blogs.find(b => b.id === postAId || b.postId === postAId);
-  const postB = blogs.find(b => b.id === postBId || b.postId === postBId);
-  if (!postA || !postB) return false;
+  const postA = blogs.find((b) => b.id === postAId || b.postId === postAId);
+  const postB = blogs.find((b) => b.id === postBId || b.postId === postBId);
+  if (!postA || !postB) return '';
 
-  const clusterUid = (postA.langId && postA.langId.startsWith('cl_'))
+  const clusterUid = postA.langId?.startsWith('cl_')
     ? postA.langId
-    : ((postB.langId && postB.langId.startsWith('cl_')) ? postB.langId : generarClusterUid());
+    : (postB.langId?.startsWith('cl_') ? postB.langId : generarClusterUid());
 
-  postA.langId = clusterUid;
-  postB.langId = clusterUid;
-  savels(STORAGE_KEY, blogs);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: blogs }));
-  }
+  await guardarBlog({ ...postA, langId: clusterUid });
+  await guardarBlog({ ...postB, langId: clusterUid });
   return clusterUid;
 }
 
-/**
- * Desvincula un artículo de su cluster, asignándole un nuevo cluster UID propio
- */
-export function desvincularPostCluster(postId) {
-  const blogs = obtenerBlogs();
-  const post = blogs.find(b => b.id === postId || b.postId === postId);
+export async function desvincularPostCluster(postId) {
+  const post = obtenerBlogs().find((b) => b.id === postId || b.postId === postId);
   if (!post) return null;
-
-  post.langId = generarClusterUid();
-  savels(STORAGE_KEY, blogs);
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: blogs }));
-  }
-  return post.langId;
+  const nuevo = generarClusterUid();
+  await guardarBlog({ ...post, langId: nuevo });
+  return nuevo;
 }
 
-/**
- * Obtiene los artículos en idiomas opuestos al idioma actual para vincular
- */
-export function obtenerPostsOpuestos(langActual = 'es') {
-  const blogs = obtenerBlogs();
-  return blogs.filter(b => (b.lang || 'es') !== langActual);
-}
+export const obtenerPostsOpuestos = (langActual = 'es') =>
+  obtenerBlogs().filter((b) => (b.lang || 'es') !== langActual);
 
-/**
- * Exporta el catálogo en formato Map u Objeto para fácil integración
- */
-export function exportarBlogsMap() {
-  const blogs = obtenerBlogs();
-  const mapa = {};
-  blogs.forEach(b => {
-    mapa[b.id] = b;
-  });
-  return mapa;
-}
+export const exportarBlogsMap = () =>
+  Object.fromEntries(obtenerBlogs().map((b) => [b.id, b]));

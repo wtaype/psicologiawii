@@ -2,6 +2,10 @@
 export const noticiasSemilla = [
   {
     "id": "nt-01-salud-emocional",
+    "likes": 0,
+    "pin": true,
+    "activo": true,
+    "estadoTipo": "activo",
     "titulo": {
       "es": "Campaña de Salud Emocional & Primera Consulta",
       "en": "Emotional Health Campaign & First Consultation"
@@ -14,15 +18,12 @@ export const noticiasSemilla = [
       "es": "Publicado oct 28",
       "en": "Published Oct 28"
     },
-    "fechaInicio": "2026-10-28",
-    "fechaFin": "2026-12-31",
+    "fechaInicio": "2026/10/28",
+    "fechaFin": "2026/12/31",
     "estado": {
       "es": "Vigente · Presencial y Online",
       "en": "Active · In-Person & Online"
     },
-    "estadoTipo": "activo",
-    "activo": true,
-    "pin": true,
     "flyerImg": "/imgwii/psicologa-sofia-consulta.webp",
     "thumbImg": "/imgwii/psicologa-sofia-consulta.webp",
     "descripcion": {
@@ -33,11 +34,16 @@ export const noticiasSemilla = [
       "es": "¡Hola Lic. Sofía! Vi la novedad sobre la Campaña de Salud Emocional y deseo agendar mi primera consulta.",
       "en": "Hello Lic. Sofía! I saw the Emotional Health Campaign news and would like to schedule my consultation."
     },
-    "creado": 1792984000000,
-    "actualizado": 1792984000000
+    "userId": "",
+    "creado": "2026-10-28T14:00:00Z",
+    "actualizado": "2026-10-28T14:00:00Z"
   },
   {
     "id": "nt-02-terapia-ingles-expats",
+    "likes": 0,
+    "pin": false,
+    "activo": true,
+    "estadoTipo": "activo",
     "titulo": {
       "es": "Psychological Therapy in English (Online & In-Person)",
       "en": "Psychological Therapy in English (Online & In-Person)"
@@ -50,15 +56,12 @@ export const noticiasSemilla = [
       "es": "Publicado nov 12",
       "en": "Published Nov 12"
     },
-    "fechaInicio": "2026-11-12",
-    "fechaFin": "2026-12-31",
+    "fechaInicio": "2026/11/12",
+    "fechaFin": "2026/12/31",
     "estado": {
       "es": "Disponible · Expats & Tourists",
       "en": "Available · Expats & Tourists"
     },
-    "estadoTipo": "activo",
-    "activo": true,
-    "pin": false,
     "flyerImg": "/imgwii/cartel-consultorio.webp",
     "thumbImg": "/imgwii/cartel-consultorio.webp",
     "descripcion": {
@@ -69,11 +72,16 @@ export const noticiasSemilla = [
       "es": "Hello Lic. Sofía! I'm interested in booking a Psychological Therapy session in English.",
       "en": "Hello Lic. Sofía! I'm interested in booking a Psychological Therapy session in English."
     },
-    "creado": 1792960000000,
-    "actualizado": 1792960000000
+    "userId": "",
+    "creado": "2026-11-12T14:00:00Z",
+    "actualizado": "2026-11-12T14:00:00Z"
   },
   {
     "id": "nt-03-certificado-apoyo-emocional",
+    "likes": 0,
+    "pin": false,
+    "activo": true,
+    "estadoTipo": "activo",
     "titulo": {
       "es": "Certificado Clínico de Apoyo Emocional (Mascotas ESA)",
       "en": "Emotional Support Animal (ESA) Official Certificate"
@@ -86,15 +94,12 @@ export const noticiasSemilla = [
       "es": "Publicado nov 12",
       "en": "Published Nov 12"
     },
-    "fechaInicio": "2026-11-12",
-    "fechaFin": "2026-12-31",
+    "fechaInicio": "2026/11/12",
+    "fechaFin": "2026/12/31",
     "estado": {
       "es": "Vigente · Español / English",
       "en": "Active · Bilingual Document"
     },
-    "estadoTipo": "activo",
-    "activo": true,
-    "pin": false,
     "flyerImg": "/imgwii/terapeuta-notas.webp",
     "thumbImg": "/imgwii/terapeuta-notas.webp",
     "descripcion": {
@@ -105,11 +110,16 @@ export const noticiasSemilla = [
       "es": "¡Hola Lic. Sofía! Deseo consultar los requisitos para el Certificado de Apoyo Emocional para mi mascota.",
       "en": "Hello Lic. Sofía! I would like details on getting an Emotional Support Animal (ESA) certificate."
     },
-    "creado": 1792940000000,
-    "actualizado": 1792940000000
+    "userId": "",
+    "creado": "2026-11-11T14:00:00Z",
+    "actualizado": "2026-11-11T14:00:00Z"
   },
   {
     "id": "nt-04-taller-parejas",
+    "likes": 0,
+    "pin": false,
+    "activo": true,
+    "estadoTipo": "activo",
     "titulo": {
       "es": "Taller Vivencial: Vínculos Fuertes y Comunicación en Pareja",
       "en": "Couples Workshop: Strong Bonds & Communication"
@@ -122,15 +132,12 @@ export const noticiasSemilla = [
       "es": "Publicado oct 27",
       "en": "Published Oct 27"
     },
-    "fechaInicio": "2026-10-27",
-    "fechaFin": "2026-12-31",
+    "fechaInicio": "2026/10/27",
+    "fechaFin": "2026/12/31",
     "estado": {
       "es": "Activo · Sábados",
       "en": "Active · Saturdays"
     },
-    "estadoTipo": "activo",
-    "activo": true,
-    "pin": false,
     "flyerImg": "/imgwii/pareja-terapia.webp",
     "thumbImg": "/imgwii/pareja-terapia.webp",
     "descripcion": {
@@ -141,8 +148,9 @@ export const noticiasSemilla = [
       "es": "¡Hola Lic. Sofía! Deseo inscribirme en el Taller de Parejas que vi en la sección de Noticias.",
       "en": "Hello Lic. Sofía! I want to enroll in the Couples Workshop from your News section."
     },
-    "creado": 1792920000000,
-    "actualizado": 1792920000000
+    "userId": "",
+    "creado": "2026-10-27T14:00:00Z",
+    "actualizado": "2026-10-27T14:00:00Z"
   }
 ];
 export default noticiasSemilla;

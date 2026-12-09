@@ -2,7 +2,7 @@
 // wiGaleria v2.2 — Visor de Imágenes estilo Picasa autocontenido y responsivo
 // Inyección dinámica de CSS adaptado de workwii-web con animaciones de rebote (pop) y soporte táctil
 
-import { abrirModal } from './modales.js';
+import { abrirModal, cerrarModal } from './modales.js';
 
 // Variables del estado
 let _built = false;
@@ -328,6 +328,7 @@ export function wiGaleria(selector, opts = {}) {
     destroy: () => {
       document.removeEventListener('click', clickHandler);
       obs.disconnect();
+      cerrarModal('wi_img_modal');
     }
   };
 }

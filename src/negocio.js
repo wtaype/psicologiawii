@@ -287,14 +287,16 @@ export function normalizarNoticiaFirestore(docRaw = {}) {
     };
   };
 
+  const nowUtc = new Date().toISOString().slice(0, 19) + 'Z';
   return {
     id,
+    likes: Number(item.likes ?? 0),
     titulo: toMap(item.titulo, 'Campaña Activa', 'Active Campaign'),
     badge: toMap(item.badge, 'Noticia', 'Ad'),
     fecha: toMap(item.fecha, 'Reciente', 'Recent'),
     estado: toMap(item.estado, 'Activo', 'Active'),
-    fechaInicio: item.fechaInicio || '',
-    fechaFin: item.fechaFin || '',
+    fechaInicio: (item.fechaInicio || '').replace(/-/g, '/'),
+    fechaFin: (item.fechaFin || '').replace(/-/g, '/'),
     estadoTipo: item.estadoTipo || 'activo',
     activo: Boolean(item.activo ?? true),
     pin: Boolean(item.pin ?? false),
@@ -305,11 +307,13 @@ export function normalizarNoticiaFirestore(docRaw = {}) {
     thumbImg: item.thumbImg || item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
     descripcion: toMap(item.descripcion, '', ''),
     wsMsg: toMap(item.wsMsg, 'Hola Lic. Sofía, vi el noticia en su portal web y deseo coordinar una consulta.', 'Hello Lic. Sofia, I saw the ad on your website and would like to arrange a consultation.'),
-    creado: item.creado || Date.now(),
-    actualizado: item.actualizado || Date.now(),
-    userId: item.userId || 'admin_sofia'
+    creado: item.creado || nowUtc,
+    actualizado: item.actualizado || nowUtc,
+    userId: (item.userId && item.userId !== 'admin' && item.userId !== 'admin_sofia') ? item.userId : ''
   };
 }
+
+const toSortMs = (v) => (typeof v === 'number' ? v : (Date.parse(v) || Number(v) || 0));
 
 export function ordenarNoticias(lista = []) {
   if (!Array.isArray(lista)) return [];
@@ -317,9 +321,7 @@ export function ordenarNoticias(lista = []) {
     const pinA = Boolean(a.pin);
     const pinB = Boolean(b.pin);
     if (pinA !== pinB) return pinB ? 1 : -1;
-    const timeB = Number(b.actualizado || b.creado || 0);
-    const timeA = Number(a.actualizado || a.creado || 0);
-    return timeB - timeA;
+    return toSortMs(b.actualizado || b.creado) - toSortMs(a.actualizado || a.creado);
   });
 }
 
@@ -391,25 +393,7 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
         _noticiasBuildFirestore = ordenarNoticias(data.noticias.map(d => normalizarNoticiaFirestore(d)));
       }
       if (Array.isArray(data.blogs)) {
-        const activos = data.blogs
-          .filter(b => b && b.id !== '00000002' && b.slug !== 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution')
-          .map(b => {
-            const esSemilla = b.slug === 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos';
-            if ((b.id === '00000001' || b.id === '10001') && esSemilla && Number(b.actualizado || 0) < 1796699740000) {
-              return {
-                ...b,
-                id: '10001',
-                postId: '10001',
-                estado: 'borrador',
-                activo: false,
-                vistas: Number(b.vistas || 0) >= 1240 ? Number(b.vistas) - 1240 : Number(b.vistas || 0),
-                likes: Number(b.likes || 0) >= 185 ? Number(b.likes) - 185 : Number(b.likes || 0)
-              };
-            }
-            return b;
-          })
-          .filter(b => b.activo !== false);
-        _blogsBuildFirestore = activos;
+        _blogsBuildFirestore = data.blogs.filter(b => b && b.activo !== false);
       }
 
       if (typeof window !== 'undefined') {

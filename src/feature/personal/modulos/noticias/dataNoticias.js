@@ -1,50 +1,50 @@
 // src/feature/personal/modulos/noticias/dataNoticias.js
-// 🎯 Gestor Local-First y de Negocio para Módulo de Noticias en Backoffice
-// Cascada de 3 niveles: D1 (/api/public/psicologiawii) -> LocalStorage -> Semilla (noticias.json) -> []
-import { getls, savels } from '@widev';
+// 🎯 Gestor Local-First para Módulo Noticias (100% camelCase · likes + fechas ISO UTC limpias · 0 'admin')
+import { getls, savels, ahoraUtc, toIsoUtc } from '@widev';
 import noticiasSemilla from '@semillas/noticias.js';
 import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
-import { ordenarNoticias } from '@/negocio.js';
+import { ordenarNoticias, resolverUrlCompleta, STORAGE_KEY_NOTICIAS, COLECCION_NOTICIAS } from '@/negocio.js';
 
-export { ordenarNoticias };
-
-export const STORAGE_KEY = 'wi_noticias';
-export const COLECCION_NOTICIAS = 'noticias';
+export { ordenarNoticias, resolverUrlCompleta, COLECCION_NOTICIAS };
+export const STORAGE_KEY = STORAGE_KEY_NOTICIAS;
 
 let _memoriaNoticias = null;
 
-export function normalizarNoticia(ad = {}) {
-  const getBilingue = (obj, propEs, propEn, defEs = '', defEn = '') => {
-    if (obj && typeof obj === 'object') {
-      return {
-        es: obj.es || defEs,
-        en: obj.en || defEn || obj.es || defEs
-      };
-    }
-    return {
-      es: propEs || String(obj || defEs),
-      en: propEn || defEn || propEs || String(obj || defEs)
-    };
-  };
+const cleanUid = (v = '') => String(v ?? '').trim().replace(/^admin(_sofia)?$/i, '');
 
+const toBilingue = (obj, propEs, propEn, defEs = '', defEn = '') =>
+  (obj && typeof obj === 'object')
+    ? { es: obj.es || defEs, en: obj.en || defEn || obj.es || defEs }
+    : { es: propEs || String(obj || defEs), en: propEn || defEn || propEs || String(obj || defEs) };
+
+export function normalizarNoticia(ad = {}) {
+  const nowIso = ahoraUtc();
+  const estadoTipo = ad.estadoTipo || (ad.activo === false ? 'finalizado' : 'activo');
   return {
-    id: ad.id || `nt-${Date.now()}`,
-    titulo: getBilingue(ad.titulo, ad.tituloEs, ad.tituloEn, 'Nueva Campaña', 'New Campaign'),
-    badge: getBilingue(ad.badge, ad.badgeEs, ad.badgeEn, 'Evaluación Clínica', 'Clinical Assessment'),
-    fecha: getBilingue(ad.fecha, ad.fechaEs, ad.fechaEn, 'Reciente', 'Recent'),
-    fechaInicio: ad.fechaInicio || '',
-    fechaFin: ad.fechaFin || '',
-    estado: getBilingue(ad.estado, ad.estadoEs, ad.estadoEn, 'Activo · En curso', 'Active · Ongoing'),
-    estadoTipo: ad.estadoTipo || (ad.activo ? 'activo' : 'finalizado'),
-    activo: Boolean(ad.activo ?? (ad.estadoTipo === 'activo' || ad.estadoTipo === 'vigente')),
+    id: String(ad.id || `nt_${crypto.randomUUID().slice(0, 8)}`).trim(),
+    likes: Number(ad.likes ?? 0),
     pin: Boolean(ad.pin ?? false),
+    activo: Boolean(ad.activo ?? (estadoTipo === 'activo' || estadoTipo === 'vigente')),
+    estadoTipo,
+    badge: toBilingue(ad.badge, ad.badgeEs, ad.badgeEn, 'Evaluación Clínica', 'Clinical Assessment'),
+    titulo: toBilingue(ad.titulo, ad.tituloEs, ad.tituloEn, 'Nueva Campaña', 'New Campaign'),
+    descripcion: toBilingue(ad.descripcion, ad.descEs, ad.descEn, '', ''),
     flyerImg: ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
     thumbImg: ad.thumbImg || ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
-    descripcion: getBilingue(ad.descripcion, ad.descEs, ad.descEn, '', ''),
-    wsMsg: getBilingue(ad.wsMsg, ad.wsEs, ad.wsEn, 'Hola Lic. Sofía, vi el noticia y deseo agendar una consulta.', 'Hello Lic. Sofia, I saw the ad and would like to book a consultation.'),
-    creado: ad.creado || Date.now(),
-    actualizado: ad.actualizado || Date.now(),
-    userId: ad.userId || 'admin_sofia'
+    fecha: toBilingue(ad.fecha, ad.fechaEs, ad.fechaEn, 'Reciente', 'Recent'),
+    fechaInicio: String(ad.fechaInicio || '').replace(/-/g, '/'),
+    fechaFin: String(ad.fechaFin || '').replace(/-/g, '/'),
+    estado: toBilingue(ad.estado, ad.estadoEs, ad.estadoEn, 'Activo · En curso', 'Active · Ongoing'),
+    wsMsg: toBilingue(
+      ad.wsMsg,
+      ad.wsEs,
+      ad.wsEn,
+      'Hola Lic. Sofía, vi la campaña y deseo agendar una consulta.',
+      'Hello Lic. Sofia, I saw the campaign and would like to book a consultation.'
+    ),
+    userId: cleanUid(ad.userId),
+    creado: toIsoUtc(ad.creado, nowIso),
+    actualizado: toIsoUtc(ad.actualizado, nowIso)
   };
 }
 
@@ -52,45 +52,32 @@ export function obtenerNoticias(force = false) {
   if (_memoriaNoticias && !force) return ordenarNoticias(_memoriaNoticias);
 
   let listaFinal = [];
+  if (!force) {
+    try {
+      const raw = getls(STORAGE_KEY, null);
+      if (Array.isArray(raw) && raw.length > 0) listaFinal = raw.map(normalizarNoticia);
+    } catch {}
+  }
 
-  // 1. Revisar LocalStorage (0ms)
-  try {
-    const raw = getls(STORAGE_KEY, null);
-    if (Array.isArray(raw) && raw.length > 0) {
-      listaFinal = raw.map(normalizarNoticia);
-    }
-  } catch (e) {}
-
-  // 2. Cascada con Semillas Oficiales (noticias.json)
   const semillas = (Array.isArray(noticiasSemilla) ? noticiasSemilla : []).map(normalizarNoticia);
-
-  if (listaFinal.length === 0) {
+  if (!listaFinal.length) {
     listaFinal = [...semillas];
   } else {
-    // Fusión inteligente: Si semillas contiene noticias que faltan en LocalStorage (ej: nt-05, nt-06), incorporarlos
-    const idsExistentes = new Set(listaFinal.map((a) => a.id));
+    const ids = new Set(listaFinal.map((a) => a.id));
     let huboNuevos = false;
-    semillas.forEach((sem) => {
-      if (sem && sem.id && !idsExistentes.has(sem.id)) {
+    for (const sem of semillas) {
+      if (sem?.id && !ids.has(sem.id)) {
         listaFinal.push(sem);
         huboNuevos = true;
       }
-    });
-
-    if (huboNuevos) {
-      try {
-        savels(STORAGE_KEY, listaFinal);
-      } catch (e) {}
     }
+    if (huboNuevos) savels(STORAGE_KEY, listaFinal);
   }
 
   _memoriaNoticias = ordenarNoticias(listaFinal);
   return _memoriaNoticias;
 }
 
-/**
- * Consulta y reconcilia noticias desde D1 (/api/gestor/noticias o /api/public/psicologiawii)
- */
 export async function sincronizarNoticiasFirestore(forzar = false) {
   const remotosRaw = await leerD1('noticias');
   if (Array.isArray(remotosRaw) && remotosRaw.length > 0) {
@@ -99,8 +86,8 @@ export async function sincronizarNoticiasFirestore(forzar = false) {
   return obtenerNoticias(forzar);
 }
 
-export function guardarNoticias(lista) {
-  const normalizados = ordenarNoticias((lista || []).map(normalizarNoticia));
+export function guardarNoticias(lista = []) {
+  const normalizados = ordenarNoticias(lista.map(normalizarNoticia));
   _memoriaNoticias = normalizados;
   savels(STORAGE_KEY, normalizados);
   if (typeof window !== 'undefined') {
@@ -109,14 +96,18 @@ export function guardarNoticias(lista) {
   return normalizados;
 }
 
-export async function crearNoticia(nuevo) {
+export async function crearNoticia(nuevo = {}) {
+  const nowIso = ahoraUtc();
   const lista = [...obtenerNoticias()];
   const normalizado = normalizarNoticia({
     ...nuevo,
-    id: nuevo.id || `nt-${Date.now()}`
+    id: nuevo.id || `nt_${crypto.randomUUID().slice(0, 8)}`,
+    likes: Number(nuevo.likes ?? 0),
+    creado: nowIso,
+    actualizado: nowIso
   });
   lista.unshift(normalizado);
-  _memoriaNoticias = lista;
+  _memoriaNoticias = ordenarNoticias(lista);
 
   await actualizarCentral({
     modulo: 'noticias',
@@ -125,43 +116,50 @@ export async function crearNoticia(nuevo) {
     storageKey: STORAGE_KEY,
     evento: 'wi:noticias-actualizado',
     datos: normalizado,
-    listaStorage: lista,
+    listaStorage: _memoriaNoticias,
     redeploy: true,
     forzarWrite: true,
     mensajeExito: `Campaña "${normalizado.titulo.es || normalizado.id}" creada con éxito`
   });
 
-  return lista;
+  return _memoriaNoticias;
 }
 
-export async function actualizarNoticia(id, data) {
+export async function actualizarNoticia(id, data = {}) {
   const lista = [...obtenerNoticias()];
-  const idx = lista.findIndex(a => a.id === id);
-  if (idx !== -1) {
-    const normalizado = normalizarNoticia({ ...lista[idx], ...data, id });
-    lista[idx] = normalizado;
-    _memoriaNoticias = lista;
+  const idx = lista.findIndex((a) => a.id === id);
+  if (idx === -1) return lista;
 
-    await actualizarCentral({
-      modulo: 'noticias',
-      coleccion: COLECCION_NOTICIAS,
-      docId: id,
-      storageKey: STORAGE_KEY,
-      evento: 'wi:noticias-actualizado',
-      datos: normalizado,
-      listaStorage: lista,
-      redeploy: true,
-      forzarWrite: true,
-      mensajeExito: `Campaña "${normalizado.titulo.es || id}" actualizada al instante`
-    });
+  const prev = lista[idx];
+  const normalizado = normalizarNoticia({
+    ...prev,
+    ...data,
+    id,
+    likes: data.likes ?? prev.likes ?? 0,
+    creado: prev.creado,
+    actualizado: ahoraUtc()
+  });
+  lista[idx] = normalizado;
+  _memoriaNoticias = ordenarNoticias(lista);
 
-    return lista;
-  }
-  return lista;
+  await actualizarCentral({
+    modulo: 'noticias',
+    coleccion: COLECCION_NOTICIAS,
+    docId: id,
+    storageKey: STORAGE_KEY,
+    evento: 'wi:noticias-actualizado',
+    datos: normalizado,
+    listaStorage: _memoriaNoticias,
+    redeploy: true,
+    forzarWrite: true,
+    mensajeExito: `Campaña "${normalizado.titulo.es || id}" actualizada al instante`
+  });
+
+  return _memoriaNoticias;
 }
 
 export async function eliminarNoticia(id) {
-  const lista = obtenerNoticias().filter(a => a.id !== id);
+  const lista = obtenerNoticias().filter((a) => a.id !== id);
   _memoriaNoticias = lista;
 
   await eliminarCentral({

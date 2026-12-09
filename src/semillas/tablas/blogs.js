@@ -1,201 +1,206 @@
 // src/semillas/tablas/blogs.js
-// Tabla 3: blogs (unifica Artículos tipo='blog' + Campañas/Noticias tipo='noticia')
-import { toPipe, fromPipe, pickLang, toEpochMs, detectarIdiomas, upsertFilaPlana } from './motor.js';
+// Tabla: blogs (100% camelCase, 0 columnas vacías, DEFAULT CURRENT_TIMESTAMP, simétrica para Web + Jetpack Compose)
+import { toPipe, fromPipe, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, upsertFilaPlana, construirCreateTableSQL } from './motor.js';
 
 export const TABLA_BLOGS = {
   nombre: 'blogs',
   pk: 'id',
   columnas: {
     id: "TEXT NOT NULL",
-    post_id: "TEXT DEFAULT ''",
-    tipo: "TEXT NOT NULL DEFAULT 'blog'",
-    slug: "TEXT NOT NULL DEFAULT ''",
-    lang: "TEXT NOT NULL DEFAULT 'es'",
-    lang_id: "TEXT DEFAULT ''",
-    estado: "TEXT NOT NULL DEFAULT 'publicado'",
-    activo: "INTEGER NOT NULL DEFAULT 1",
+    postId: "TEXT DEFAULT ''",
+    likes: "INTEGER NOT NULL DEFAULT 0",
     pin: "INTEGER NOT NULL DEFAULT 0",
+    vistas: "INTEGER NOT NULL DEFAULT 0",
+    activo: "INTEGER NOT NULL DEFAULT 1",
+    estado: "TEXT NOT NULL DEFAULT 'publicado'",
+    lang: "TEXT NOT NULL DEFAULT 'es'",
+    langId: "TEXT DEFAULT ''",
+    slug: "TEXT NOT NULL DEFAULT ''",
+    titulo: "TEXT NOT NULL DEFAULT ''",
     categoria: "TEXT DEFAULT ''",
     autor: "TEXT DEFAULT ''",
-    titulo: "TEXT NOT NULL DEFAULT ''",
     descripcion: "TEXT DEFAULT ''",
-    contenido_md: "TEXT DEFAULT ''",
-    contenido_html: "TEXT DEFAULT ''",
+    contenidoMD: "TEXT DEFAULT ''",
     imagen: "TEXT DEFAULT ''",
-    imagen_top: "TEXT DEFAULT ''",
+    imagenTop: "TEXT DEFAULT ''",
     tags: "TEXT DEFAULT ''",
     keywords: "TEXT DEFAULT ''",
-    lectura_tm: "TEXT DEFAULT ''",
-    fecha_texto: "TEXT DEFAULT ''",
-    fecha_inicio: "TEXT DEFAULT ''",
-    fecha_fin: "TEXT DEFAULT ''",
-    estado_texto: "TEXT DEFAULT ''",
-    ws_msg: "TEXT DEFAULT ''",
-    vistas: "INTEGER NOT NULL DEFAULT 0",
-    likes: "INTEGER NOT NULL DEFAULT 0",
+    lecturaTM: "TEXT DEFAULT ''",
     publicado: "TEXT DEFAULT ''",
-    user_id: "TEXT DEFAULT ''",
-    creado: "INTEGER NOT NULL DEFAULT 0",
-    actualizado: "INTEGER NOT NULL DEFAULT 0"
+    userId: "TEXT DEFAULT ''",
+    creado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    actualizado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
   },
   indices: [
-    'CREATE INDEX IF NOT EXISTS idx_blogs_tipo_lang ON blogs(tipo, lang, activo, pin DESC, creado DESC)',
-    'CREATE INDEX IF NOT EXISTS idx_blogs_slug ON blogs(lang, slug)'
+    'CREATE INDEX IF NOT EXISTS idx_blogs_lang ON blogs(lang, activo, pin DESC, creado DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_blogs_slug ON blogs(lang, slug)',
+    'CREATE INDEX IF NOT EXISTS idx_blogs_postId ON blogs(postId)'
   ],
-  migraciones: [
-    `DELETE FROM blogs WHERE tipo = 'blog' AND id = '00000002' AND slug = 'couples-therapy-5-assertive-communication-keys-for-conflict-resolution'`,
-    `UPDATE blogs SET id = '10001', post_id = '10001', vistas = CASE WHEN vistas >= 1240 THEN vistas - 1240 ELSE vistas END, likes = CASE WHEN likes >= 185 THEN likes - 185 ELSE likes END WHERE tipo = 'blog' AND id = '00000001' AND slug = 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos' AND NOT EXISTS (SELECT 1 FROM blogs b2 WHERE b2.id = '10001')`,
-    `UPDATE blogs SET activo = 0, estado = 'borrador', actualizado = 1796699740000 WHERE tipo = 'blog' AND id = '10001' AND slug = 'terapia-de-pareja-claves-de-comunicacion-asertiva-y-resolucion-de-conflictos' AND actualizado < 1796699740000`
-  ]
+  // Migra automáticamente tablas viejas (tipo / user_id / contenido_html o DDL con strftime) al esquema limpio
+  async migrarTabla(db, actuales) {
+    if (!actuales.size) return false;
+    const esVieja = actuales.has('tipo') || actuales.has('user_id') || actuales.has('contenido_html');
+    const ddlRow = !esVieja
+      ? await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'blogs' LIMIT 1`).first().catch(() => null)
+      : null;
+    const faltaCurrentTs = Boolean(ddlRow?.sql && !/creado\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+CURRENT_TIMESTAMP/i.test(ddlRow.sql));
+    if (!esVieja && !faltaCurrentTs) return false;
+
+    const { results: viejas = [] } = await db.prepare(`SELECT * FROM blogs`).all().catch(() => ({ results: [] }));
+    const blogsPrevios = [];
+
+    for (const r of viejas) {
+      if (r.tipo === 'noticia') {
+        const baseId = String(r.lang_id || r.slug || r.id || '').trim();
+        if (!baseId) continue;
+        await upsertFilaPlana(db, 'noticias', ['id', 'lang'], {
+          id: baseId,
+          lang: String(r.lang || 'es'),
+          likes: Number(r.likes || 0),
+          pin: r.pin ? 1 : 0,
+          activo: r.activo === 0 ? 0 : 1,
+          estado: String(r.estado || 'activo'),
+          badge: String(r.categoria || 'Campaña'),
+          titulo: String(r.titulo || ''),
+          descripcion: String(r.descripcion || ''),
+          flyerImg: String(r.imagen || '/imgwii/psicologa-sofia-consulta.webp'),
+          thumbImg: String(r.imagen_top || r.imagen || '/imgwii/psicologa-sofia-consulta.webp'),
+          fechaTexto: String(r.fecha_texto || ''),
+          fechaInicio: String(r.fecha_inicio || '').replace(/-/g, '/'),
+          fechaFin: String(r.fecha_fin || '').replace(/-/g, '/'),
+          estadoTexto: String(r.estado_texto || ''),
+          wsMsg: String(r.ws_msg || ''),
+          userId: cleanUserId(r.user_id ?? r.userId),
+          creado: toIsoUtc(r.creado),
+          actualizado: toIsoUtc(r.actualizado)
+        });
+      } else {
+        blogsPrevios.push(r);
+      }
+    }
+
+    await db.prepare(`DROP TABLE IF EXISTS blogs`).run();
+    await db.prepare(construirCreateTableSQL(TABLA_BLOGS)).run();
+
+    for (const r of blogsPrevios) {
+      const pId = String(r.postId ?? r.post_id ?? (/^\d+$/.test(String(r.id || '')) ? r.id : '')).trim();
+      const uid = (!r.id || r.id === pId || /^\d+$/.test(String(r.id))) ? crypto.randomUUID() : String(r.id);
+      await upsertFilaPlana(db, 'blogs', 'id', {
+        id: uid,
+        postId: pId,
+        likes: Number(r.likes || 0),
+        pin: r.pin ? 1 : 0,
+        vistas: Number(r.vistas || 0),
+        activo: r.activo === 0 ? 0 : 1,
+        estado: String(r.estado || 'publicado'),
+        lang: String(r.lang || 'es'),
+        langId: String(r.langId ?? r.lang_id ?? ''),
+        slug: String(r.slug || uid),
+        titulo: String(r.titulo || ''),
+        categoria: String(r.categoria || ''),
+        autor: String(r.autor || ''),
+        descripcion: String(r.descripcion || ''),
+        contenidoMD: String(r.contenidoMD ?? r.contenido_md ?? ''),
+        imagen: String(r.imagen || ''),
+        imagenTop: String(r.imagenTop ?? r.imagen_top ?? r.imagen ?? ''),
+        tags: String(r.tags || ''),
+        keywords: String(r.keywords || ''),
+        lecturaTM: String(r.lecturaTM ?? r.lectura_tm ?? ''),
+        publicado: String(r.publicado || hoyLocalSlash()).replace(/-/g, '/'),
+        userId: cleanUserId(r.userId ?? r.user_id),
+        creado: toIsoUtc(r.creado),
+        actualizado: toIsoUtc(r.actualizado)
+      });
+    }
+    return true;
+  }
 };
 
 export function filaBlogAPost(r) {
   return {
     id: r.id,
-    postId: r.post_id || r.id,
-    slug: r.slug || r.id,
-    lang: r.lang || 'es',
-    langId: r.lang_id || '',
-    estado: r.estado || 'publicado',
-    activo: Boolean(r.activo),
+    postId: r.postId || '',
+    likes: Number(r.likes || 0),
     pin: Boolean(r.pin),
+    vistas: Number(r.vistas || 0),
+    activo: Boolean(r.activo),
+    estado: r.estado || 'publicado',
+    lang: r.lang || 'es',
+    langId: r.langId || '',
+    slug: r.slug || r.id,
+    titulo: r.titulo || '',
     categoria: r.categoria || '',
     autor: r.autor || '',
-    titulo: r.titulo || '',
     descripcion: r.descripcion || '',
-    contenidoMD: r.contenido_md || '',
-    contenido: r.contenido_html || '',
+    contenidoMD: r.contenidoMD || '',
     imagen: r.imagen || '',
-    imagenTop: r.imagen_top || r.imagen || '',
+    imagenTop: r.imagenTop || r.imagen || '',
     tags: fromPipe(r.tags),
     keywords: fromPipe(r.keywords),
-    lecturaTM: r.lectura_tm || '',
-    vistas: Number(r.vistas || 0),
-    likes: Number(r.likes || 0),
-    publicado: r.publicado || '',
-    userId: r.user_id || '',
-    creado: Number(r.creado || 0),
-    actualizado: Number(r.actualizado || 0)
+    lecturaTM: r.lecturaTM || '',
+    publicado: (r.publicado || '').replace(/-/g, '/'),
+    userId: cleanUserId(r.userId),
+    creado: r.creado ? toIsoUtc(r.creado) : '',
+    actualizado: r.actualizado ? toIsoUtc(r.actualizado) : ''
   };
 }
 
-export function armarNoticiasDesdeFilas(rows = []) {
-  const grupos = new Map();
-  for (const r of rows) {
-    const baseId = r.lang_id || r.slug || r.id;
-    if (!grupos.has(baseId)) grupos.set(baseId, []);
-    grupos.get(baseId).push(r);
-  }
-  const salida = [];
-  for (const [id, lista] of grupos.entries()) {
-    const esRow = lista.find((x) => x.lang === 'es') || lista[0];
-    const mapOf = (col) => Object.fromEntries(lista.map((x) => [x.lang, x[col] || esRow[col] || '']));
-    salida.push({
-      id,
-      titulo: mapOf('titulo'),
-      badge: mapOf('categoria'),
-      fecha: mapOf('fecha_texto'),
-      estado: mapOf('estado_texto'),
-      fechaInicio: esRow.fecha_inicio || '',
-      fechaFin: esRow.fecha_fin || '',
-      estadoTipo: esRow.estado || 'activo',
-      activo: Boolean(esRow.activo),
-      pin: Boolean(esRow.pin),
-      flyerImg: esRow.imagen || '/imgwii/psicologa-sofia-consulta.webp',
-      thumbImg: esRow.imagen_top || esRow.imagen || '/imgwii/psicologa-sofia-consulta.webp',
-      descripcion: mapOf('descripcion'),
-      wsMsg: mapOf('ws_msg'),
-      creado: Number(esRow.creado || 0),
-      actualizado: Number(esRow.actualizado || 0),
-      userId: esRow.user_id || ''
-    });
-  }
-  return salida.sort((a, b) => (Boolean(b.pin) - Boolean(a.pin)) || ((b.actualizado || 0) - (a.actualizado || 0)));
-}
+export async function guardarBlogD1(db, item = {}, uid = '', tz = '') {
+  const nowIso = ahoraUtc();
+  const creadoIso = toIsoUtc(item.creado, nowIso);
+  const postId = String(item.postId || (/^\d+$/.test(String(item.id || '')) ? item.id : '')).trim();
+  const lang = String(item.lang || 'es').trim();
+  const rawId = String(item.id || '').trim();
 
-export async function guardarBlogD1(db, item = {}, uid = '') {
-  const now = Date.now();
-  const creadoMs = toEpochMs(item.creado, now);
-  const id = String(item.id || item.postId || `blog_${now}`).trim();
+  // Garantiza id = UUID único real (nunca duplicado con postId numérico)
+  let id = rawId;
+  if (!id || (postId && id === postId) || /^\d+$/.test(id)) {
+    const existente = postId
+      ? await db.prepare(`SELECT id FROM blogs WHERE postId = ? AND lang = ? LIMIT 1`).bind(postId, lang).first().catch(() => null)
+      : null;
+    id = existente?.id || crypto.randomUUID();
+  }
+
+  const publicadoFmt = String(item.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
+  const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
 
   await upsertFilaPlana(db, 'blogs', 'id', {
     id,
-    post_id: String(item.postId || id),
-    tipo: 'blog',
-    slug: String(item.slug || id),
-    lang: String(item.lang || 'es'),
-    lang_id: String(item.langId || ''),
-    estado: String(item.estado || (item.activo === false ? 'borrador' : 'publicado')),
-    activo: item.activo === false ? 0 : 1,
+    postId,
+    likes: Number(item.likes || 0),
     pin: item.pin ? 1 : 0,
+    vistas: Number(item.vistas || 0),
+    activo: item.activo === false ? 0 : 1,
+    estado: String(item.estado || (item.activo === false ? 'borrador' : 'publicado')),
+    lang,
+    langId: String(item.langId || ''),
+    slug: String(item.slug || id),
+    titulo: String(item.titulo || ''),
     categoria: String(item.categoria || ''),
     autor: String(item.autor || ''),
-    titulo: String(item.titulo || ''),
     descripcion: String(item.descripcion || ''),
-    contenido_md: String(item.contenidoMD || ''),
-    contenido_html: String(item.contenido || ''),
+    contenidoMD: String(item.contenidoMD || ''),
     imagen: String(item.imagen || ''),
-    imagen_top: String(item.imagenTop || item.imagen || ''),
+    imagenTop: String(item.imagenTop || item.imagen || ''),
     tags: toPipe(item.tags),
     keywords: toPipe(item.keywords),
-    lectura_tm: String(item.lecturaTM || ''),
-    fecha_texto: '',
-    fecha_inicio: '',
-    fecha_fin: '',
-    estado_texto: '',
-    ws_msg: '',
-    vistas: Number(item.vistas || 0),
-    likes: Number(item.likes || 0),
-    publicado: String(item.publicado || ''),
-    user_id: String(item.userId || uid),
-    creado: creadoMs,
-    actualizado: now
-  }, ['vistas', 'likes']);
-  const metrics = await db.prepare(`SELECT vistas, likes FROM blogs WHERE id = ? LIMIT 1`).bind(id).first().catch(() => null);
-  return { ...item, id, vistas: Number(metrics?.vistas ?? item.vistas ?? 0), likes: Number(metrics?.likes ?? item.likes ?? 0), actualizado: now };
-}
+    lecturaTM: String(item.lecturaTM || ''),
+    publicado: publicadoFmt,
+    userId: ownerId,
+    creado: creadoIso,
+    actualizado: nowIso
+  }, ['vistas', 'likes', 'creado']);
 
-export async function guardarNoticiaD1(db, item = {}, uid = '') {
-  const now = Date.now();
-  const creadoMs = toEpochMs(item.creado, now);
-  const baseId = String(item.id || `nt-${now}`).trim();
-  const langs = detectarIdiomas(item, [item.titulo, item.descripcion]);
-
-  for (const lang of langs) {
-    const rowId = lang === 'es' ? baseId : `${baseId}__${lang}`;
-    await upsertFilaPlana(db, 'blogs', 'id', {
-      id: rowId,
-      post_id: baseId,
-      tipo: 'noticia',
-      slug: baseId,
-      lang,
-      lang_id: baseId,
-      estado: String(item.estadoTipo || 'activo'),
-      activo: item.activo === false ? 0 : 1,
-      pin: item.pin ? 1 : 0,
-      categoria: String(pickLang(item.badge, lang, 'Campaña')),
-      autor: '',
-      titulo: String(pickLang(item.titulo, lang, '')),
-      descripcion: String(pickLang(item.descripcion, lang, '')),
-      contenido_md: '',
-      contenido_html: '',
-      imagen: String(item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
-      imagen_top: String(item.thumbImg || item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
-      tags: '',
-      keywords: '',
-      lectura_tm: '',
-      fecha_texto: String(pickLang(item.fecha, lang, '')),
-      fecha_inicio: String(item.fechaInicio || ''),
-      fecha_fin: String(item.fechaFin || ''),
-      estado_texto: String(pickLang(item.estado, lang, '')),
-      ws_msg: String(pickLang(item.wsMsg, lang, '')),
-      vistas: 0,
-      likes: 0,
-      publicado: String(item.fechaInicio || ''),
-      user_id: String(item.userId || uid),
-      creado: creadoMs,
-      actualizado: now
-    });
-  }
-  return { ...item, id: baseId, actualizado: now };
+  const metrics = await db.prepare(`SELECT vistas, likes, creado FROM blogs WHERE id = ? LIMIT 1`).bind(id).first().catch(() => null);
+  return {
+    ...item,
+    id,
+    postId,
+    userId: ownerId,
+    publicado: publicadoFmt,
+    vistas: Number(metrics?.vistas ?? item.vistas ?? 0),
+    likes: Number(metrics?.likes ?? item.likes ?? 0),
+    creado: metrics?.creado ? toIsoUtc(metrics.creado, creadoIso) : creadoIso,
+    actualizado: nowIso
+  };
 }
