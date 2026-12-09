@@ -1,9 +1,9 @@
 // src/core/servicios/firebase.js
-// Instancia Base Singleton de Firebase con App Check Enterprise y Firestore Lazy (getDb)
+// Instancia Base Singleton de Firebase con App Check Fraud Defense (reCAPTCHA Enterprise) y Firestore Lazy (getDb)
 
 import { initializeApp, getApps, deleteApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider, getToken } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'firebase/app-check';
 import { id as wiiId } from '@wii';
 import { configurarSistema } from '@semillas/configurar.js';
 
@@ -17,29 +17,29 @@ export const firebaseConfig = {
 };
 
 export const app = getApps()[0] || initializeApp(firebaseConfig);
-
 export let appCheck = null;
-let _appCheckFailed = false;
 
 export function initAppCheck() {
-  if (appCheck || _appCheckFailed) return appCheck;
-  if (typeof window !== 'undefined' && import.meta.env.PUBLIC_APPCHECK_ENABLED === 'true' && import.meta.env.PUBLIC_RECAPTCHA_WEB) {
-    if (import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname)) {
-      self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.PUBLIC_APPCHECK_DEBUG_TOKEN || true;
-    }
-    try {
-      const siteKey = import.meta.env.PUBLIC_RECAPTCHA_WEB;
-      const provider = import.meta.env.PUBLIC_RECAPTCHA_ENTERPRISE === 'true'
-        ? new ReCaptchaEnterpriseProvider(siteKey)
-        : new ReCaptchaV3Provider(siteKey);
-      appCheck = initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
-    } catch (err) {
-      _appCheckFailed = true;
-      console.warn('[Firebase AppCheck] Desactivado:', err?.message || err);
-    }
+  if (appCheck) return appCheck;
+  const siteKey = import.meta.env.PUBLIC_RECAPTCHA_WEB;
+  if (typeof window === 'undefined' || !siteKey) return null;
+
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.PUBLIC_APPCHECK_DEBUG_TOKEN || true;
+  }
+
+  try {
+    appCheck = initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
+      isTokenAutoRefreshEnabled: true
+    });
+  } catch (err) {
+    console.warn('[Firebase AppCheck]', err?.message || err);
   }
   return appCheck;
 }
+
+if (typeof window !== 'undefined') initAppCheck();
 
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
@@ -59,9 +59,7 @@ export function getUsuarioActivo() {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('wiSmile') : null;
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (!parsed?.expiry || Date.now() <= parsed.expiry) {
-        u = parsed?.value || parsed;
-      }
+      if (!parsed?.expiry || Date.now() <= parsed.expiry) u = parsed?.value || parsed;
     }
   } catch {}
   const uid = auth?.currentUser?.uid || u?.uid || u?.id || u?.userId || '';
@@ -77,21 +75,22 @@ export function getUsuarioActivo() {
 }
 
 /**
- * Obtiene cabeceras autenticadas para /api/gestor/* (Bearer ID Token + X-Firebase-AppCheck)
+ * Cabeceras autenticadas para /api/gestor/* (Bearer ID Token + X-Firebase-AppCheck)
  */
 export async function obtenerHeadersGestor(conJson = false) {
+  await auth?.authStateReady?.().catch(() => {});
   const token = await auth?.currentUser?.getIdToken?.();
   if (!token) return null;
+
   const headers = { Authorization: `Bearer ${token}` };
   if (conJson) headers['Content-Type'] = 'application/json';
-  const instanciaAc = !_appCheckFailed ? (appCheck || initAppCheck()) : null;
+
+  const instanciaAc = appCheck || initAppCheck();
   if (instanciaAc) {
     try {
       const ac = await getToken(instanciaAc, false);
       if (ac?.token) headers['X-Firebase-AppCheck'] = ac.token;
-    } catch {
-      _appCheckFailed = true;
-    }
+    } catch {}
   }
   return headers;
 }
@@ -117,9 +116,7 @@ export async function crearUsuarioPacienteSilencioso(email, password) {
     }
     return { uid: null, email, yaExistia: false, error: err?.message || String(err) };
   } finally {
-    if (secApp) {
-      await deleteApp(secApp).catch(() => {});
-    }
+    if (secApp) await deleteApp(secApp).catch(() => {});
   }
 }
 
