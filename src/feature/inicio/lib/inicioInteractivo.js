@@ -113,7 +113,7 @@ function initLanguageSwitcher() {
           try {
             const blogs = getls('wi_blogs_data_v9');
             if (Array.isArray(blogs)) {
-              const partner = blogs.find((b) => b.activo !== false && b.estado !== 'borrador' && b.lang === targetLang &&
+              const partner = blogs.find((b) => b.estado === 'publicado' && b.lang === targetLang &&
                 ((currentLangId && (b.langId === currentLangId || b.id === currentLangId)) || (currentPostId && b.langId === currentPostId)));
               if (partner?.slug || partner?.id) targetSlug = partner.slug || partner.id;
             }

@@ -24,7 +24,7 @@ const listaBlogs: any[] = (blogsData && blogsData.length > 0)
   : (Array.isArray(blogsSemilla) ? blogsSemilla : Object.values(blogsSemilla || {}));
 
 const articulos = listaBlogs
-  .filter((b: any) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.activo !== false)
+  .filter((b: any) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.estado === 'publicado')
   .slice(0, 8);
 
 const rutaBlog = buildRuta('/blog', idioma);

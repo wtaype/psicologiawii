@@ -10,7 +10,7 @@ import {
   guardarBlog,
   eliminarBlog,
   togglePinBlog,
-  toggleActivoBlog,
+  toggleEstadoBlog,
   obtenerPostsOpuestos,
   sincronizarConSemilla,
   reconciliarBlogsDesdeD1,
@@ -249,8 +249,8 @@ export function inicializarBlogs() {
     btnSubmitPost?.setAttribute('data-witip', tip || (esActualizar ? 'Guardar cambios del artículo' : 'Publicar artículo en vivo y en D1'));
   }
 
-  // Construye payload limpio 100% camelCase (0 contenido HTML duplicado, 0 'admin')
-  function leerPayloadFormulario({ postId, clusterUid, estado, activo }) {
+  // Construye payload limpio 100% camelCase (23 columnas, 0 activo redundante, 0 HTML)
+  function leerPayloadFormulario({ postId, clusterUid, estado }) {
     const tituloVal = inTitulo?.value.trim() || '';
     const kwRaw = inKeywords?.value.trim() || '';
     const contenidoMD = inContenido?.value.trim() || '';
@@ -262,7 +262,6 @@ export function inicializarBlogs() {
       lang: inLang?.value || 'es',
       langId: clusterUid,
       estado,
-      activo,
       pin: Boolean(inPin?.checked),
       userId: getUsuarioActivo()?.uid || '',
       autor: inAutor?.value.trim() || getAutorDefault(),
@@ -293,8 +292,7 @@ export function inicializarBlogs() {
       currentPost = await guardarBlog(leerPayloadFormulario({
         postId: (inPostId?.value || generarSiguientePostId(blogs)).trim(),
         clusterUid: currentClusterUid,
-        estado: 'borrador',
-        activo: false
+        estado: 'borrador'
       }), { forzarWrite: true });
       isEditing = true;
       currentEditingUuid = currentPost.id;
@@ -316,8 +314,7 @@ export function inicializarBlogs() {
     const liveForm = leerPayloadFormulario({
       postId: currentPost.postId,
       clusterUid: currentPost.langId || currentClusterUid || generarClusterUid(),
-      estado: currentPost.estado,
-      activo: Boolean(currentPost.activo)
+      estado: currentPost.estado
     });
 
     const promptTraduccion = `Traduce este artículo clínico de ${curLang.toUpperCase()} a ${targetLang.toUpperCase()} (${targetLangName}).
@@ -372,7 +369,6 @@ ${JSON.stringify({
             id: crypto.randomUUID(),
             postId: generarSiguientePostId(blogs),
             estado: 'borrador',
-            activo: false,
             pin: Boolean(currentPost.pin),
             userId: getUsuarioActivo()?.uid || '',
             autor: liveForm.autor
@@ -542,14 +538,13 @@ ${JSON.stringify({
 
     const candidatePostId = (inPostId?.value || '').trim();
     const clusterUid = currentClusterUid || generarClusterUid();
-    const activoFinal = btnSubmitText?.textContent === 'Publicar' ? true : Boolean(inActivo?.checked ?? true);
-    if (inActivo) inActivo.checked = activoFinal;
+    const esPublicado = btnSubmitText?.textContent === 'Publicar' ? true : Boolean(inActivo?.checked ?? true);
+    if (inActivo) inActivo.checked = esPublicado;
 
     const guardado = await guardarBlog(leerPayloadFormulario({
       postId: candidatePostId,
       clusterUid,
-      estado: activoFinal ? 'publicado' : 'borrador',
-      activo: activoFinal
+      estado: esPublicado ? 'publicado' : 'borrador'
     }), { forzarWrite: true });
 
     isEditing = true;
@@ -560,7 +555,7 @@ ${JSON.stringify({
     if (inLangId?.value) await vincularPostsCluster(guardado.id, inLangId.value);
 
     validarIdEnTiempoReal();
-    setEstadoBotonSubmit(activoFinal, 'Guardar cambios del artículo');
+    setEstadoBotonSubmit(esPublicado, 'Guardar cambios del artículo');
     syncUrlParams(guardado.postId || guardado.id, 'redactor');
     actualizarEstadoVinculacion(guardado);
     actualizarSelectorLangId(guardado.lang, guardado.langId);
@@ -593,7 +588,7 @@ ${JSON.stringify({
     if (inImagen) inImagen.value = resolverUrlCompleta(post.imagen || '/smile.avif');
     if (inImagenTop) inImagenTop.value = resolverUrlCompleta(post.imagenTop || post.imagen || '/smile.avif');
 
-    const esBorrador = post.activo === false || post.estado === 'borrador';
+    const esBorrador = post.estado !== 'publicado';
     if (inActivo) inActivo.checked = !esBorrador;
     if (inPin) inPin.checked = Boolean(post.pin);
     setEstadoBotonSubmit(!esBorrador, esBorrador ? 'Publicar este borrador en vivo y en D1' : 'Guardar cambios del artículo publicado');
@@ -656,9 +651,9 @@ ${JSON.stringify({
       const fechaFmt = b.publicado || hoySlash(new Date(b.creado || Date.now()));
       const horaFmt = horaLocalSeg(b.actualizado || b.creado);
 
-      const esPub = Boolean(b.activo && b.estado !== 'borrador');
+      const esPub = b.estado === 'publicado';
       const partner = b.langId ? blogs.find((x) => x.langId === b.langId && x.id !== b.id) : null;
-      const partnerPub = Boolean(partner?.activo && partner.estado !== 'borrador');
+      const partnerPub = partner?.estado === 'publicado';
       const partnerUrl = partner ? (partner.lang !== 'es' ? `/${partner.lang}/${partner.slug}` : `/${partner.slug}`) : '';
 
       const partnerInfo = partner
@@ -745,7 +740,7 @@ ${JSON.stringify({
     if (editBtn) { cargarParaEditar(editBtn.dataset.editId, { silent: false }); activarTab('redactor', true); return; }
 
     const toggleBtn = e.target.closest('[data-toggle-id]');
-    if (toggleBtn) { await toggleActivoBlog(toggleBtn.dataset.toggleId); renderizarPublicaciones(); return; }
+    if (toggleBtn) { await toggleEstadoBlog(toggleBtn.dataset.toggleId); renderizarPublicaciones(); return; }
 
     const pinBtn = e.target.closest('[data-pin-id]');
     if (pinBtn) {

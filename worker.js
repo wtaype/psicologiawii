@@ -318,7 +318,7 @@ async function handlePublicBlogStats(request, env, url, ctx) {
         const nowIso = ahoraUtc();
         const pubFmt = String(body?.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
         await env.DB.prepare(
-          `INSERT OR IGNORE INTO blogs (id, postId, likes, pin, vistas, activo, estado, lang, slug, titulo, publicado, userId, creado, actualizado) VALUES (?, ?, 0, 0, 0, 1, 'publicado', ?, ?, ?, ?, '', ?, ?)`
+          `INSERT OR IGNORE INTO blogs (id, postId, likes, pin, vistas, estado, lang, slug, titulo, publicado, userId, creado, actualizado) VALUES (?, ?, 0, 0, 0, 'publicado', ?, ?, ?, ?, '', ?, ?)`
         ).bind(uid, pId, langVal, slugVal, titVal, pubFmt, nowIso, nowIso).run();
         row = { id: uid, vistas: 0, likes: 0 };
       } else {

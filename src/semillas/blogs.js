@@ -7,7 +7,6 @@ export const blogsSemilla = {
     "lang": "es",
     "langId": "cl_couples_therapy_8k2m9p1",
     "estado": "borrador",
-    "activo": false,
     "pin": true,
     "userId": "",
     "autor": "Lic. Sofia Reynaga Pachas",

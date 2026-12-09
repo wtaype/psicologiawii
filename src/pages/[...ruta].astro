@@ -53,7 +53,7 @@ export async function getStaticPaths() {
 
   // 2. Artículos del Blog Clínico (ES y EN)
   const blogsData = await consultarBlogsFirestoreFresco();
-  const allPosts = (blogsData || []).filter((p: any) => p?.activo !== false && p?.slug);
+  const allPosts = (blogsData || []).filter((p: any) => p?.estado === 'publicado' && p?.slug);
 
   const pathsBlogs = idiomasList.flatMap((code) => {
     const postsLang = allPosts.filter((p: any) => (p.lang || DEFAULT_LANG) === code);
@@ -119,7 +119,7 @@ const nombreNegocio = datosNegocio.nombre || 'Consultorio Psicológico América'
 let blogCatalogPosts: any[] = [];
 if (modulo === 'blog') {
   const blogsData = await consultarBlogsFirestoreFresco();
-  blogCatalogPosts = (blogsData || []).filter((p: any) => (p.lang || DEFAULT_LANG) === idioma && p.activo !== false);
+  blogCatalogPosts = (blogsData || []).filter((p: any) => (p.lang || DEFAULT_LANG) === idioma && p.estado === 'publicado');
 }
 
 // SEO & Metadatos para rutas envueltas en Principal

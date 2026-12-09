@@ -96,7 +96,7 @@ export function normalizarBlog(p = {}) {
 
   const tags = toArrayPipeOrComma(p.tags);
   const kwParsed = toArrayPipeOrComma(p.keywords?.length ? p.keywords : p.metaSEO?.keywords);
-  const esBorrador = p.activo === false || p.estado === 'borrador';
+  const estado = (p.estado === 'borrador' || p.activo === false) ? 'borrador' : 'publicado';
 
   return {
     id,
@@ -104,8 +104,7 @@ export function normalizarBlog(p = {}) {
     likes: Number(p.likes || 0),
     pin: Boolean(p.pin),
     vistas: Number(p.vistas || 0),
-    activo: !esBorrador,
-    estado: esBorrador ? 'borrador' : 'publicado',
+    estado,
     lang: String(p.lang || 'es').trim(),
     langId: String(p.langId || '').trim() || generarClusterUid(),
     slug: slugify(p.slug || p.titulo || 'articulo'),
@@ -129,7 +128,7 @@ export function normalizarBlog(p = {}) {
 function calcularSeedFingerprint() {
   try {
     return Object.keys(blogsSemilla || {}).sort()
-      .map((k) => `${k}:${blogsSemilla[k]?.id || ''}:${blogsSemilla[k]?.actualizado || ''}:${blogsSemilla[k]?.activo}`)
+      .map((k) => `${k}:${blogsSemilla[k]?.id || ''}:${blogsSemilla[k]?.actualizado || ''}:${blogsSemilla[k]?.estado}`)
       .join('|');
   } catch {
     return 'seed_v10';
@@ -225,7 +224,7 @@ export async function guardarBlog(blogData = {}, { forzarWrite = true } = {}) {
     listaStorage: blogs,
     redeploy: true,
     forzarWrite: Boolean(forzarWrite),
-    mensajeExito: `Artículo "${normalizado.titulo}" ${normalizado.activo ? 'publicado' : 'guardado'} con éxito`
+    mensajeExito: `Artículo "${normalizado.titulo}" ${normalizado.estado === 'publicado' ? 'publicado' : 'guardado'} con éxito`
   });
 
   return normalizado;
@@ -253,12 +252,12 @@ export function eliminarBlog(idOrPostId) {
   return filtrados;
 }
 
-export function toggleActivoBlog(id) {
+export function toggleEstadoBlog(id) {
   const post = obtenerBlogs().find((b) => b.id === id || b.postId === id);
   if (!post) return null;
-  const activo = !post.activo;
-  return guardarBlog({ ...post, activo, estado: activo ? 'publicado' : 'borrador' });
+  return guardarBlog({ ...post, estado: post.estado === 'publicado' ? 'borrador' : 'publicado' });
 }
+export const toggleActivoBlog = toggleEstadoBlog;
 
 export function togglePinBlog(id) {
   const post = obtenerBlogs().find((b) => b.id === id || b.postId === id);

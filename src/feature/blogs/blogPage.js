@@ -146,7 +146,7 @@ export function hidratarBlogInicio(posts = null) {
   const idioma = sec.getAttribute('data-idioma') || 'es';
   const labelVistas = sec.getAttribute('data-vistas-label') || 'vistas';
   const filtrados = lista
-    .filter((b) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.activo !== false && b.estado !== 'borrador')
+    .filter((b) => (b.lang === idioma || (!b.lang && idioma === 'es')) && b.estado === 'publicado')
     .slice(0, 8);
   if (!filtrados.length) return;
 
@@ -192,7 +192,7 @@ export function initBlogCatalog() {
 
   const hidratar = (posts) => {
     if (!Array.isArray(posts) || !posts.length || !grid) return;
-    const filtrados = posts.filter((p) => (p.lang === idioma || (!p.lang && idioma === 'es')) && p.activo !== false && p.estado !== 'borrador');
+    const filtrados = posts.filter((p) => (p.lang === idioma || (!p.lang && idioma === 'es')) && p.estado === 'publicado');
 
     if (catBox) {
       const cats = Array.from(new Set(filtrados.map((p) => p.categoria).filter(Boolean)));
@@ -277,7 +277,7 @@ export function initBlogPost() {
   if (langId) {
     const local = getls(STORAGE_KEY_BLOGS);
     if (Array.isArray(local)) {
-      const partner = local.find((b) => b.activo !== false && b.estado !== 'borrador' && b.lang !== currentLang && (b.langId === langId || b.id === langId || (postId && b.langId === postId)));
+      const partner = local.find((b) => b.estado === 'publicado' && b.lang !== currentLang && (b.langId === langId || b.id === langId || (postId && b.langId === postId)));
       if (partner?.slug || partner?.id) setPartnerHref(partner.lang || (currentLang === 'es' ? 'en' : 'es'), partner.slug || partner.id);
     }
   }

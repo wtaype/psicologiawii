@@ -326,6 +326,7 @@ export function ordenarNoticias(lista = []) {
 }
 
 // Buffers en memoria para compilación / SSR
+const esBlogPublicado = (b) => b && (b.estado ? b.estado === 'publicado' : b.activo !== false);
 let _datosBuildFirestore = null;
 let _serviciosBuildFirestore = Array.isArray(serviciosSemilla) ? serviciosSemilla.map(s => normalizarProductoFirestore(s)) : [];
 let _noticiasBuildFirestore = Array.isArray(noticiasSemilla) ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a))) : [];
@@ -393,7 +394,7 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
         _noticiasBuildFirestore = ordenarNoticias(data.noticias.map(d => normalizarNoticiaFirestore(d)));
       }
       if (Array.isArray(data.blogs)) {
-        _blogsBuildFirestore = data.blogs.filter(b => b && b.activo !== false);
+        _blogsBuildFirestore = data.blogs.filter(esBlogPublicado);
       }
 
       if (typeof window !== 'undefined') {
@@ -514,7 +515,7 @@ export async function consultarNoticiasFirestoreFresco(forzar = false) {
 export async function consultarBlogsFirestoreFresco(forzar = false) {
   if (typeof window !== 'undefined' && !forzar && getls('wi_sync_blogs_ts')) {
     const lista = arrayizarBlogsLocal(getls(STORAGE_KEY_BLOGS));
-    if (lista && lista.length > 0) return lista.filter(b => b.activo !== false);
+    if (lista && lista.length > 0) return lista.filter(esBlogPublicado);
   }
 
   const boot = await consultarBootstrapD1Fresco(forzar);
@@ -524,7 +525,7 @@ export async function consultarBlogsFirestoreFresco(forzar = false) {
 
   if (typeof window !== 'undefined') {
     const lista = arrayizarBlogsLocal(getls(STORAGE_KEY_BLOGS));
-    if (lista && lista.length > 0) return lista.filter(b => b.activo !== false);
+    if (lista && lista.length > 0) return lista.filter(esBlogPublicado);
   }
 
   return _blogsBuildFirestore;
@@ -637,7 +638,7 @@ export const datosNegocio = {
   get noticias() { return ordenarNoticias(_noticiasBuildFirestore); },
   get noticiasActivas() { return ordenarNoticias(_noticiasBuildFirestore.filter(a => a.activo !== false)); },
   get blogs() { return _blogsBuildFirestore; },
-  get blogsActivos() { return _blogsBuildFirestore.filter(b => b.activo !== false); },
+  get blogsActivos() { return _blogsBuildFirestore.filter(esBlogPublicado); },
   get seo() { return this.raw.seo || null; },
   get linkweb() {
     return this.raw.linkweb || (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : linkweb.replace(/\/+$/, ''));

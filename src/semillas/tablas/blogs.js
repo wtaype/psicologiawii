@@ -1,6 +1,9 @@
 // src/semillas/tablas/blogs.js
-// Tabla: blogs (100% camelCase, 0 columnas vacías, DEFAULT CURRENT_TIMESTAMP, simétrica para Web + Jetpack Compose)
+// Tabla: blogs (100% camelCase, 23 columnas, solo estado 'publicado'|'borrador', simétrica para Web + Jetpack Compose)
 import { toPipe, fromPipe, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, upsertFilaPlana, construirCreateTableSQL } from './motor.js';
+
+const normalizarEstadoBlog = (estado, activo) =>
+  (estado === 'borrador' || activo === false || activo === 0) ? 'borrador' : 'publicado';
 
 export const TABLA_BLOGS = {
   nombre: 'blogs',
@@ -11,7 +14,6 @@ export const TABLA_BLOGS = {
     likes: "INTEGER NOT NULL DEFAULT 0",
     pin: "INTEGER NOT NULL DEFAULT 0",
     vistas: "INTEGER NOT NULL DEFAULT 0",
-    activo: "INTEGER NOT NULL DEFAULT 1",
     estado: "TEXT NOT NULL DEFAULT 'publicado'",
     lang: "TEXT NOT NULL DEFAULT 'es'",
     langId: "TEXT DEFAULT ''",
@@ -32,14 +34,14 @@ export const TABLA_BLOGS = {
     actualizado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
   },
   indices: [
-    'CREATE INDEX IF NOT EXISTS idx_blogs_lang ON blogs(lang, activo, pin DESC, creado DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_blogs_lang ON blogs(lang, estado, pin DESC, creado DESC)',
     'CREATE INDEX IF NOT EXISTS idx_blogs_slug ON blogs(lang, slug)',
     'CREATE INDEX IF NOT EXISTS idx_blogs_postId ON blogs(postId)'
   ],
-  // Migra automáticamente tablas viejas (tipo / user_id / contenido_html o DDL con strftime) al esquema limpio
+  // Migra automáticamente tablas viejas (tipo / user_id / contenido_html / activo o DDL con strftime) al esquema limpio de 23 cols
   async migrarTabla(db, actuales) {
     if (!actuales.size) return false;
-    const esVieja = actuales.has('tipo') || actuales.has('user_id') || actuales.has('contenido_html');
+    const esVieja = actuales.has('tipo') || actuales.has('user_id') || actuales.has('contenido_html') || actuales.has('activo');
     const ddlRow = !esVieja
       ? await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'blogs' LIMIT 1`).first().catch(() => null)
       : null;
@@ -91,8 +93,7 @@ export const TABLA_BLOGS = {
         likes: Number(r.likes || 0),
         pin: r.pin ? 1 : 0,
         vistas: Number(r.vistas || 0),
-        activo: r.activo === 0 ? 0 : 1,
-        estado: String(r.estado || 'publicado'),
+        estado: normalizarEstadoBlog(r.estado, r.activo),
         lang: String(r.lang || 'es'),
         langId: String(r.langId ?? r.lang_id ?? ''),
         slug: String(r.slug || uid),
@@ -123,8 +124,7 @@ export function filaBlogAPost(r) {
     likes: Number(r.likes || 0),
     pin: Boolean(r.pin),
     vistas: Number(r.vistas || 0),
-    activo: Boolean(r.activo),
-    estado: r.estado || 'publicado',
+    estado: normalizarEstadoBlog(r.estado, r.activo),
     lang: r.lang || 'es',
     langId: r.langId || '',
     slug: r.slug || r.id,
@@ -170,8 +170,7 @@ export async function guardarBlogD1(db, item = {}, uid = '', tz = '') {
     likes: Number(item.likes || 0),
     pin: item.pin ? 1 : 0,
     vistas: Number(item.vistas || 0),
-    activo: item.activo === false ? 0 : 1,
-    estado: String(item.estado || (item.activo === false ? 'borrador' : 'publicado')),
+    estado: normalizarEstadoBlog(item.estado, item.activo),
     lang,
     langId: String(item.langId || ''),
     slug: String(item.slug || id),
