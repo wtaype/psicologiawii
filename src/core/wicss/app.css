@@ -74,7 +74,8 @@ img {
 }
 
 /* 3. LAYOUT CONTAINER (ESTRICTO 85VW) */
-.page-container {
+.page-container,
+.conwii {
   width: 100%;
   max-width: 85vw;
   margin: 0 auto;

@@ -7,15 +7,12 @@
 .page-catalogo-noticias {
   background: var(--bg);
   min-height: 85vh;
-  padding: clamp(2.5rem, 5vh, 4rem) clamp(1rem, 3vw, 2.5rem);
+  padding: clamp(2rem, 4vh, 3.5rem) 0;
   font-family: var(--ff_P);
   color: var(--tx1);
 }
 
 .catalogo-noticias__container {
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: clamp(1.8rem, 3.5vh, 2.8rem);
@@ -98,11 +95,11 @@
   box-shadow: var(--shadow-card);
 }
 
-/* 📐 Grid de Tarjetas de Noticia (2 Columnas Desktop, 1 Columna Móvil) */
+/* 📐 Grid de Tarjetas de Noticia (3 Columnas Desktop 3x3, 2 Tablet, 1 Móvil) */
 .catalogo-noticias__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(1.4rem, 2.5vw, 2.2rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.1rem, 1.8vw, 1.65rem);
   width: 100%;
 }
 
@@ -128,9 +125,19 @@
 .nt-full-card__media {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   background: var(--bg-subtle);
+}
+
+.nt-full-card__media::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 44%;
+  background: linear-gradient(0deg, rgba(7, 19, 27, 0.84) 0%, rgba(7, 19, 27, 0.28) 60%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .nt-full-card__img {
@@ -139,6 +146,7 @@
   object-fit: cover;
   object-position: center 15%;
   display: block;
+  cursor: zoom-in;
   transition: transform var(--tr_s);
 }
 
@@ -146,17 +154,46 @@
   transform: scale(1.03);
 }
 
-/* 🏷️ Badges Flotantes sobre la Imagen */
+/* 🔍 Indicador sutil de Zoom (wiGaleria) */
+.nt-full-card__zoom {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(7, 19, 27, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 0.82rem;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.85;
+  transition: transform var(--tr_f), opacity var(--tr_f), background var(--tr_f);
+}
+
+.nt-full-card:hover .nt-full-card__zoom {
+  opacity: 1;
+  transform: scale(1.08);
+  background: var(--brand-primary);
+}
+
+/* 🏷️ Badges Flotantes al pie de la Imagen (no tapan rostros ni encabezados) */
 .nt-full-card__overlays {
   position: absolute;
-  top: clamp(0.6rem, 1.2vh, 0.9rem);
-  left: clamp(0.6rem, 1.2vh, 0.9rem);
-  right: clamp(0.6rem, 1.2vh, 0.9rem);
+  bottom: 0.7rem;
+  left: 0.7rem;
+  right: 0.7rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   pointer-events: none;
+  z-index: 2;
 }
 
 .nt-full-card__status {
@@ -235,19 +272,27 @@
 }
 
 .nt-full-card__title {
-  font-size: var(--fz_m2);
+  font-size: clamp(1rem, 1.15vw, 1.15rem);
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.28;
   color: var(--tx1);
   margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .nt-full-card__desc {
-  font-size: var(--fz_m);
+  font-size: clamp(0.84rem, 0.95vw, 0.92rem);
   color: var(--tx2);
   line-height: 1.5;
   margin: 0;
   flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* 🛡️ Sub-box de Respaldo Clínico (Similar a Compromiso Terapéutico) */
@@ -358,11 +403,18 @@
   transform: translateY(-1px);
 }
 
-/* 📱 Responsive Móvil: 1 Columna y 92vw fluido */
-@media (max-width: 860px) {
+/* 📱 Responsive Tablet (2 cols) y Móvil (1 col) */
+@media (max-width: 1080px) {
+  .catalogo-noticias__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1.1rem, 2vw, 1.5rem);
+  }
+}
+
+@media (max-width: 768px) {
   .catalogo-noticias__grid {
     grid-template-columns: 1fr;
-    gap: clamp(1.2rem, 2vh, 1.8rem);
+    gap: 1.25rem;
   }
 
   .catalogo-noticias__footer-banner {
@@ -374,31 +426,17 @@
   .catalogo-noticias__footer-btn {
     justify-content: center;
   }
-}
 
-@media (max-width: 768px) {
   .page-catalogo-noticias {
-    padding: 1.5rem 4vw calc(84px + env(safe-area-inset-bottom));
+    padding: 1.5rem 0 calc(84px + env(safe-area-inset-bottom));
   }
 
   .nt-full-card__media {
     aspect-ratio: 4 / 3.8;
   }
 
-  .nt-full-card__media::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 42%;
-    background: linear-gradient(0deg, rgba(7, 19, 27, 0.82) 0%, transparent 100%);
-    pointer-events: none;
-  }
-
-  .nt-full-card__overlays {
-    top: auto;
-    bottom: 0.75rem;
-    left: 0.75rem;
-    right: 0.75rem;
-    z-index: 2;
+  .nt-full-card__title,
+  .nt-full-card__desc {
+    -webkit-line-clamp: unset;
   }
 }

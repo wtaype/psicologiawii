@@ -236,7 +236,12 @@ function bindGlobalHandlersOnce() {
       return;
     }
 
-    // 3. Showcase de Noticias
+    // 3. Showcase de Noticias (click en lista -> actualiza · click en imagen -> abre wiGaleria)
+    const showcaseImg = target.closest('#noticias #showcase-img');
+    if (showcaseImg) {
+      import('@widev/galeria.js').then((m) => m.abrirGaleria(showcaseImg, '#showcase-img', 'Noticia clínica')).catch(() => {});
+      return;
+    }
     const noticiaItem = target.closest('#noticias .noticia-meta-item');
     if (noticiaItem) {
       activarNoticiaShowcase(noticiaItem);

@@ -34,7 +34,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
   data-lbl-modalidad={t.badge_modalidad}
   data-btn-reservar={t.btn_reservar}
 >
-  <div class="pagewii catalogo-noticias__container">
+  <div class="page-container conwii catalogo-noticias__container">
     
     <!-- 🏷️ Cabecera SEO de Google -->
     <header class="catalogo-noticias__header">
@@ -93,6 +93,9 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                 </span>
                 <span class="nt-full-card__badge">{badgeTxt}</span>
               </div>
+              <span class="nt-full-card__zoom" aria-hidden="true">
+                <i class="fa-solid fa-magnifying-glass-plus"></i>
+              </span>
             </div>
 
             <!-- 📝 Cuerpo Informativo de la Campaña -->
@@ -159,6 +162,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
 <script>
   import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '@/negocio.js';
+  import { wiGaleria } from '@widev/galeria.js';
 
   (function initCatalogoNoticiasReactivo() {
     const root = document.getElementById('catalogoNoticiasRoot');
@@ -262,6 +266,9 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                 </span>
                 <span class="nt-full-card__badge">${badgeTxt}</span>
               </div>
+              <span class="nt-full-card__zoom" aria-hidden="true">
+                <i class="fa-solid fa-magnifying-glass-plus"></i>
+              </span>
             </div>
 
             <div class="nt-full-card__body">
@@ -306,6 +313,12 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
     }
 
     configurarFiltrosTabs();
+
+    // Visor de galería con zoom (wiGaleria): respeta tabs activos y recarga tras hidratar
+    (window as any).__wiNoticiaGaleria?.destroy?.();
+    (window as any).__wiNoticiaGaleria = wiGaleria('#grid-noticias .nt-full-card__img', {
+      altFallback: 'Noticia clínica'
+    });
 
     // Escuchar evento de actualización canónico
     window.addEventListener('wi:noticias-actualizado', (e: any) => {
