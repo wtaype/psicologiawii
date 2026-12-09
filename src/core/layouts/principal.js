@@ -2,6 +2,7 @@
 // Orquestador cliente unificado (0ms bloqueo, sin Firebase ni @widev barrel en carga inicial)
 import { wiTema } from '@widev/tema.js';
 import { wiSmart } from '@widev/wismart.js';
+import { getls } from '@widev/storage.js';
 
 const CK_KEY = 'cookiesPrivacidad';
 let _globalsBound = false;
@@ -145,6 +146,24 @@ function activarNoticiaShowcase(item) {
   if (q('showcase-status-text') && estado) q('showcase-status-text').textContent = estado;
   if (q('showcase-vigencia') && fecha) q('showcase-vigencia').textContent = fecha;
   if (btnWa && wsMsg) btnWa.href = `https://wa.me/${waNum}?text=${encodeURIComponent(wsMsg)}`;
+
+  const ntId = String(item.getAttribute('data-nt-id') || '').trim();
+  const likeBtn = q('showcase-like-btn');
+  const likeCount = q('showcase-like-count');
+  if (likeBtn && ntId) {
+    likeBtn.setAttribute('data-nt-like', ntId);
+    if (titulo) likeBtn.setAttribute('data-nt-titulo', titulo);
+    try {
+      const statsMap = getls('wi_noticia_stats_map') || {};
+      const liked = (getls('wi_liked_noticias') || []).map(String).includes(ntId);
+      const count = typeof statsMap?.[ntId]?.likes === 'number'
+        ? statsMap[ntId].likes
+        : (parseInt(item.getAttribute('data-likes') || '0', 10) || 0);
+      likeBtn.classList.toggle('active', liked);
+      likeBtn.setAttribute('aria-pressed', liked ? 'true' : 'false');
+      if (likeCount) likeCount.textContent = String(Math.max(0, count));
+    } catch {}
+  }
 }
 
 function bindGlobalHandlersOnce() {

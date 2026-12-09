@@ -321,20 +321,22 @@
   font-size: var(--fz_s2);
 }
 
-/* 🔘 Acciones: Botón de WhatsApp */
+/* 🔘 Acciones: Botón de WhatsApp + Like D1 */
 .nt-full-card__actions {
   margin-top: 0.8vh;
   display: flex;
-  gap: 0.8rem;
+  align-items: stretch;
+  gap: 0.6rem;
 }
 
 .nt-full-card__btn-wa {
+  flex: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  width: 100%;
-  padding: 1.1vh 1.8vh;
+  min-width: 0;
+  padding: 1.1vh 1.6vh;
   border-radius: var(--r_m);
   background: var(--wa);
   color: var(--txa);

@@ -19,6 +19,7 @@ import Cookies from '@feature/acercas/secciones/04-cookies/Cookies.astro';
 import LibroReclamaciones from '@feature/acercas/secciones/05-libro-reclamaciones/LibroReclamaciones.astro';
 import Contacto from '@feature/acercas/secciones/06-contacto/Contacto.astro';
 import Feedback from '@feature/acercas/secciones/08-feedback/Feedback.astro';
+import NotFound from '@feature/acercas/secciones/09-404/NotFound.astro';
 import CitasPage from '@feature/citas/CitasPage.astro';
 
 import { consultarBlogsFirestoreFresco, datosNegocio } from '@/negocio.js';
@@ -41,14 +42,17 @@ export async function getStaticPaths() {
     { id: 'contacto', href: '/contacto' },
     { id: 'feedback', href: '/feedback' },
     { id: 'citas', href: '/citas' },
-    { id: 'blog', href: '/blog' }
+    { id: 'blog', href: '/blog' },
+    { id: '404', href: '/404' }
   ];
 
   const pathsFijos = modulosFijos.flatMap(({ id, href }) =>
-    idiomasList.map((code) => ({
-      params: { ruta: buildRuta(href, code).replace(/^\/|\/$/g, '') || undefined },
-      props: { idioma: code, modulo: id, postProps: null }
-    }))
+    idiomasList
+      .filter((code) => !(id === '404' && code === DEFAULT_LANG))
+      .map((code) => ({
+        params: { ruta: buildRuta(href, code).replace(/^\/|\/$/g, '') || undefined },
+        props: { idioma: code, modulo: id, postProps: null }
+      }))
   );
 
   // 2. Artículos del Blog Clínico (ES y EN)
@@ -133,7 +137,8 @@ const rutaMap: Record<string, string> = {
   contacto: '/contacto',
   feedback: '/feedback',
   citas: '/citas',
-  blog: '/blog'
+  blog: '/blog',
+  '404': '/404'
 };
 
 const titlesMap: Record<string, string> = {
@@ -146,7 +151,8 @@ const titlesMap: Record<string, string> = {
   contacto: esEn ? `Contact & Office · ${nombreNegocio}` : `Contacto y Sede · ${nombreNegocio}`,
   feedback: esEn ? `Feedback & Reviews · ${nombreNegocio}` : `Opiniones y Feedback · ${nombreNegocio}`,
   citas: esEn ? `Schedule Appointment · ${nombreNegocio}` : `Agendar Cita · ${nombreNegocio}`,
-  blog: esEn ? `Mental Health Blog · ${nombreNegocio}` : `Guías Clínicas & Blog · ${nombreNegocio}`
+  blog: esEn ? `Mental Health Blog · ${nombreNegocio}` : `Guías Clínicas & Blog · ${nombreNegocio}`,
+  '404': esEn ? `Page Not Found (404) · ${nombreNegocio}` : `Página no encontrada (404) · ${nombreNegocio}`
 };
 
 const rutaBase = rutaMap[modulo] || '/';
@@ -188,7 +194,8 @@ const rutaActual = modulo === 'post' && postProps?.post
   <Principal
     idioma={idioma}
     ruta={rutaActual}
-    rutasIdioma={modulo === 'blog' ? { es: '/blog', en: '/en/blog' } : undefined}
+    rutasIdioma={modulo === 'blog' ? { es: '/blog', en: '/en/blog' } : modulo === '404' ? { es: '/404', en: '/en/404' } : undefined}
+    noindex={modulo === '404'}
     title={titlesMap[modulo] || nombreNegocio}
   >
     {modulo === 'noticias' && <CatalogoNoticias idioma={idioma} />}
@@ -200,6 +207,7 @@ const rutaActual = modulo === 'post' && postProps?.post
     {modulo === 'libro-reclamaciones' && <LibroReclamaciones idioma={idioma} />}
     {modulo === 'contacto' && <Contacto idioma={idioma} />}
     {modulo === 'feedback' && <Feedback idioma={idioma} />}
+    {modulo === '404' && <NotFound idioma={idioma} />}
     {modulo === 'citas' && <CitasPage idioma={idioma} />}
   </Principal>
 )}

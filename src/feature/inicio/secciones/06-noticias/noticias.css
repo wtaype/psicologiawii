@@ -261,7 +261,8 @@
 
 .noticia-showcase__actions {
   display: flex;
-  gap: 0.8rem;
+  align-items: stretch;
+  gap: 0.6rem;
   margin-top: 1.2vh;
 }
 

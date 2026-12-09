@@ -1,0 +1,42 @@
+{
+  "meta_titulo": "Page Not Found (404) · Consultorio Psicológico América",
+  "meta_desc": "The page you are looking for moved. Take a deep breath and return home or schedule your session.",
+  "badge": "Page Not Found · Everything's Okay",
+  "titulo": "Oops! This path took a little breather ☕🌿",
+  "descripcion": "The page you're looking for moved or isn't here anymore, don't worry — we have everything ready to keep supporting you 😊💙.",
+  "btn_inicio": "Back to Home",
+  "btn_cita": "Book Appointment",
+  "tip_titulo": "Positive pause",
+  "tips": [
+    "🌱 Take a deep 4-second breath: you're in a safe space ✨",
+    "☀️ Every step matters, even unexpected detours 🌸",
+    "💙 Your emotional wellbeing is always our priority 🌿"
+  ],
+  "links_titulo": "Where would you like to go?",
+  "links": [
+    {
+      "emoji": "🧠",
+      "titulo": "Specialties",
+      "desc": "Individual, couples & family care",
+      "ruta": "/#servicios"
+    },
+    {
+      "emoji": "📖",
+      "titulo": "Clinical Blog",
+      "desc": "Practical guides & tools",
+      "ruta": "/blog"
+    },
+    {
+      "emoji": "📢",
+      "titulo": "Announcements",
+      "desc": "Active workshops & campaigns",
+      "ruta": "/noticias"
+    },
+    {
+      "emoji": "💬",
+      "titulo": "Contact",
+      "desc": "Lima clinic & online sessions",
+      "ruta": "/contacto"
+    }
+  ]
+}

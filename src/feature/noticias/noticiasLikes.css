@@ -1,0 +1,77 @@
+/* src/feature/noticias/noticiasLikes.css — Botón Like compartido estilo TikTok para Noticias */
+.nt-like-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  min-width: 60px;
+  padding: 0 1.3vh;
+  border-radius: var(--r_m);
+  border: 1px solid var(--border-card);
+  background: var(--bg-subtle);
+  color: var(--tx2);
+  font-family: var(--ff_P);
+  font-size: var(--fz_m);
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform var(--tr_f), background var(--tr_f), border-color var(--tr_f), color var(--tr_f);
+}
+
+.nt-like-btn i {
+  color: #fe0149;
+  transition: transform var(--tr_f), color var(--tr_f);
+}
+
+.nt-like-btn:hover {
+  border-color: rgba(254, 1, 73, 0.45);
+  background: rgba(254, 1, 73, 0.08);
+  color: var(--tx1);
+}
+
+.nt-like-btn:hover i {
+  transform: scale(1.16);
+}
+
+.nt-like-btn:active {
+  transform: scale(0.93);
+}
+
+.nt-like-btn.active {
+  background: linear-gradient(135deg, #fe0149 0%, #ff3b6b 100%);
+  border-color: #fe0149;
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(254, 1, 73, 0.28);
+}
+
+.nt-like-btn.active i {
+  color: #ffffff;
+}
+
+.nt-like-btn.is-pop i {
+  animation: ntTikTokPop 0.48s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.nt-like-btn.is-pop::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid #fe0149;
+  opacity: 0;
+  pointer-events: none;
+  animation: ntLikeRing 0.52s ease-out;
+}
+
+@keyframes ntTikTokPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.42) rotate(-8deg); }
+  75% { transform: scale(0.92) rotate(4deg); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ntLikeRing {
+  0% { opacity: 0.85; transform: scale(0.88); }
+  100% { opacity: 0; transform: scale(1.25); }
+}

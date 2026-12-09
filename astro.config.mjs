@@ -157,7 +157,7 @@ export default defineConfig({
 
   integrations: [
     sitemap({
-      filter: (page) => !['/personal', '/cliente', '/login'].some((x) => page.includes(x)),
+      filter: (page) => !['/personal', '/cliente', '/login', '/404'].some((x) => page.includes(x)),
       serialize(item) {
         item.lastmod = new Date().toISOString().split('T')[0];
         const p = new URL(item.url).pathname.replace(/\/$/, '') || '/';

@@ -50,7 +50,7 @@ export function renderBlogCard(post = {}, { modo = 'catalogo', idioma = 'es', la
             <span class="blog-date-col"><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>${esc(fecha)}</span></span>
             <div class="blog-stats-cluster">
               <span class="blog-stat-item blog-stat-item--views" title="${vistas} ${esc(labelVistas)}"><i class="fa-regular fa-eye" aria-hidden="true"></i><span>${vistas}</span></span>
-              <span class="blog-stat-item blog-stat-item--likes" title="${likes} me gusta"><i class="fa-regular fa-heart" aria-hidden="true"></i><span>${likes}</span></span>
+              <span class="blog-stat-item blog-stat-item--likes" title="${likes} me gusta"><i class="fa-solid fa-heart" aria-hidden="true"></i><span>${likes}</span></span>
             </div>
           </div>
         </div>

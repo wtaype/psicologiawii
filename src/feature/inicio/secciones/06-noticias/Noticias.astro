@@ -8,6 +8,7 @@ import { getFeatureLang, buildRuta } from '@idioma';
 import { imgwii } from '@widev/imgwii.js';
 const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 import noticiasCss from './noticias.css?inline';
+import noticiasLikesCss from '../../../noticias/noticiasLikes.css?inline';
 
 interface Props {
   idioma?: string;
@@ -25,6 +26,7 @@ const rutaAdmin = '/personal/noticias';
 ---
 
 <style is:global set:html={noticiasCss}></style>
+<style is:global set:html={noticiasLikesCss}></style>
 
 <section
   id="noticias"
@@ -123,6 +125,19 @@ const rutaAdmin = '/personal/noticias';
                 <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
                 <span>{t.btn_reservar}</span>
               </a>
+              <button
+                type="button"
+                id="showcase-like-btn"
+                class="nt-like-btn"
+                data-nt-like={noticiaDestacada.id}
+                data-nt-titulo={resolverTexto(noticiaDestacada.titulo, idioma)}
+                aria-label="Me gusta"
+                aria-pressed="false"
+                title="Me gusta"
+              >
+                <i class="fa-solid fa-heart" aria-hidden="true"></i>
+                <span class="nt-like-count" id="showcase-like-count">{Number(noticiaDestacada.likes || 0)}</span>
+              </button>
             </div>
           </div>
         </article>
@@ -163,6 +178,7 @@ const rutaAdmin = '/personal/noticias';
                   data-fecha={fechaTxt}
                   data-estado={estadoTxt}
                   data-pin={Boolean(ad.pin)}
+                  data-likes={Number(ad.likes || 0)}
                   data-ws-msg={wsTxt}
                   data-wa-num={whatsappNumero}
                 >

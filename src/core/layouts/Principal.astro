@@ -27,6 +27,7 @@ interface Props {
   keywords?: string;
   image?: string;
   type?: string;
+  noindex?: boolean;
   articleData?: any;
 }
 
@@ -39,6 +40,7 @@ const {
   keywords: customKeywords,
   image: customImage,
   type: customType,
+  noindex = false,
   articleData
 } = Astro.props;
 
@@ -143,8 +145,8 @@ const breadcrumbSchema = articleData ? {
   <link rel="canonical" href={canonicalUrl} />
 
   <!-- Directivas para Rastreadores de Google y Miniaturas SERP -->
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-  <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
+  <meta name="googlebot" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
   <meta name="thumbnail" content={meta.ogImage} />
 
   <!-- Hreflang cruzado para SEO Internacional y Local -->

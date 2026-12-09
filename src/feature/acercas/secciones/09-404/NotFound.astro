@@ -1,0 +1,176 @@
+---
+// src/feature/acercas/secciones/09-404/NotFound.astro
+// Sección 09: Página 404 modular, bilingüe (ES/EN), alegre con emojis y tokens witema
+import { buildRuta, getFeatureLang } from '@idioma';
+import esDict from './idioma/es.json';
+import enDict from './idioma/en.json';
+import acercasMadreCss from '../../acercas.css?inline';
+import notFoundCss from './notFound.css?inline';
+
+const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
+
+interface Props {
+  idioma?: string;
+}
+
+const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
+const t = getFeatureLang(locales, idioma);
+
+const emojis = ['😊', '🌿', '🌸', '☀️', '💙'];
+const rutaInicio = buildRuta('/', idioma);
+const rutaCitas = buildRuta('/citas', idioma);
+const enLinks = (enDict.links || []).map((item) => ({
+  ...item,
+  href: buildRuta(item.ruta, 'en')
+}));
+---
+
+<style is:global set:html={acercasMadreCss}></style>
+<style is:global set:html={notFoundCss}></style>
+
+<section
+  class="acercas-page-wrapper nf404-wrap"
+  id="nf404Section"
+  data-lang={idioma}
+  data-en-copy={JSON.stringify({
+    badge: enDict.badge,
+    titulo: enDict.titulo,
+    descripcion: enDict.descripcion,
+    btn_inicio: enDict.btn_inicio,
+    btn_cita: enDict.btn_cita,
+    links_titulo: enDict.links_titulo,
+    tips: enDict.tips,
+    links: enLinks,
+    rutaInicio: buildRuta('/', 'en'),
+    rutaCitas: buildRuta('/citas', 'en')
+  })}
+  data-tips={JSON.stringify(t.tips || [])}
+  data-emojis={JSON.stringify(emojis)}
+>
+  <div class="pagewii">
+    <div class="nf404-card">
+      <div class="nf404-inner">
+        <div class="nf404-badge">
+          <span aria-hidden="true">🧭✨</span>
+          <span data-nf-badge>{t.badge}</span>
+        </div>
+
+        <div class="nf404-digits" aria-label="404">
+          <span class="nf404-num">4</span>
+          <button
+            type="button"
+            class="nf404-orb"
+            id="nf404OrbBtn"
+            title={t.tip_titulo}
+            aria-label={t.tip_titulo}
+          >
+            <span id="nf404OrbEmoji" aria-hidden="true">😊</span>
+          </button>
+          <span class="nf404-num">4</span>
+        </div>
+
+        <h1 class="nf404-title" data-nf-title>{t.titulo}</h1>
+        <p class="nf404-desc" data-nf-desc>{t.descripcion}</p>
+
+        <button type="button" class="nf404-tip" id="nf404TipBtn">
+          <span data-nf-tip>{t.tips?.[0]}</span>
+        </button>
+
+        <div class="nf404-actions">
+          <a href={rutaInicio} class="btn-serenidad" data-nf-home>
+            <span aria-hidden="true">🏠</span>
+            <span data-nf-btn-home>{t.btn_inicio}</span>
+          </a>
+          <a href={rutaCitas} class="btn-outline" data-nf-citas>
+            <span aria-hidden="true">📅</span>
+            <span data-nf-btn-citas>{t.btn_cita}</span>
+          </a>
+        </div>
+
+        <p class="nf404-links-head" data-nf-links-head>{t.links_titulo}</p>
+
+        <div class="nf404-grid" data-nf-grid>
+          {(t.links || []).map((item: any) => (
+            <a href={buildRuta(item.ruta, idioma)} class="nf404-link-card">
+              <span class="nf404-link-emoji" aria-hidden="true">{item.emoji}</span>
+              <span class="nf404-link-title">{item.titulo}</span>
+              <span class="nf404-link-desc">{item.desc}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (function initNotFound404() {
+    const bind = () => {
+      const root = document.getElementById('nf404Section');
+      if (!root || root.dataset.ready === '1') return;
+      root.dataset.ready = '1';
+
+      let tips = [];
+      let emojis = ['😊', '🌿', '🌸', '☀️', '💙'];
+      try {
+        tips = JSON.parse(root.dataset.tips || '[]');
+        emojis = JSON.parse(root.dataset.emojis || '[]');
+      } catch {}
+
+      // Auto-detección de idioma cuando Cloudflare sirve /404.html bajo una URL /en/*
+      const path = window.location.pathname || '/';
+      if ((path === '/en' || path.startsWith('/en/')) && root.dataset.lang !== 'en') {
+        try {
+          const en = JSON.parse(root.dataset.enCopy || '{}');
+          const set = (sel, val) => { const el = root.querySelector(sel); if (el && val) el.textContent = val; };
+          set('[data-nf-badge]', en.badge);
+          set('[data-nf-title]', en.titulo);
+          set('[data-nf-desc]', en.descripcion);
+          set('[data-nf-btn-home]', en.btn_inicio);
+          set('[data-nf-btn-citas]', en.btn_cita);
+          set('[data-nf-links-head]', en.links_titulo);
+          set('[data-nf-tip]', en.tips?.[0]);
+          const homeLink = root.querySelector('[data-nf-home]');
+          const citasLink = root.querySelector('[data-nf-citas]');
+          if (homeLink && en.rutaInicio) homeLink.setAttribute('href', en.rutaInicio);
+          if (citasLink && en.rutaCitas) citasLink.setAttribute('href', en.rutaCitas);
+          if (Array.isArray(en.tips) && en.tips.length) tips = en.tips;
+          const cards = root.querySelectorAll('[data-nf-grid] .nf404-link-card');
+          cards.forEach((card, i) => {
+            const info = en.links?.[i];
+            if (!info) return;
+            card.setAttribute('href', info.href || info.ruta);
+            const tEl = card.querySelector('.nf404-link-title');
+            const dEl = card.querySelector('.nf404-link-desc');
+            if (tEl) tEl.textContent = info.titulo;
+            if (dEl) dEl.textContent = info.desc;
+          });
+        } catch {}
+      }
+
+      const orbBtn = document.getElementById('nf404OrbBtn');
+      const orbEmoji = document.getElementById('nf404OrbEmoji');
+      const tipBtn = document.getElementById('nf404TipBtn');
+      const tipTxt = root.querySelector('[data-nf-tip]');
+      let idx = 0;
+
+      const rotarAlegria = () => {
+        idx += 1;
+        if (orbEmoji && emojis.length) orbEmoji.textContent = emojis[idx % emojis.length];
+        if (tipTxt && tips.length) tipTxt.textContent = tips[idx % tips.length];
+        if (orbBtn) {
+          orbBtn.classList.remove('is-pop');
+          void orbBtn.offsetWidth;
+          orbBtn.classList.add('is-pop');
+        }
+        try { navigator.vibrate?.(12); } catch {}
+      };
+
+      orbBtn?.addEventListener('click', rotarAlegria);
+      tipBtn?.addEventListener('click', rotarAlegria);
+    };
+
+    bind();
+    document.addEventListener('astro:page-load', bind);
+  })();
+</script>

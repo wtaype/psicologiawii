@@ -237,6 +237,12 @@
 
 .blog-stat-item--likes {
   color: var(--tx2);
+  gap: 0.28rem;
+}
+
+.blog-stat-item--likes i {
+  color: #fe0149;
+  filter: drop-shadow(0 1px 4px rgba(254, 1, 73, 0.28));
 }
 
 .blog-stat-item--comments {

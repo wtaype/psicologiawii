@@ -4,6 +4,7 @@ import { imgwii } from '@widev/imgwii.js';
 import { getls, savels } from '@widev/storage.js';
 import { resolverRutaIdioma } from '@idioma';
 import { hidratarBlogInicio, refrescarStatsBlogs } from '../../blogs/blogPage.js';
+import { aplicarStatsNoticias, refrescarStatsNoticias, vincularLikesNoticias } from '../../noticias/noticiasLikes.js';
 export { hidratarBlogInicio as hidratarBlogGrid };
 
 let _globalsBound = false;
@@ -205,6 +206,7 @@ export function hidratarNoticiasDOM(lista = null) {
             data-fecha="${fechaTxt}"
             data-estado="${estadoTxt}"
             data-pin="${Boolean(ad.pin)}"
+            data-likes="${Number(ad.likes || 0)}"
             data-ws-msg="${wsTxt}"
             data-wa-num="${waNumGlobal}"
           >
@@ -235,7 +237,15 @@ export function hidratarNoticiasDOM(lista = null) {
       if (q('showcase-status-text')) q('showcase-status-text').textContent = resolverTxt(destacado.estado, idioma);
       if (q('showcase-vigencia')) q('showcase-vigencia').textContent = resolverTxt(destacado.fecha, idioma);
       if (btnWa) btnWa.href = `https://wa.me/${waNumGlobal}?text=${encodeURIComponent(resolverTxt(destacado.wsMsg, idioma))}`;
+      const likeBtn = q('showcase-like-btn');
+      const likeCount = q('showcase-like-count');
+      if (likeBtn) {
+        likeBtn.setAttribute('data-nt-like', destacado.id);
+        likeBtn.setAttribute('data-nt-titulo', resolverTxt(destacado.titulo, idioma));
+      }
+      if (likeCount) likeCount.textContent = String(Number(destacado.likes || 0));
     }
+    aplicarStatsNoticias();
   } catch {}
 }
 
@@ -244,7 +254,9 @@ function refrescarVista() {
   actualizarAuthUi();
   initLanguageSwitcher();
   reconciliarServiciosUI();
+  vincularLikesNoticias();
   hidratarNoticiasDOM();
+  if (document.getElementById('noticias')) refrescarStatsNoticias();
   hidratarBlogInicio();
   if (document.getElementById('blog')) refrescarStatsBlogs();
 }

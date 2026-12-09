@@ -1,0 +1,42 @@
+{
+  "meta_titulo": "Página no encontrada (404) · Consultorio Psicológico América",
+  "meta_desc": "La página que buscas cambió de lugar. Respira hondo y regresa al inicio o agenda tu consulta psicológica.",
+  "badge": "Ruta no encontrada · Todo está bien",
+  "titulo": "¡Ups! Este camino se tomó un respiro ☕🌿",
+  "descripcion": "La página que buscas cambió de lugar o ya no está aquí, pero no te preocupes: tenemos todo listo para seguir acompañándote 😊💙.",
+  "btn_inicio": "Volver al inicio",
+  "btn_cita": "Agendar mi cita",
+  "tip_titulo": "Pausa positiva",
+  "tips": [
+    "🌱 Respira profundo 4 segundos: estás en un lugar seguro ✨",
+    "☀️ Cada paso cuenta, incluso los caminos inesperados 🌸",
+    "💙 Tu bienestar emocional siempre es nuestra prioridad 🌿"
+  ],
+  "links_titulo": "¿A dónde te gustaría ir?",
+  "links": [
+    {
+      "emoji": "🧠",
+      "titulo": "Especialidades",
+      "desc": "Terapia individual, pareja y familia",
+      "ruta": "/#servicios"
+    },
+    {
+      "emoji": "📖",
+      "titulo": "Blog Clínico",
+      "desc": "Guías prácticas y herramientas",
+      "ruta": "/blog"
+    },
+    {
+      "emoji": "📢",
+      "titulo": "Novedades",
+      "desc": "Talleres y campañas activas",
+      "ruta": "/noticias"
+    },
+    {
+      "emoji": "💬",
+      "titulo": "Contacto",
+      "desc": "Sede Lima y atención online",
+      "ruta": "/contacto"
+    }
+  ]
+}

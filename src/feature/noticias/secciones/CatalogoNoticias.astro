@@ -8,6 +8,7 @@ import { getFeatureLang } from '@idioma';
 import { imgwii } from '@widev/imgwii.js';
 const locales = import.meta.glob('../idioma/*.json', { eager: true, import: 'default' });
 import catalogoNoticiasCss from '../catalogoNoticias.css?inline';
+import noticiasLikesCss from '../noticiasLikes.css?inline';
 
 interface Props {
   idioma?: string;
@@ -21,6 +22,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 ---
 
 <style is:global set:html={catalogoNoticiasCss}></style>
+<style is:global set:html={noticiasLikesCss}></style>
 
 <div
   class="page-catalogo-noticias"
@@ -75,7 +77,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
         const imagenUrl = ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp';
 
         return (
-          <article class="nt-full-card" data-estado-tipo={estadoTipo}>
+          <article class="nt-full-card" data-nt-id={ad.id} data-estado-tipo={estadoTipo}>
             <!-- 🖼️ Imagen al 100% de Ancho con Badges Flotantes -->
             <div class="nt-full-card__media">
               <img
@@ -122,7 +124,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                 </div>
               </div>
 
-              <!-- 🔘 Botón de Acción Principal Directo a WhatsApp -->
+              <!-- 🔘 Botón de Acción Principal Directo a WhatsApp + Like -->
               <div class="nt-full-card__actions">
                 <a
                   href={`https://wa.me/${whatsappNumero}?text=${encodeURIComponent(wsMsgTxt)}`}
@@ -133,6 +135,18 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                   <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
                   <span>{t.btn_reservar}</span>
                 </a>
+                <button
+                  type="button"
+                  class="nt-like-btn"
+                  data-nt-like={ad.id}
+                  data-nt-titulo={tituloTxt}
+                  aria-label="Me gusta"
+                  aria-pressed="false"
+                  title="Me gusta"
+                >
+                  <i class="fa-solid fa-heart" aria-hidden="true"></i>
+                  <span class="nt-like-count">{Number(ad.likes || 0)}</span>
+                </button>
               </div>
             </div>
           </article>
@@ -163,10 +177,14 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 <script>
   import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '@/negocio.js';
   import { wiGaleria } from '@widev/galeria.js';
+  import { aplicarStatsNoticias, refrescarStatsNoticias, vincularLikesNoticias } from '../noticiasLikes.js';
 
-  (function initCatalogoNoticiasReactivo() {
+  vincularLikesNoticias();
+
+  function initCatalogoNoticiasReactivo() {
     const root = document.getElementById('catalogoNoticiasRoot');
-    if (!root) return;
+    if (!root || root.dataset.ntBound === '1') return;
+    root.dataset.ntBound = '1';
 
     const idioma = root.getAttribute('data-idioma') || 'es';
     const waNum = root.getAttribute('data-wa-num') || '51960332958';
@@ -250,7 +268,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
         const imagenUrl = ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp';
 
         return `
-          <article class="nt-full-card" data-estado-tipo="${estadoTipo}">
+          <article class="nt-full-card" data-nt-id="${ad.id}" data-estado-tipo="${estadoTipo}">
             <div class="nt-full-card__media">
               <img
                 src="${imagenUrl}"
@@ -303,6 +321,18 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                   <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
                   <span>${btnReservar}</span>
                 </a>
+                <button
+                  type="button"
+                  class="nt-like-btn"
+                  data-nt-like="${ad.id}"
+                  data-nt-titulo="${tituloTxt.replace(/"/g, '&quot;')}"
+                  aria-label="Me gusta"
+                  aria-pressed="false"
+                  title="Me gusta"
+                >
+                  <i class="fa-solid fa-heart" aria-hidden="true"></i>
+                  <span class="nt-like-count">${Number(ad.likes || 0)}</span>
+                </button>
               </div>
             </div>
           </article>
@@ -310,6 +340,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
       }).join('');
 
       aplicarFiltro(currentFilter);
+      aplicarStatsNoticias();
     }
 
     configurarFiltrosTabs();
@@ -338,11 +369,16 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
       }
     } catch (e) {}
 
-    // Refrescar en background desde Firestore
+    // Refrescar en background desde Firestore + conteos D1 en vivo
+    refrescarStatsNoticias();
     consultarNoticiasFirestoreFresco().then((frescos) => {
       if (Array.isArray(frescos) && frescos.length > 0) {
         hidratarCatalogo(frescos);
+        refrescarStatsNoticias();
       }
     }).catch(() => {});
-  })();
+  }
+
+  initCatalogoNoticiasReactivo();
+  document.addEventListener('astro:page-load', initCatalogoNoticiasReactivo);
 </script>
