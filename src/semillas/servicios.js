@@ -2,9 +2,13 @@
 export const serviciosSemilla = [
   {
     "id": "psicoterapia-individual",
+    "servicioId": "50001",
+    "slug": "psicoterapia-individual",
+    "langId": "srv_psicoterapia-individual",
     "tipo": "psicologia",
     "orden": 1,
-    "activo": true,
+    "pin": true,
+    "estado": "publicado",
     "nombre": {
       "es": "Psicoterapia Individual",
       "en": "Individual Psychotherapy"
@@ -45,16 +49,20 @@ export const serviciosSemilla = [
       "en": "Most Requested"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "psicoterapia-pareja",
+    "servicioId": "50002",
+    "slug": "psicoterapia-pareja",
+    "langId": "srv_psicoterapia-pareja",
     "tipo": "psicologia",
     "orden": 2,
-    "activo": true,
+    "pin": true,
+    "estado": "publicado",
     "nombre": {
       "es": "Psicoterapia de Pareja",
       "en": "Couples Psychotherapy"
@@ -95,16 +103,20 @@ export const serviciosSemilla = [
       "en": "Recommended"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "psicoterapia-familiar",
+    "servicioId": "50003",
+    "slug": "psicoterapia-familiar",
+    "langId": "srv_psicoterapia-familiar",
     "tipo": "psicologia",
     "orden": 3,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Psicoterapia Familiar Sistémica",
       "en": "Systemic Family Psychotherapy"
@@ -145,16 +157,20 @@ export const serviciosSemilla = [
       "en": "Family Focus"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "terapia-infantil-conducta",
+    "servicioId": "50004",
+    "slug": "terapia-infantil-conducta",
+    "langId": "srv_terapia-infantil-conducta",
     "tipo": "psicologia",
     "orden": 4,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Terapia Infantil y Modificación de Conducta",
       "en": "Child Therapy & Behavior Modification"
@@ -195,16 +211,20 @@ export const serviciosSemilla = [
       "en": "Specialized"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "terapia-aprendizaje-tea",
+    "servicioId": "50005",
+    "slug": "terapia-aprendizaje-tea",
+    "langId": "srv_terapia-aprendizaje-tea",
     "tipo": "psicologia",
     "orden": 5,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Terapia de Aprendizaje y Teoría de la Mente (TEA)",
       "en": "Learning Therapy & ASD Theory of Mind"
@@ -245,16 +265,20 @@ export const serviciosSemilla = [
       "en": "Neurodevelopment"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "evaluacion-descarte-tdah-tea",
+    "servicioId": "50006",
+    "slug": "evaluacion-descarte-tdah-tea",
+    "langId": "srv_evaluacion-descarte-tdah-tea",
     "tipo": "psicologia",
     "orden": 6,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Evaluación y Descarte Diagnóstico TDAH / TEA",
       "en": "ADHD / ASD Diagnostic Assessment"
@@ -295,16 +319,20 @@ export const serviciosSemilla = [
       "en": "Official Report"
     },
     "tagClase": "badge-oro",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "taller-habilidades-sociales",
+    "servicioId": "50007",
+    "slug": "taller-habilidades-sociales",
+    "langId": "srv_taller-habilidades-sociales",
     "tipo": "taller",
     "orden": 7,
-    "activo": true,
+    "pin": true,
+    "estado": "publicado",
     "nombre": {
       "es": "Taller de Habilidades Sociales y Comunicación Asertiva",
       "en": "Social Skills & Assertive Communication Workshop"
@@ -345,16 +373,20 @@ export const serviciosSemilla = [
       "en": "Most Popular"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "taller-amor-propio-sexualidad",
+    "servicioId": "50008",
+    "slug": "taller-amor-propio-sexualidad",
+    "langId": "srv_taller-amor-propio-sexualidad",
     "tipo": "taller",
     "orden": 8,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Taller de Amor Propio, Autoestima y Afectividad",
       "en": "Self-Esteem, Healthy Relationships & Sexuality Workshop"
@@ -395,16 +427,20 @@ export const serviciosSemilla = [
       "en": "Recommended"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "taller-inteligencia-emocional",
+    "servicioId": "50009",
+    "slug": "taller-inteligencia-emocional",
+    "langId": "srv_taller-inteligencia-emocional",
     "tipo": "taller",
     "orden": 9,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Taller de Inteligencia Emocional y Autorregulación",
       "en": "Emotional Intelligence & Self-Regulation Workshop"
@@ -445,16 +481,20 @@ export const serviciosSemilla = [
       "en": "Formative"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "taller-expresion-artistica",
+    "servicioId": "50010",
+    "slug": "taller-expresion-artistica",
+    "langId": "srv_taller-expresion-artistica",
     "tipo": "taller",
     "orden": 10,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Taller de Expresión Artística y Teatro Terapéutico",
       "en": "Art Expression & Therapeutic Theater Workshop"
@@ -495,16 +535,20 @@ export const serviciosSemilla = [
       "en": "Creative"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "taller-liderazgo-oratoria",
+    "servicioId": "50011",
+    "slug": "taller-liderazgo-oratoria",
+    "langId": "srv_taller-liderazgo-oratoria",
     "tipo": "taller",
     "orden": 11,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Taller de Oratoria, Liderazgo y Habilidades Blandas",
       "en": "Public Speaking, Leadership & Soft Skills Workshop"
@@ -545,16 +589,20 @@ export const serviciosSemilla = [
       "en": "Leadership"
     },
     "tagClase": "badge-serenidad",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   },
   {
     "id": "taller-orientacion-vocacional",
+    "servicioId": "50012",
+    "slug": "taller-orientacion-vocacional",
+    "langId": "srv_taller-orientacion-vocacional",
     "tipo": "taller",
     "orden": 12,
-    "activo": true,
+    "pin": false,
+    "estado": "publicado",
     "nombre": {
       "es": "Taller de Orientación Vocacional y Proyecto de Vida",
       "en": "Vocational Guidance & Life Project Workshop"
@@ -595,8 +643,8 @@ export const serviciosSemilla = [
       "en": "Full Assessment"
     },
     "tagClase": "badge-oro",
+    "publicado": "2026/10/01",
     "userId": "",
-    "email": "demo@consultorioamerica.com",
     "creado": "2026-10-01T10:00:00Z",
     "actualizado": "2026-10-23T20:00:00Z"
   }

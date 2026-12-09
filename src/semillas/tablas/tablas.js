@@ -2,7 +2,7 @@
 // Índice unificado de las 6 tablas D1 y motor auto-migrable
 import { asegurarEsquemaD1, ahoraUtc, hoyLocalSlash } from './motor.js';
 import { TABLA_NEGOCIO, armarNegocioDesdeFilas, guardarNegocioD1 } from './negocio.js';
-import { TABLA_SERVICIOS, armarServiciosDesdeFilas, guardarServicioD1 } from './servicios.js';
+import { TABLA_SERVICIOS, armarServiciosDesdeFilas, filaServicioADto, guardarServicioD1 } from './servicios.js';
 import { TABLA_BLOGS, filaBlogAPost, guardarBlogD1 } from './blogs.js';
 import { TABLA_NOTICIAS, armarNoticiasDesdeFilas, guardarNoticiaD1 } from './noticias.js';
 import { TABLA_CITAS, crearSolicitudCitaD1 } from './citas.js';
@@ -26,6 +26,7 @@ export {
   armarNegocioDesdeFilas,
   guardarNegocioD1,
   armarServiciosDesdeFilas,
+  filaServicioADto,
   guardarServicioD1,
   filaBlogAPost,
   guardarBlogD1,

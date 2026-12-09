@@ -7,6 +7,7 @@ import {
   armarNegocioDesdeFilas,
   guardarNegocioD1,
   armarServiciosDesdeFilas,
+  filaServicioADto,
   guardarServicioD1,
   filaBlogAPost,
   armarNoticiasDesdeFilas,
@@ -70,7 +71,10 @@ async function safeCachePut(req, res) {
   try { await getEdgeCache()?.put(req, res); } catch {}
 }
 async function purgePublicCache(origin) {
-  try { if (origin) await getEdgeCache()?.delete(buildPublicCacheReq(origin)); } catch {}
+  const c = getEdgeCache();
+  if (!origin || !c) return;
+  const rutas = ['/api/public/psicologiawii', '/api/public/servicios', '/api/public/blogs', '/api/public/noticias', '/api/public/negocio'];
+  await Promise.allSettled(rutas.map((r) => c.delete(new Request(`${origin}${r}`, { method: 'GET' }))));
 }
 
 // Dispara Redeploy SEO en Cloudflare Workers Builds en 2do plano (solo para contenido estático/SEO, cooldown 60s)
@@ -255,6 +259,69 @@ async function handlePublicBootstrap(request, env, url, ctx) {
   const response = json(payload, 200, { 'Cache-Control': freshParam ? 'no-store' : PUB_CACHE_CC, 'X-Psi-Cache': 'MISS' });
 
   if (!freshParam) {
+    const saveTask = safeCachePut(cacheKey, response.clone());
+    if (ctx?.waitUntil) ctx.waitUntil(saveTask);
+    else await saveTask;
+  }
+  return response;
+}
+
+async function handlePublicTabla(request, env, url, ctx, recurso) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+
+  const freshParam = url.searchParams.get('fresh') === '1';
+  const hasFilters = url.searchParams.has('lang') || url.searchParams.has('tipo') || url.searchParams.has('slug') || url.searchParams.has('estado') || url.searchParams.has('plano');
+  const cacheKey = (!freshParam && !hasFilters) ? new Request(`${url.origin}/api/public/${recurso}`, { method: 'GET' }) : null;
+
+  if (cacheKey) {
+    const hit = await safeCacheMatch(cacheKey);
+    if (hit) {
+      const res = new Response(hit.body, hit);
+      res.headers.set('X-Psi-Cache', 'HIT');
+      return res;
+    }
+  }
+
+  await prepararBaseD1(env.DB);
+  const lang = String(url.searchParams.get('lang') || '').trim().toLowerCase();
+  const slug = String(url.searchParams.get('slug') || '').trim();
+  const tipo = String(url.searchParams.get('tipo') || '').trim().toLowerCase();
+  const estado = String(url.searchParams.get('estado') || 'publicado').trim().toLowerCase();
+  const plano = url.searchParams.get('plano') === '1';
+
+  let payload = { ok: true };
+  if (recurso === 'negocio') {
+    const { results = [] } = await env.DB.prepare(`SELECT * FROM negocio`).all();
+    payload = { ok: true, negocio: armarNegocioDesdeFilas(results) };
+  } else if (recurso === 'noticias') {
+    const { results = [] } = await env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`).all();
+    const noticias = armarNoticiasDesdeFilas(results);
+    payload = { ok: true, total: noticias.length, noticias };
+  } else if (recurso === 'blogs') {
+    const { results = [] } = await env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`).all();
+    const blogs = results
+      .map(filaBlogAPost)
+      .filter((b) => (estado === 'all' || b.estado === estado) && (!lang || b.lang === lang) && (!slug || b.slug === slug));
+    payload = { ok: true, total: blogs.length, blogs };
+  } else if (recurso === 'servicios') {
+    const { results = [] } = await env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`).all();
+    const filtradas = results.filter((r) =>
+      (estado === 'all' || (r.estado || 'publicado') === estado) &&
+      (!lang || r.lang === lang) &&
+      (!tipo || r.tipo === tipo) &&
+      (!slug || r.slug === slug)
+    );
+    const servicios = (plano || lang) ? filtradas.map(filaServicioADto) : armarServiciosDesdeFilas(filtradas);
+    payload = { ok: true, total: servicios.length, servicios };
+  }
+
+  const response = json(payload, 200, {
+    'Cache-Control': freshParam ? 'no-store' : 'public, max-age=0, s-maxage=300, must-revalidate',
+    'X-Psi-Cache': cacheKey ? 'MISS' : 'BYPASS'
+  });
+
+  if (cacheKey) {
     const saveTask = safeCachePut(cacheKey, response.clone());
     if (ctx?.waitUntil) ctx.waitUntil(saveTask);
     else await saveTask;
@@ -568,7 +635,7 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     const id = String(url.searchParams.get('id') || '').trim();
     if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
     if (recurso === 'negocio') return json({ ok: false, error: 'No se puede eliminar negocio principal' }, 400);
-    if (recurso === 'servicios') await env.DB.prepare(`DELETE FROM servicios WHERE id = ?`).bind(id).run();
+    if (recurso === 'servicios') await env.DB.prepare(`DELETE FROM servicios WHERE id = ? OR slug = ? OR servicioId = ? OR langId = ?`).bind(id, id, id, id).run();
     else if (recurso === 'noticias') await env.DB.prepare(`DELETE FROM noticias WHERE id = ?`).bind(id).run();
     else if (recurso === 'blogs') await env.DB.prepare(`DELETE FROM blogs WHERE id = ? OR postId = ?`).bind(id, id).run();
     await purgePublicCache(url.origin);
@@ -771,6 +838,9 @@ export default {
 
     if (path === '/api/ai') return handlePublicAi(request, env, url);
     if (path === '/api/public/psicologiawii') return handlePublicBootstrap(request, env, url, ctx);
+    if (path === '/api/public/servicios' || path === '/api/public/blogs' || path === '/api/public/noticias' || path === '/api/public/negocio') {
+      return handlePublicTabla(request, env, url, ctx, path.slice('/api/public/'.length));
+    }
     if (path === '/api/public/blogs/stats') return handlePublicBlogStats(request, env, url, ctx);
     if (path === '/api/public/noticias/stats') return handlePublicNoticiaStats(request, env, url, ctx);
     if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
