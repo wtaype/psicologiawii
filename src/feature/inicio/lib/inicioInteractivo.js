@@ -266,7 +266,7 @@ export function hidratarBlogGrid(posts = null) {
       const img = art.imagen || art.imagenTop || '/imgwii/consultorio-interior.webp';
 
       return `
-        <article class="blog-card-item">
+        <article class="blog-card-item" data-blog-id="${art.id || art.slug}" data-blog-slug="${art.slug || art.id}">
           <div class="blog-image-box">
             <img src="${img}" alt="${tituloTxt}" class="blog-img" width="400" height="250" loading="lazy" decoding="async" />
           </div>
@@ -289,6 +289,38 @@ export function hidratarBlogGrid(posts = null) {
   } catch {}
 }
 
+function aplicarStatsBlogsHome(statsMap = null) {
+  const sec = document.getElementById('blog');
+  if (!sec) return;
+  const map = statsMap || getls('wi_blog_stats_map');
+  if (map && typeof map === 'object') {
+    sec.querySelectorAll('.blog-card-item').forEach((card) => {
+      const id = card.getAttribute('data-blog-id') || '';
+      const slug = card.getAttribute('data-blog-slug') || '';
+      const st = map[id] || map[slug];
+      if (!st) return;
+      const vSpan = card.querySelector('.blog-stat-item--views span');
+      const lSpan = card.querySelector('.blog-stat-item--likes span');
+      if (vSpan && st.vistas !== undefined) vSpan.textContent = String(st.vistas);
+      if (lSpan && st.likes !== undefined) lSpan.textContent = String(st.likes);
+    });
+  }
+}
+
+function refrescarStatsBlogsHome() {
+  if (!document.getElementById('blog')) return;
+  aplicarStatsBlogsHome();
+  fetch('/api/public/blogs/stats', { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((res) => {
+      if (res?.ok && res.stats) {
+        savels('wi_blog_stats_map', res.stats, 24);
+        aplicarStatsBlogsHome(res.stats);
+      }
+    })
+    .catch(() => {});
+}
+
 function refrescarVista() {
   imgwii.ver();
   actualizarAuthUi();
@@ -296,6 +328,7 @@ function refrescarVista() {
   reconciliarServiciosUI();
   hidratarNoticiasDOM();
   hidratarBlogGrid();
+  refrescarStatsBlogsHome();
 }
 
 export function initInicioInteractivo() {

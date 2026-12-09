@@ -146,42 +146,47 @@
 }
 
 .po_like_btn {
-  background: rgba(0, 0, 0, 0.65);
+  position: relative;
+  background: rgba(0, 0, 0, 0.62);
   backdrop-filter: blur(8px);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   font-family: var(--ff_P, 'Poppins', sans-serif);
   font-size: 13px;
   font-weight: 700;
   height: 38px;
   padding: 0 14px;
-  border-radius: 1vh;
+  border-radius: 999px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-  transition: all 0.2s ease;
+  transition: transform 0.16s ease, background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .po_like_btn:hover {
   background: rgba(0, 0, 0, 0.85);
-  border-color: rgba(254, 1, 73, 0.4);
+  border-color: rgba(254, 1, 73, 0.55);
 }
 
 .po_like_btn i {
-  color: #fe0149;
-  font-size: 14px;
-  transition: transform 0.2s ease;
+  color: #ffffff;
+  font-size: 15px;
+  transition: transform 0.2s ease, color 0.2s ease;
 }
 
 .po_like_btn:hover i {
-  transform: scale(1.2);
+  color: #fe0149;
+  transform: scale(1.18);
 }
 
 .po_like_btn.active {
-  background: rgba(254, 1, 73, 0.18);
+  background: linear-gradient(135deg, #fe0149 0%, #ff3b6b 100%);
   border-color: #fe0149;
+  color: #ffffff;
+  box-shadow: 0 4px 16px rgba(254, 1, 73, 0.45);
 }
 
 .po_header_cat {
@@ -272,9 +277,12 @@
 }
 
 .po_meta_like_btn {
+  position: relative;
   background: transparent;
   border: none;
-  padding: 0;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: 999px;
   color: inherit;
   font-family: inherit;
   font-size: inherit;
@@ -282,25 +290,72 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: color var(--tr_f);
+  transition: color var(--tr_f), background var(--tr_f), transform 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .po_meta_like_btn:hover {
   color: #fe0149;
+  background: rgba(254, 1, 73, 0.08);
 }
 
 .po_meta_like_btn.active {
   color: #fe0149;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .po_meta_like_btn i {
+  color: var(--tx3);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.po_meta_like_btn:hover i,
+.po_meta_like_btn.active i {
   color: #fe0149 !important;
-  transition: transform 0.2s ease;
 }
 
 .po_meta_like_btn:hover i {
-  transform: scale(1.15);
+  transform: scale(1.18);
+}
+
+/* Animación estilo TikTok al dar Like */
+.po_like_sync:active {
+  transform: scale(0.92);
+}
+
+.po_like_sync.is-pop i {
+  animation: wiTikTokHeart 0.48s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.po_like_sync.is-pop::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  border: 2px solid #fe0149;
+  box-shadow: 0 0 12px rgba(254, 1, 73, 0.65), -2px -1px 0 rgba(37, 244, 238, 0.75);
+  pointer-events: none;
+  animation: wiTikTokRing 0.48s ease-out forwards;
+}
+
+@keyframes wiTikTokHeart {
+  0% { transform: scale(1); }
+  28% { transform: scale(1.48) rotate(-8deg); }
+  56% { transform: scale(0.88) rotate(4deg); }
+  80% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes wiTikTokRing {
+  0% { opacity: 0.95; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.42); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .po_like_sync.is-pop i,
+  .po_like_sync.is-pop::after {
+    animation: none;
+  }
 }
 
 /* ── TABLA DE CONTENIDOS (TOC ESTILO WORKWII) ── */
@@ -798,11 +853,12 @@
 }
 
 .po_share_btns .po_like_btn {
+  position: relative;
   background: var(--bg4);
   color: var(--tx1);
   border: 1px solid var(--brd);
-  border-radius: 2vh;
-  padding: 0.7vh 1.6vh;
+  border-radius: 999px;
+  padding: 0.7vh 1.7vh;
   height: 4.2vh;
   min-height: 36px;
   display: inline-flex;
@@ -811,18 +867,20 @@
   font-size: var(--fz_s4);
   font-weight: 700;
   cursor: pointer;
-  transition: all var(--tr_m);
+  transition: transform 0.16s ease, background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, color 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .po_share_btns .po_like_btn i {
-  color: var(--tx3);
-  transition: color var(--tr_f);
+  color: #fe0149;
+  transition: color var(--tr_f), transform 0.2s ease;
 }
 
 .po_share_btns .po_like_btn.active {
-  background: #fe0149;
+  background: linear-gradient(135deg, #fe0149 0%, #ff3b6b 100%);
   border-color: #fe0149;
   color: #fff;
+  box-shadow: 0 4px 16px rgba(254, 1, 73, 0.38);
 }
 
 .po_share_btns .po_like_btn.active i {

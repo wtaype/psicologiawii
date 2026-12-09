@@ -43,7 +43,7 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
 <!-- Barra de progreso de lectura en el viewport (en el fondo, estilo Workwii) -->
 <div class="po_progress_bar" id="po_progress"></div>
 
-<div class="po_wrap page-container" data-slug={postSlug} data-lang={lang} data-id={post.id} data-lang-id={post.langId || ''} data-translation-slug={translationSlug || ''} data-partner-lang={partnerLang || ''}>
+<div class="po_wrap page-container" data-slug={postSlug} data-lang={lang} data-id={post.id} data-titulo={post.titulo} data-lang-id={post.langId || ''} data-translation-slug={translationSlug || ''} data-partner-lang={partnerLang || ''}>
   <div class="po_layout">
     
     <!-- COLUMNA PRINCIPAL DE LECTURA (IZQUIERDA) -->
@@ -72,7 +72,7 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
               )}
 
               <button type="button" class="po_like_btn po_like_sync" title={t.meta_likes} aria-label={t.meta_likes}>
-                <i class="fa-solid fa-heart"></i> <span class="po_likes_count_text">{post.likes || 0}</span>
+                <i class="fa-regular fa-heart"></i> <span class="po_likes_count_text">{post.likes || 0}</span>
               </button>
             </div>
           </div>
@@ -99,7 +99,7 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
             <span><i class="fa-solid fa-clock"></i> {post.lecturaTM || '7 min'}</span>
             <span><i class="fa-solid fa-eye"></i> <span class="po_vistas_count_text">{post.vistas || 0}</span> {t.meta_views.toLowerCase()}</span>
             <button type="button" class="po_meta_like_btn po_like_sync" title={t.meta_likes}>
-              <i class="fa-solid fa-heart"></i> <span class="po_likes_count_text">{post.likes || 0}</span> {t.meta_likes.toLowerCase()}
+              <i class="fa-regular fa-heart"></i> <span class="po_likes_count_text">{post.likes || 0}</span> {t.meta_likes.toLowerCase()}
             </button>
           </div>
         </header>
@@ -157,7 +157,7 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
           <span><i class="fa-solid fa-share-nodes"></i> {t.share}</span>
           <div class="po_share_btns">
             <button type="button" class="po_like_btn po_like_sync" title={t.meta_likes}>
-              <i class="fa-solid fa-heart"></i> <span class="po_likes_count_text">{post.likes || 0}</span>
+              <i class="fa-regular fa-heart"></i> <span class="po_likes_count_text">{post.likes || 0}</span>
             </button>
             <a 
               href={`https://wa.me/?text=${encodeURIComponent(post.titulo + ' ' + shareUrl)}`} 
@@ -202,15 +202,17 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
   import { initYtModal, cleanupYtModal } from '../lib/modalyt.js';
   import { wicopy } from '@widev/copy.js';
   import { getls, savels } from '@widev/storage.js';
-  import { wiInit } from '@widev/wiinit.js';
 
   let scrollListener: any = null;
 
   const initPost = () => {
     const postEl = document.querySelector('.po_wrap') as HTMLElement;
-    if (!postEl) return;
+    if (!postEl || postEl.dataset.postReady === '1') return;
+    postEl.dataset.postReady = '1';
+
     const slug = postEl.dataset.slug;
     const postId = postEl.dataset.id;
+    const titulo = postEl.dataset.titulo || slug || '';
     if (!slug) return;
 
     // 0. Sincronizar Switcher de Idioma del Header y Drawer con el post vinculado por langId
@@ -248,58 +250,86 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
       } catch (e) {}
     }
 
-    // 1. Registro de Vista Real (1 vista por sesión de usuario para evitar spam de recargas)
+    // 1. Vistas 100% libres (cada carga / F5 suma +1 directo en D1) y sincronización en segundo plano
     const postIdentificador = postId || slug;
-    const syncLocalBlogStats = (vistasVal: number, likesVal: number) => {
+    const STATS_MAP_KEY = 'wi_blog_stats_map';
+    let likeInteractionSeq = 0;
+
+    const saveStatsMap = (vistasVal: number, likesVal: number) => {
+      try {
+        const map = getls(STATS_MAP_KEY) || {};
+        const entry = { vistas: vistasVal, likes: likesVal };
+        if (postIdentificador) map[postIdentificador] = entry;
+        if (slug) map[slug] = entry;
+        savels(STATS_MAP_KEY, map, 24);
+      } catch {}
+    };
+
+    const syncLocalBlogStats = (vistasVal: number, likesVal: number | null) => {
       document.querySelectorAll('.po_vistas_count_text').forEach((el: any) => {
         el.textContent = String(vistasVal);
       });
-      document.querySelectorAll('.po_likes_count_text').forEach((el: any) => {
-        el.textContent = String(likesVal);
-      });
+      if (likesVal !== null) {
+        document.querySelectorAll('.po_likes_count_text').forEach((el: any) => {
+          el.textContent = String(likesVal);
+        });
+      }
+      const likesActual = likesVal !== null
+        ? likesVal
+        : (parseInt(document.querySelector('.po_likes_count_text')?.textContent || '0', 10) || 0);
+      saveStatsMap(vistasVal, likesActual);
+
       try {
         const list = getls('wi_blogs_data_v9');
         if (Array.isArray(list)) {
           const item = list.find((b: any) => b.id === postIdentificador || b.postId === postIdentificador || b.slug === slug);
           if (item) {
             item.vistas = vistasVal;
-            item.likes = likesVal;
+            item.likes = likesActual;
             savels('wi_blogs_data_v9', list, 24);
             window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: list }));
           }
         }
       } catch {}
-      if (postIdentificador) savels(`wi_view_${postIdentificador}`, { vistas: vistasVal, likes: likesVal }, 1);
     };
 
-    const viewKey = `wi_view_${postIdentificador}`;
-    const cachedStats = postIdentificador ? getls(viewKey) : null;
-    if (!cachedStats) {
-      document.querySelectorAll('.po_vistas_count_text').forEach((el: any) => {
-        const cur = parseInt(el.textContent || '0', 10) || 0;
-        el.textContent = String(cur + 1);
-      });
-      if (postIdentificador) {
-        fetch('/api/public/blogs/stats', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: postIdentificador, accion: 'vista' })
-        })
-          .then(r => (r.ok ? r.json() : null))
-          .then(res => {
-            if (res?.ok && res.vistas !== undefined) {
-              syncLocalBlogStats(Number(res.vistas || 0), Number(res.likes || 0));
-            }
-          })
-          .catch(() => {});
+    // Pre-pintado inmediato 0ms desde caché local si existe, más +1 optimista de vista
+    try {
+      const map = getls(STATS_MAP_KEY) || {};
+      const prev = map[postIdentificador] || map[slug];
+      if (prev && typeof prev.vistas === 'number') {
+        document.querySelectorAll('.po_vistas_count_text').forEach((el: any) => {
+          el.textContent = String(Math.max(Number(prev.vistas || 0), parseInt(el.textContent || '0', 10) || 0));
+        });
+        document.querySelectorAll('.po_likes_count_text').forEach((el: any) => {
+          el.textContent = String(Math.max(Number(prev.likes || 0), parseInt(el.textContent || '0', 10) || 0));
+        });
       }
-    } else if (typeof cachedStats === 'object' && cachedStats.vistas !== undefined) {
-      document.querySelectorAll('.po_vistas_count_text').forEach((el: any) => {
-        el.textContent = String(Number(cachedStats.vistas || 0));
-      });
-      document.querySelectorAll('.po_likes_count_text').forEach((el: any) => {
-        el.textContent = String(Number(cachedStats.likes || 0));
-      });
+    } catch {}
+
+    document.querySelectorAll('.po_vistas_count_text').forEach((el: any) => {
+      const cur = parseInt(el.textContent || '0', 10) || 0;
+      el.textContent = String(cur + 1);
+    });
+
+    if (postIdentificador) {
+      const seqAtStart = likeInteractionSeq;
+      fetch('/api/public/blogs/stats', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: postIdentificador, accion: 'vista', slug, lang: currentLang, titulo })
+      })
+        .then(r => (r.ok ? r.json() : null))
+        .then(res => {
+          if (res?.ok && res.vistas !== undefined) {
+            syncLocalBlogStats(
+              Number(res.vistas || 0),
+              seqAtStart === likeInteractionSeq ? Number(res.likes || 0) : null
+            );
+          }
+        })
+        .catch(() => {});
     }
 
     // 2. Galería Lightbox Picasa v2.2 y Modal YouTube
@@ -317,7 +347,7 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
       scrollListener();
     }
 
-    // 4. Sistema de Likes Local-First (0 ms) centralizado con @widev
+    // 4. Sistema de Likes 0ms (LocalStorage por navegador + Sync D1 + Estilo TikTok)
     const LIKES_KEY = 'wi_liked_blogs';
 
     const getStoredLikes = (): string[] => {
@@ -325,47 +355,62 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
       return Array.isArray(stored) ? stored : [];
     };
 
+    const paintLikeState = (liked: boolean, animate = false) => {
+      document.querySelectorAll('.po_like_sync').forEach((b: any) => {
+        b.classList.toggle('active', liked);
+        const icon = b.querySelector('i');
+        if (icon) {
+          icon.classList.toggle('fa-solid', liked);
+          icon.classList.toggle('fa-regular', !liked);
+        }
+        if (animate && liked) {
+          b.classList.remove('is-pop');
+          void b.offsetWidth;
+          b.classList.add('is-pop');
+          setTimeout(() => b.classList.remove('is-pop'), 500);
+        }
+      });
+    };
+
     const initialLikes = getStoredLikes();
     const isLikedInitial = initialLikes.includes(postIdentificador) || (slug ? initialLikes.includes(slug) : false);
-
-    if (isLikedInitial) {
-      document.querySelectorAll('.po_like_sync').forEach((btn: any) => btn.classList.add('active'));
-    }
+    paintLikeState(isLikedInitial, false);
 
     document.querySelectorAll('.po_like_sync').forEach((btn: any) => {
+      if (btn.dataset.likeBound === '1') return;
+      btn.dataset.likeBound = '1';
       btn.addEventListener('click', () => {
         const currentLikes = getStoredLikes();
         const currentlyLiked = currentLikes.includes(postIdentificador) || (slug ? currentLikes.includes(slug) : false);
         const diff = currentlyLiked ? -1 : 1;
+        const mySeq = ++likeInteractionSeq;
 
-        let nextLikes: string[];
-        if (currentlyLiked) {
-          nextLikes = currentLikes.filter((id: string) => id !== postIdentificador && id !== slug);
-          document.querySelectorAll('.po_like_sync').forEach((b: any) => b.classList.remove('active'));
-        } else {
-          nextLikes = [...currentLikes.filter((id: string) => id !== postIdentificador && id !== slug), postIdentificador];
-          document.querySelectorAll('.po_like_sync').forEach((b: any) => b.classList.add('active'));
-        }
+        const nextLikes = currentlyLiked
+          ? currentLikes.filter((id: string) => id !== postIdentificador && id !== slug)
+          : [...currentLikes.filter((id: string) => id !== postIdentificador && id !== slug), postIdentificador];
 
-        // Guardar sin caducidad (horas = false) de forma centralizada y eficiente
         savels(LIKES_KEY, nextLikes, false);
+        paintLikeState(!currentlyLiked, !currentlyLiked);
 
-        // Actualización optimista de contadores en el DOM (0 ms)
+        let nextCount = 0;
         document.querySelectorAll('.po_likes_count_text').forEach((el: any) => {
           const cur = parseInt(el.textContent || '0', 10) || 0;
-          el.textContent = String(Math.max(0, cur + diff));
+          nextCount = Math.max(0, cur + diff);
+          el.textContent = String(nextCount);
         });
+        const curVistas = parseInt(document.querySelector('.po_vistas_count_text')?.textContent || '0', 10) || 0;
+        saveStatsMap(curVistas, nextCount);
 
-        // Sincronización atómica con D1 (/api/public/blogs/stats) en segundo plano
         if (postIdentificador) {
           fetch('/api/public/blogs/stats', {
             method: 'POST',
+            keepalive: true,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: postIdentificador, accion: diff > 0 ? 'like' : 'unlike' })
+            body: JSON.stringify({ id: postIdentificador, accion: diff > 0 ? 'like' : 'unlike', slug, lang: currentLang, titulo })
           })
             .then(r => (r.ok ? r.json() : null))
             .then(res => {
-              if (res?.ok && res.likes !== undefined) {
+              if (res?.ok && res.likes !== undefined && mySeq === likeInteractionSeq) {
                 syncLocalBlogStats(Number(res.vistas || 0), Number(res.likes || 0));
               }
             })
@@ -376,6 +421,8 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
 
     // 5. Copiar enlace con wicopy
     document.querySelectorAll('.po_copy').forEach((btn: any) => {
+      if (btn.dataset.copyBound === '1') return;
+      btn.dataset.copyBound = '1';
       btn.addEventListener('click', () => {
         const currentLang = postEl.dataset.lang || 'es';
         const msg = currentLang === 'en' ? 'Link copied! 🔗' : '¡Enlace copiado! 🔗';
@@ -405,6 +452,10 @@ const fechaPublicado = (post.publicado || '2026/11/02').toString().replace(/-/g,
     cleanupYtModal();
   };
 
-  wiInit(initPost);
-  document.addEventListener('astro:before-preparation', cleanupPost);
+  initPost();
+  if (!(window as any).__wiPostEventsBound) {
+    (window as any).__wiPostEventsBound = true;
+    document.addEventListener('astro:page-load', initPost);
+    document.addEventListener('astro:before-preparation', cleanupPost);
+  }
 </script>

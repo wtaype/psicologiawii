@@ -272,11 +272,20 @@ async function handlePublicBlogStats(request, env, url, ctx) {
 
   if (request.method === 'GET') {
     const id = String(url.searchParams.get('id') || '').trim().slice(0, 80);
-    if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+    if (!id) {
+      const { results } = await env.DB.prepare(`SELECT id, post_id, slug, vistas, likes FROM blogs WHERE tipo = 'blog'`).all();
+      const stats = {};
+      for (const r of results || []) {
+        const entry = { id: r.id, vistas: Number(r.vistas || 0), likes: Number(r.likes || 0) };
+        stats[r.id] = entry;
+        if (r.slug) stats[r.slug] = entry;
+      }
+      return json({ ok: true, stats });
+    }
     const row = await env.DB.prepare(`SELECT id, vistas, likes FROM blogs WHERE id = ? OR post_id = ? OR slug = ? LIMIT 1`).bind(id, id, id).first();
     if (!row) {
       const seed = buscarBlogSemilla(id);
-      if (seed) return json({ ok: true, id: String(seed.id), vistas: 0, likes: 0 });
+      if (seed || esHostLocal(url.host)) return json({ ok: true, id: String(seed?.id || id), vistas: 0, likes: 0 });
       return json({ ok: false, error: 'Artículo no encontrado' }, 404);
     }
     return json({ ok: true, id: row.id, vistas: Number(row.vistas || 0), likes: Number(row.likes || 0) });
@@ -295,6 +304,15 @@ async function handlePublicBlogStats(request, env, url, ctx) {
       if (seed) {
         await guardarBlogD1(env.DB, { ...seed, vistas: 0, likes: 0 });
         row = { id: String(seed.id), vistas: 0, likes: 0 };
+      } else if (esHostLocal(url.host)) {
+        const slugVal = String(body?.slug || rawId).trim().slice(0, 140);
+        const langVal = String(body?.lang || 'es').trim().slice(0, 8);
+        const titVal = String(body?.titulo || slugVal).trim().slice(0, 180);
+        const now = Date.now();
+        await env.DB.prepare(
+          `INSERT OR IGNORE INTO blogs (id, post_id, tipo, slug, lang, estado, activo, titulo, vistas, likes, creado, actualizado) VALUES (?, ?, 'blog', ?, ?, 'publicado', 1, ?, 0, 0, ?, ?)`
+        ).bind(rawId, rawId, slugVal, langVal, titVal, now, now).run();
+        row = { id: rawId, vistas: 0, likes: 0 };
       } else {
         return json({ ok: false, error: 'Artículo no encontrado' }, 404);
       }

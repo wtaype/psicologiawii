@@ -64,7 +64,7 @@ const rutaBlog = buildRuta('/blog', idioma);
         const numLikes = art.likes ?? 0;
 
         return (
-          <article class="blog-card-item">
+          <article class="blog-card-item" data-blog-id={art.id || art.slug} data-blog-slug={art.slug || art.id}>
             <!-- 🖼️ Portada Fotográfica -->
             <div class="blog-image-box">
               <img

@@ -80,7 +80,7 @@ function formatearMetrica(n: number | string = 0) {
       const href = buildRuta(`/${post.slug || post.id}`, idioma);
       const fecha = post.publicado || new Date(post.creado || Date.now()).toISOString().split('T')[0];
       return (
-        <article class="bl_card" data-cat={post.categoria} data-titulo={(post.titulo || '').toLowerCase()} data-desc={(post.descripcion || '').toLowerCase()}>
+        <article class="bl_card" data-blog-id={post.id || post.slug} data-blog-slug={post.slug || post.id} data-cat={post.categoria} data-titulo={(post.titulo || '').toLowerCase()} data-desc={(post.descripcion || '').toLowerCase()}>
           <a href={href} class="bl_card_cover_link" title={post.titulo}>
             <div class="bl_card_img_wrap">
               <img 
@@ -144,10 +144,12 @@ function formatearMetrica(n: number | string = 0) {
 
 <script>
   import { consultarBlogsFirestoreFresco, STORAGE_KEY_BLOGS } from '@/negocio.js';
+  import { getls, savels } from '@widev/storage.js';
 
-  (function initBlogCatalogReactivo() {
+  function initBlogCatalogReactivo() {
     const root = document.getElementById('blCatalogRoot');
-    if (!root) return;
+    if (!root || root.dataset.catalogReady === '1') return;
+    root.dataset.catalogReady = '1';
 
     const idioma = root.getAttribute('data-idioma') || 'es';
     const lblLeerMas = root.getAttribute('data-leer-mas') || 'Leer artículo';
@@ -289,7 +291,7 @@ function formatearMetrica(n: number | string = 0) {
         const cat = post.categoria || 'General';
 
         return [
-          '<article class="bl_card" data-cat="' + cat + '" data-titulo="' + (post.titulo || '').toLowerCase() + '" data-desc="' + (post.descripcion || '').toLowerCase() + '">',
+          '<article class="bl_card" data-blog-id="' + (post.id || post.slug) + '" data-blog-slug="' + (post.slug || post.id) + '" data-cat="' + cat + '" data-titulo="' + (post.titulo || '').toLowerCase() + '" data-desc="' + (post.descripcion || '').toLowerCase() + '">',
           '  <a href="' + href + '" class="bl_card_cover_link" title="' + (post.titulo || '') + '">',
           '    <div class="bl_card_img_wrap">',
           '      <img src="' + img + '" alt="' + (post.metaSEO?.alt || post.titulo || '') + '" class="bl_card_img" loading="lazy" />',
@@ -320,10 +322,45 @@ function formatearMetrica(n: number | string = 0) {
       filterPosts();
     }
 
-    // Escuchar actualizaciones en caliente desde /personal
+    function aplicarStatsEnCatalogo(statsMap: Record<string, any> | null) {
+      if (!statsMap || typeof statsMap !== 'object') return;
+      document.querySelectorAll('#blPostsGrid .bl_card').forEach((card: any) => {
+        const id = card.getAttribute('data-blog-id') || '';
+        const slug = card.getAttribute('data-blog-slug') || '';
+        const st = statsMap[id] || statsMap[slug];
+        if (!st) return;
+        const vEl = card.querySelector('.bl_meta_vistas');
+        const lEl = card.querySelector('.bl_meta_likes');
+        if (vEl && st.vistas !== undefined) {
+          vEl.title = `${st.vistas} vistas`;
+          vEl.innerHTML = `<i class="fa-solid fa-eye"></i> ${formatearMetricaClient(st.vistas)}`;
+        }
+        if (lEl && st.likes !== undefined) {
+          lEl.title = `${st.likes} me gusta`;
+          lEl.innerHTML = `<i class="fa-solid fa-heart"></i> ${formatearMetricaClient(st.likes)}`;
+        }
+      });
+    }
+
+    function refrescarStatsEnVivo() {
+      const cachedMap = getls('wi_blog_stats_map');
+      if (cachedMap) aplicarStatsEnCatalogo(cachedMap);
+      fetch('/api/public/blogs/stats', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          if (res?.ok && res.stats) {
+            savels('wi_blog_stats_map', res.stats, 24);
+            aplicarStatsEnCatalogo(res.stats);
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Escuchar actualizaciones en caliente desde /personal o PostPage
     window.addEventListener('wi:blogs-actualizado', (e: any) => {
       if (Array.isArray(e.detail)) {
         hidratarCatalogo(e.detail);
+        aplicarStatsEnCatalogo(getls('wi_blog_stats_map'));
       }
     });
 
@@ -338,11 +375,20 @@ function formatearMetrica(n: number | string = 0) {
       }
     } catch (e) {}
 
-    // Sincronización en background con Firestore
+    refrescarStatsEnVivo();
+
+    // Sincronización en background con D1
     consultarBlogsFirestoreFresco().then((frescos: any) => {
       if (Array.isArray(frescos) && frescos.length > 0) {
         hidratarCatalogo(frescos);
+        aplicarStatsEnCatalogo(getls('wi_blog_stats_map'));
       }
     }).catch(() => {});
-  })();
+  }
+
+  initBlogCatalogReactivo();
+  if (!(window as any).__wiCatalogEventsBound) {
+    (window as any).__wiCatalogEventsBound = true;
+    document.addEventListener('astro:page-load', initBlogCatalogReactivo);
+  }
 </script>
