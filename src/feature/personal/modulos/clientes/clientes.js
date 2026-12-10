@@ -2,7 +2,10 @@
 // Controlador Unificado de Pacientes (5 Tabs · Cero Emojis · Colección única 'cliente')
 // Soporta modo Con Registro (cliente/{uid}) y Sin Registro (cliente/invitados)
 
-import { Notificacion, wiSpin, wiConfirmar, wiTip } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { wiConfirmar } from '@widev/confirmar.js';
+import { wiTip } from '@widev/witip.js';
 import { auth, crearUsuarioPacienteSilencioso, obtenerHeadersGestor } from '@core/servicios/firebase.js';
 import { enviarCorreo } from '../correo/dataCorreo.js';
 import { generarPlantillaCita } from '../correo/plantillas/citas.js';
@@ -1270,7 +1273,7 @@ export function inicializarModuloClientes() {
               ${s.nombre} <span style="font-weight:500;color:var(--tx2);font-size:0.8rem;">· ${s.telefono || ''} ${s.email ? `· ${s.email}` : ''}</span>
             </div>
             <div style="font-size:0.8rem;color:var(--tx2);margin-top:3px;">
-              <strong>${s.fecha_cita} ${s.hora_cita}</strong> · ${s.servicio_nombre || 'Consulta'} · ${s.modalidad || ''}
+              <strong>${s.fechaCita} ${s.horaCita}</strong> · ${s.servicioNombre || 'Consulta'} · ${s.modalidad || ''}
               ${s.motivo ? `<div style="font-style:italic;margin-top:2px;">"${s.motivo}"</div>` : ''}
             </div>
           </div>
@@ -1298,9 +1301,9 @@ export function inicializarModuloClientes() {
           setV('ctInvNombre', s.nombre);
           setV('ctInvEmail', s.email);
           setV('ctInvCelular', s.telefono);
-          setV('ctProServicio', s.servicio_nombre);
-          setV('ctProFecha', s.fecha_cita);
-          setV('ctProHora', s.hora_cita);
+          setV('ctProServicio', s.servicioNombre);
+          setV('ctProFecha', s.fechaCita);
+          setV('ctProHora', s.horaCita);
           setV('ctProModalidad', s.modalidad);
           setV('ctProNota', s.motivo);
           Notificacion(`Solicitud ${s.codigo} cargada en el compositor. Añade el Meet si deseas y guarda.`, 'info', 3000);
@@ -1311,15 +1314,15 @@ export function inicializarModuloClientes() {
         btn.addEventListener('click', async () => {
           const s = sols.find((x) => x.id === btn.getAttribute('data-sol-id'));
           if (!s) return;
-          const targetDoc = s.cliente_uid || 'invitados';
+          const targetDoc = s.clienteUid || 'invitados';
           const codigoOficial = generarSiguienteCodigoCita();
           const citaGuardada = await guardarCitaEnCliente(targetDoc, {
             codigo: codigoOficial,
-            tipoRegistro: s.cliente_uid ? 'registrado' : 'invitado',
-            servicio: s.servicio_nombre || 'Psicoterapia Individual (TCC)',
+            tipoRegistro: s.clienteUid ? 'registrado' : 'invitado',
+            servicio: s.servicioNombre || 'Psicoterapia Individual (TCC)',
             honorarioPEN: 0,
-            fecha: s.fecha_cita,
-            hora: s.hora_cita,
+            fecha: s.fechaCita,
+            hora: s.horaCita,
             modalidad: s.modalidad || 'Virtual Vía Google Meet',
             enlaceMeet: '',
             notas: s.motivo || '',
@@ -1336,16 +1339,16 @@ export function inicializarModuloClientes() {
             await fetch('/api/gestor/citas', {
               method: 'POST',
               headers: postHdrs,
-              body: JSON.stringify({ id: s.id, estado: 'confirmada', cita_oficial_id: citaGuardada?.id || codigoOficial })
+              body: JSON.stringify({ id: s.id, estado: 'confirmada', citaOficialId: citaGuardada?.id || codigoOficial })
             });
           }
 
           if (s.email) {
             const mailObj = construirCorreoCita({
               nombre: s.nombre,
-              servicio: s.servicio_nombre,
-              fecha: s.fecha_cita,
-              hora: s.hora_cita,
+              servicio: s.servicioNombre,
+              fecha: s.fechaCita,
+              hora: s.horaCita,
               modalidad: s.modalidad,
               enlaceMeet: '',
               linkPortal: '',

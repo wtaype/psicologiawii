@@ -10,8 +10,13 @@ import {
 } from './dataNoticias.js';
 import { consultarJsonGemini } from '@servicios/gemini.js';
 import { getUsuarioActivo } from '@servicios/firebase.js';
-import { wiTip, wicopy, wiInit, Notificacion, formatearFechaParaInput, formatearFechaHora } from '@widev';
+import { wiTip } from '@widev/witip.js';
+import { wicopy } from '@widev/copy.js';
+import { wiInit } from '@widev/wiinit.js';
+import { Notificacion } from '@widev/mensajes.js';
+import { formatearFechaParaInput, formatearFechaHora } from '@widev/fecha.js';
 
+const esNoticiaActiva = (a = {}) => ['activo', 'vigente'].includes(String(a?.estadoTipo || 'activo').toLowerCase());
 const ESTADO_LABELS = {
   activo: { es: 'Activo · En curso', en: 'Active · Ongoing' },
   suspendido: { es: 'Suspendido · Pausado', en: 'Suspended · Paused' },
@@ -148,7 +153,7 @@ export function initNoticiasAdmin() {
       if (inputDescEn) inputDescEn.value = ad.descripcion?.en || '';
       if (inputWsEn) inputWsEn.value = ad.wsMsg?.en || '';
 
-      const tipo = ad.estadoTipo || (ad.activo ? 'activo' : 'finalizado');
+      const tipo = String(ad.estadoTipo || 'activo').toLowerCase();
       if (inputEstado) inputEstado.value = tipo;
       actualizarPreviewEstado(tipo);
 
@@ -235,12 +240,12 @@ Campos ES:
     if (!ul) return;
 
     ul.innerHTML = lista.map((ad) => {
-      const isActivo = Boolean(ad.activo);
+      const estadoTipo = String(ad.estadoTipo || 'activo').toLowerCase();
+      const isActivo = esNoticiaActiva(ad);
       const isPinned = Boolean(ad.pin);
       const tituloTxt = ad.titulo?.es || ad.titulo || '';
       const badgeTxt = ad.badge?.es || ad.badge || 'Evaluación Clínica';
       const estadoTxt = ad.estado?.es || ad.estado || (isActivo ? 'Activo' : 'Finalizado');
-      const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'finalizado');
       const fechaTxt = ad.fecha?.es || ad.fecha || 'Reciente';
       const datesRange = ad.fechaInicio ? `${ad.fechaInicio} al ${ad.fechaFin || 'indefinido'}` : fechaTxt;
 
@@ -273,7 +278,7 @@ Campos ES:
         </li>`;
     }).join('');
 
-    const activos = lista.filter((a) => a.activo).length;
+    const activos = lista.filter(esNoticiaActiva).length;
     const fijados = lista.filter((a) => a.pin).length;
     if ($('kpiActivosCount')) $('kpiActivosCount').textContent = `${activos} / ${lista.length}`;
     if ($('kpiPinnedCount')) $('kpiPinnedCount').textContent = `${fijados} destacados`;
@@ -343,7 +348,6 @@ Campos ES:
       descripcion: { es: descEs, en: descEn },
       wsMsg: { es: wsEs, en: wsEn },
       estadoTipo,
-      activo: estadoTipo === 'activo',
       pin: Boolean(inputPin?.checked),
       fechaInicio: fInicio,
       fechaFin: fFin,
@@ -375,9 +379,8 @@ Campos ES:
     if (btnStatus) {
       const target = obtenerNoticias().find((a) => a.id === btnStatus.dataset.quickStatus);
       if (target) {
-        const nuevoActivo = !target.activo;
-        const nuevoTipo = nuevoActivo ? 'activo' : 'suspendido';
-        await actualizarNoticia(target.id, { activo: nuevoActivo, estadoTipo: nuevoTipo, estado: ESTADO_LABELS[nuevoTipo] });
+        const nuevoTipo = esNoticiaActiva(target) ? 'suspendido' : 'activo';
+        await actualizarNoticia(target.id, { estadoTipo: nuevoTipo, estado: ESTADO_LABELS[nuevoTipo] });
       }
       return;
     }
@@ -389,7 +392,6 @@ Campos ES:
         const hoy = formatearFechaParaInput(new Date()).replace(/-/g, '/');
         const fin = addDaysInput(30).replace(/-/g, '/');
         await actualizarNoticia(target.id, {
-          activo: true,
           estadoTipo: 'activo',
           fechaInicio: hoy,
           fechaFin: fin,

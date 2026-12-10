@@ -2,7 +2,7 @@
 // Gestor Canónico de Configuración General del Sistema y Backup Universal
 // 100% JS Nativo · Integrado con @widev y Semillas Oficiales
 
-import { getls, savels } from '@widev';
+import { getls, savels } from '@widev/storage.js';
 import { datosNegocio } from '@/negocio.js';
 import negocioSemilla from '@semillas/negocio.js';
 import serviciosSemilla from '@semillas/servicios.js';

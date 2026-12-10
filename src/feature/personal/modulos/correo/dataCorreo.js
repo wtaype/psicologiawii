@@ -2,7 +2,7 @@
 // 🎯 Capa de Datos Local-First de Envíos de Correo con Sincronización Firestore y Resend API
 // Colección: 'correos' · Documento: 'correo_{timestamp}' · 100% JS Nativo · Integrado con @widev
 
-import { savels, getls } from '@widev';
+import { savels, getls } from '@widev/storage.js';
 import { getUsuarioActivo } from '@core/servicios/firebase.js';
 import { datosNegocio } from '@/negocio.js';
 const correosSemilla = {

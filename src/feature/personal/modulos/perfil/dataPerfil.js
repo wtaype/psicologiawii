@@ -2,7 +2,7 @@
 // Gestor de Perfil del Administrador (Sincronizado con wiSmile y Firestore)
 // 100% JS Nativo · Integrado con @widev
 
-import { getls, savels } from '@widev';
+import { getls, savels } from '@widev/storage.js';
 import { datosNegocio } from '@/negocio.js';
 
 export function obtenerDatosPerfil() {

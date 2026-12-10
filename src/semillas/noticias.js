@@ -4,7 +4,6 @@ export const noticiasSemilla = [
     "id": "nt-01-salud-emocional",
     "likes": 0,
     "pin": true,
-    "activo": true,
     "estadoTipo": "activo",
     "titulo": {
       "es": "Campaña de Salud Emocional & Primera Consulta",
@@ -42,7 +41,6 @@ export const noticiasSemilla = [
     "id": "nt-02-terapia-ingles-expats",
     "likes": 0,
     "pin": false,
-    "activo": true,
     "estadoTipo": "activo",
     "titulo": {
       "es": "Psychological Therapy in English (Online & In-Person)",
@@ -80,7 +78,6 @@ export const noticiasSemilla = [
     "id": "nt-03-certificado-apoyo-emocional",
     "likes": 0,
     "pin": false,
-    "activo": true,
     "estadoTipo": "activo",
     "titulo": {
       "es": "Certificado Clínico de Apoyo Emocional (Mascotas ESA)",
@@ -118,7 +115,6 @@ export const noticiasSemilla = [
     "id": "nt-04-taller-parejas",
     "likes": 0,
     "pin": false,
-    "activo": true,
     "estadoTipo": "activo",
     "titulo": {
       "es": "Taller Vivencial: Vínculos Fuertes y Comunicación en Pareja",

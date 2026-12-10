@@ -2,7 +2,8 @@
 // Gestor Canónico Local-First para Pacientes, Citas, Certificados, Ajustes y Plantillas
 // Colección 'smiles/{uid}' (identidad y estado) + Colección única 'cliente' (cliente/{uid}, invitados, ajustes, plantillas)
 
-import { getls, savels, avatar as calcIniciales } from '@widev';
+import { getls, savels } from '@widev/storage.js';
+import { avatar as calcIniciales } from '@widev/nombre.js';
 import { generarSiguienteSmileId } from '@feature/auth/lib/smileId.js';
 
 export const STORAGE_KEY = 'wi_crm_clientes';

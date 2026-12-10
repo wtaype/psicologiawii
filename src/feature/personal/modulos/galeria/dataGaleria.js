@@ -4,7 +4,7 @@
 // Modelo Enriquecido por fila: creado, actualizado, fechaSubida (YYYY-MM-DD), pin, estado, userId
 // 100% JS Nativo · Integrado con @widev
 
-import { getls, savels } from '@widev';
+import { getls, savels } from '@widev/storage.js';
 import { subirImagenR2 } from '@servicios/r2Storage.js';
 import { auth } from '@servicios/firebase.js';
 import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';

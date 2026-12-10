@@ -75,15 +75,28 @@ export function detectarIdiomas(obj = {}, extraMaps = []) {
   return [...set];
 }
 
-// UPSERT genérico para cualquier tabla SQL plana (PK simple o compuesta, opcional preserveCols en UPDATE)
-export async function upsertFilaPlana(db, tabla, pkCols, filaObj, preserveCols = []) {
+// Construye statement de UPSERT genérico (compartido por single y batch D1)
+export function construirUpsertStmt(db, tabla, pkCols, filaObj, preserveCols = []) {
   const cols = Object.keys(filaObj);
   const pks = Array.isArray(pkCols) ? pkCols : [pkCols];
   const skipSet = new Set([...pks, ...preserveCols]);
   const placeholders = cols.map(() => '?').join(', ');
   const updates = cols.filter((c) => !skipSet.has(c)).map((c) => `${c} = excluded.${c}`).join(', ');
   const sql = `INSERT INTO ${tabla} (${cols.join(', ')}) VALUES (${placeholders}) ON CONFLICT(${pks.join(', ')}) DO UPDATE SET ${updates}`;
-  await db.prepare(sql).bind(...cols.map((c) => filaObj[c])).run();
+  return db.prepare(sql).bind(...cols.map((c) => filaObj[c]));
+}
+
+export async function upsertFilaPlana(db, tabla, pkCols, filaObj, preserveCols = []) {
+  await construirUpsertStmt(db, tabla, pkCols, filaObj, preserveCols).run();
+}
+
+// Ejecuta múltiples UPSERT en lotes de 1 solo viaje D1 (db.batch) respetando límite SQLite
+export async function batchUpsertFilas(db, tabla, pkCols, filas = [], preserveCols = [], chunkSize = 80) {
+  if (!Array.isArray(filas) || !filas.length) return;
+  for (let i = 0; i < filas.length; i += chunkSize) {
+    const stmts = filas.slice(i, i + chunkSize).map((f) => construirUpsertStmt(db, tabla, pkCols, f, preserveCols));
+    await db.batch(stmts);
+  }
 }
 
 // Construye sentencia CREATE TABLE IF NOT EXISTS a partir de la definición declarativa
@@ -105,9 +118,29 @@ export function construirCreateTableSQL(def) {
 let _esquemaFirma = '';
 let _promesaMigracion = null;
 
+function esDdlTablaCompatible(def, ddlSql = '') {
+  if (!ddlSql) return false;
+  if (def.columnas?.creado?.includes('CURRENT_TIMESTAMP') && !/creado\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+CURRENT_TIMESTAMP/i.test(ddlSql)) {
+    return false;
+  }
+  if (!Array.isArray(def.pk) && /PRIMARY\s+KEY\s*\([^)]+,[^)]+\)/i.test(ddlSql)) {
+    return false;
+  }
+  for (const col of Object.keys(def.columnas || {})) {
+    if (!new RegExp(`(?:\\(|,)\\s*["'\`]?${col}["'\`]?\\s+`, 'i').test(ddlSql)) return false;
+  }
+  const colsLegacy = ['tipo', 'contenido_html', 'precio_pen', 'tag_clase', 'user_id', 'activo'];
+  for (const legacy of colsLegacy) {
+    if (!(legacy in (def.columnas || {})) && new RegExp(`(?:\\(|,)\\s*["'\`]?${legacy}["'\`]?\\s+`, 'i').test(ddlSql)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Crea automáticamente las tablas e índices si D1 está vacío,
- * y migra en caliente cuando cambia la firma declarativa de src/semillas/tablas/*.js.
+ * y usa fast-path en 1 sola lectura sqlite_master cuando ya está migrado (!forzar).
  */
 export async function asegurarEsquemaD1(db, definiciones = [], forzar = false) {
   if (!db) return;
@@ -116,6 +149,19 @@ export async function asegurarEsquemaD1(db, definiciones = [], forzar = false) {
   if (_promesaMigracion) return _promesaMigracion;
 
   _promesaMigracion = (async () => {
+    if (!forzar && definiciones.length) {
+      const nombresSql = definiciones.map((d) => `'${d.nombre}'`).join(', ');
+      const { results = [] } = await db
+        .prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name IN (${nombresSql})`)
+        .all()
+        .catch(() => ({ results: [] }));
+      const mapaDdl = new Map(results.map((r) => [r.name, r.sql || '']));
+      if (definiciones.every((def) => esDdlTablaCompatible(def, mapaDdl.get(def.nombre)))) {
+        _esquemaFirma = firmaActual;
+        return;
+      }
+    }
+
     const createStmts = definiciones.map((def) => db.prepare(construirCreateTableSQL(def)));
     if (createStmts.length) {
       await db.batch(createStmts);

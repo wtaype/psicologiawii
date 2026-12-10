@@ -287,7 +287,7 @@ export const serviciosSemilla = [
       "es": "Batería diagnóstica integral para niños, adolescentes y adultos. Incluye entrevistas clínicas, pruebas psicométricas estandarizadas e informe oficial con C.Ps.P.",
       "en": "Comprehensive diagnostic battery for children, teens, and adults. Includes clinical interviews, standardized psychometric tests, and official psychological report."
     },
-    "precioPEN": 600,
+    "precioPEN": 100,
     "duracion": {
       "es": "Batería Completa (4 a 5 sesiones)",
       "en": "Full Battery (4 to 5 sessions)"
@@ -611,7 +611,7 @@ export const serviciosSemilla = [
       "es": "Evaluación psicopedagógica completa de aptitudes, intereses vocacionales y personalidad para elegir la carrera ideal y trazar un plan futuro.",
       "en": "Comprehensive assessment of aptitudes, vocational interests, and personality to choose the ideal career and build a future plan."
     },
-    "precioPEN": 120,
+    "precioPEN": 100,
     "duracion": {
       "es": "Módulo Completo (2 Sesiones + Test)",
       "en": "Full Module (2 Sessions + Tests)"

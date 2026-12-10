@@ -2,7 +2,13 @@
 // Controlador Frontend Autónomo del Módulo Personal (Equipo Profesional del Estudio)
 // 100% JS Nativo · Integrado con @widev (wicopy, mis10, wiSugerencias) y Local-First
 
-import { Notificacion, wiSpin, wiConfirmar, getls, wicopy, mis10, wiSugerencias } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { wiConfirmar } from '@widev/confirmar.js';
+import { getls } from '@widev/storage.js';
+import { wicopy } from '@widev/copy.js';
+import { mis10 } from '@widev/texto.js';
+import { wiSugerencias } from '@widev/sugerencias.js';
 import {
   obtenerPersonal,
   guardarMiembroPersonal,

@@ -18,7 +18,7 @@ const t = getFeatureLang(locales, idioma);
 
 // Consulta fresca directa de servicios (Firestore o Fallback Canónico infoServicios.json)
 const todos = await consultarProductosFirestoreFresco();
-const serviciosActivos = todos.filter((p: any) => (!p.tipo || p.tipo === 'psicologia') && p.activo !== false);
+const serviciosActivos = todos.filter((p: any) => (!p.tipo || p.tipo === 'psicologia') && (p.estado ? p.estado === 'publicado' : p.activo !== false));
 const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 ---
 
@@ -44,13 +44,13 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
         data-idioma={idioma}
       >
         {serviciosActivos.map((p: any) => {
-          const langSuffix = idioma.charAt(0).toUpperCase() + idioma.slice(1);
-          const nombre = (idioma !== 'es' && p[`nombre${langSuffix}`]) || (typeof p.nombre === 'object' ? (p.nombre[idioma] || p.nombre.es) : p.nombre) || '';
-          const duracion = (idioma !== 'es' && p[`duracion${langSuffix}`]) || (typeof p.duracion === 'object' ? (p.duracion[idioma] || p.duracion.es) : p.duracion) || '45 - 60 min';
+          const pick = (v: any) => typeof v === 'object' && v !== null ? (v[idioma] || v.es || '') : (v || '');
+          const nombre = pick(p.nombre);
+          const duracion = pick(p.duracion) || '45 - 60 min';
           const enfoque = p.enfoque || 'Cognitivo Conductual';
-          const modalidad = (idioma !== 'es' && p[`modalidad${langSuffix}`]) || (typeof p.modalidad === 'object' ? (p.modalidad[idioma] || p.modalidad.es) : p.modalidad) || 'Presencial y Online';
-          const descripcion = (idioma !== 'es' && p[`descripcion${langSuffix}`]) || (typeof p.descripcion === 'object' ? (p.descripcion[idioma] || p.descripcion.es) : p.descripcion) || '';
-          const publico = (idioma !== 'es' && p[`publico${langSuffix}`]) || (typeof p.publico === 'object' ? (p.publico[idioma] || p.publico.es) : p.publico) || 'Público General';
+          const modalidad = pick(p.modalidad) || 'Presencial y Online';
+          const descripcion = pick(p.descripcion);
+          const publico = pick(p.publico) || 'Público General';
           
           let garantias: string[] = [];
           if (p.garantias) {
@@ -61,9 +61,9 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
             }
           }
 
-          const esDiagnostico = p.id.includes('diagnostico') || p.id.includes('tdah') || p.id.includes('evaluacion');
+          const slugKey = p.slug || p.id || ''; const esDiagnostico = slugKey.includes('diagnostico') || slugKey.includes('tdah') || slugKey.includes('evaluacion');
 
-          const badgeTexto = (idioma !== 'es' && p[`badge${langSuffix}`]) || (typeof p.badge === 'object' ? (p.badge[idioma] || p.badge.es) : p.badge) || (esDiagnostico ? 'Informe C.Ps.P.' : t.pill_popular);
+          const badgeTexto = pick(p.badge) || (esDiagnostico ? 'Informe C.Ps.P.' : t.pill_popular);
           const pillHighlightClase = p.tagClase || (esDiagnostico ? 'badge-oro' : 'badge-serenidad');
           const pillHighlightIcon = esDiagnostico ? 'fa-solid fa-clipboard-check' : 'fa-solid fa-star';
 
@@ -105,7 +105,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
  
                     decoding="async" 
                     width="360" 
-                    height="190" 
+                    height="201" 
                   />
                   <div class="producto-capacidad-tag card-weight-pill">
                     <i class="fa-solid fa-clock"></i>
@@ -159,7 +159,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                     <span class="card-price-caption">{captionPrecio}</span>
                     <div class="producto-price-val card-price-value">
                       <span class="card-price-curr">S/</span>
-                      <span data-price-id={p.id}>{Number(precioActual).toFixed(2)}</span>
+                      <span data-price-id={slugKey}>{Number(precioActual).toFixed(2)}</span>
                     </div>
                   </div>
 

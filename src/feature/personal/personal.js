@@ -1,7 +1,10 @@
 // src/feature/personal/personal.js
 // Controlador de cliente unificado para Feature Personal (ClientRouter modular)
 import { navigate } from 'astro:transitions/client';
-import { Notificacion, wiConfirmar, wiTema, getls, savels } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiConfirmar } from '@widev/confirmar.js';
+import { wiTema } from '@widev/tema.js';
+import { getls, savels } from '@widev/storage.js';
 import { salir } from '@/feature/auth/sesion.js';
 import { moduloDefecto, esModuloValido } from './modulos.js';
 

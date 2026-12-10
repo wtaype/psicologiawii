@@ -6,7 +6,7 @@
 // 100% Cero Lecturas Públicas en Firestore (cuota protegida + compatible con App Check Enforce)
 
 import { linkweb } from '@wii';
-import { getls, savels } from '@widev/storage.js';
+import { getls, savels, removels } from '@widev/storage.js';
 import negocioSemilla from './semillas/negocio.js';
 
 const serviciosSemilla = import.meta.env.SSR ? (await import('./semillas/servicios.js')).default : [];
@@ -66,24 +66,31 @@ export const MEDIOS_PAGO_BASE = [
 ];
 
 // =============================================================================
-// 1. NORMALIZADOR COMPACTO DE NEGOCIO (Cascada: Entrada -> Semilla -> Vacío "")
+// 1. HELPERS MULTILINGÜES Y NORMALIZADOR COMPACTO DE NEGOCIO
 // =============================================================================
+export const cleanUid = (v = '') => {
+  const s = String(v ?? '').trim();
+  return (s === 'admin' || s === 'admin_sofia') ? '' : s;
+};
+
+export function toLangMap(v, defEs = '', defEn = '', extraEn = '') {
+  if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
+    const out = {};
+    for (const [k, val] of Object.entries(v)) {
+      if (val !== undefined && val !== null && String(val).trim() !== '') out[k] = String(val);
+    }
+    out.es = out.es || defEs;
+    out.en = out.en || extraEn || defEn || out.es;
+    return out;
+  }
+  const es = v || defEs;
+  return { es, en: extraEn || defEn || es };
+}
+
 export function normalizarConfig(c = {}) {
   const cfg = c && typeof c === 'object' ? c : {};
   const base = negocioSemilla || {};
-
-  const toMap = (v, defaultEs = '', defaultEn = '') => {
-    if (typeof v === 'object' && v !== null) {
-      return {
-        es: v.es || defaultEs,
-        en: v.en || defaultEn || v.es || defaultEs
-      };
-    }
-    return {
-      es: v || defaultEs,
-      en: defaultEn || v || defaultEs
-    };
-  };
+  const toMap = toLangMap;
 
   const cel = cfg.contacto?.celular || cfg.contacto?.telefono || base.contacto?.celular || base.contacto?.telefono || '+51 960 332 958';
   const celSec = cfg.contacto?.celularSecundario || base.contacto?.celularSecundario || '+51 960 332 958';
@@ -94,7 +101,7 @@ export function normalizarConfig(c = {}) {
   return {
     id: cfg.id || base.id || DOC_NEGOCIO_ID,
     principal: Boolean(cfg.principal ?? base.principal ?? true),
-    userId: cfg.userId || base.userId || '',
+    userId: cleanUid(cfg.userId || base.userId),
     creado: cfg.creado || base.creado || null,
     actualizado: cfg.actualizado || base.actualizado || null,
     moneda: cfg.moneda || base.moneda || configurarSistema.parametros.moneda || 'PEN',
@@ -230,40 +237,58 @@ export function resolverTexto(campo, idioma = 'es') {
 }
 
 /**
- * Normaliza cualquier servicio/taller
+ * Normaliza cualquier servicio/taller (Opción B: mapas { es, en } limpios sin *En ni activo ni precio duplicado)
  */
 export function normalizarProductoFirestore(docRaw = {}) {
   const item = docRaw || {};
-  const id = item.id || '';
-  const precio = Number(item.precioPEN ?? item.precio ?? item.price ?? 85);
+  const slug = String(item.slug || (!/^[0-9a-f]{8}-/i.test(String(item.id || '')) && item.id ? item.id : '')).trim();
+  const id = slug || String(item.id || '');
+  const precioPEN = Number(item.precioPEN ?? item.precio ?? item.price ?? 85);
+  const estado = (item.estado === 'borrador' || item.estado === 'pausado' || item.activo === false) ? 'borrador' : 'publicado';
 
-  const getTxt = (v) => typeof v === 'object' && v !== null ? (v.es || '') : (v || '');
-  const getTxtEn = (v, vEn) => typeof v === 'object' && v !== null ? (v.en || '') : (vEn || '');
+  const toMapField = (v, enKey, defEs = '', defEn = '') => toLangMap(v, defEs, defEn, item[enKey] || '');
+
+  const toGarMap = (gar, garEn) => {
+    if (typeof gar === 'object' && gar !== null && !Array.isArray(gar)) {
+      const out = {};
+      for (const [k, val] of Object.entries(gar)) {
+        if (Array.isArray(val)) out[k] = val;
+      }
+      if (!out.es) out.es = [];
+      if (!out.en) out.en = Array.isArray(garEn) ? garEn : (out.es || []);
+      return out;
+    }
+    const es = Array.isArray(gar) ? gar : [];
+    const en = Array.isArray(garEn) ? garEn : es;
+    return { es, en };
+  };
 
   return {
     id,
+    ...(item.uid ? { uid: item.uid } : {}),
+    ...(item.uuids ? { uuids: item.uuids } : {}),
+    servicioId: item.servicioId || '',
+    slug: slug || id,
+    langId: item.langId || (slug ? `srv_${slug}` : ''),
     tipo: item.tipo || 'psicologia',
-    nombre: getTxt(item.nombre),
-    nombreEn: getTxtEn(item.nombre, item.nombreEn),
-    descripcion: getTxt(item.descripcion),
-    descripcionEn: getTxtEn(item.descripcion, item.descripcionEn),
-    precioPEN: precio,
-    precio,
-    duracion: getTxt(item.duracion) || '50 min',
-    duracionEn: getTxtEn(item.duracion, item.duracionEn) || '50 mins',
-    enfoque: item.enfoque || '',
-    publico: getTxt(item.publico) || 'Adolescentes y Adultos',
-    publicoEn: getTxtEn(item.publico, item.publicoEn) || 'Teens and Adults',
-    modalidad: getTxt(item.modalidad) || 'Presencial y Online',
-    modalidadEn: getTxtEn(item.modalidad, item.modalidadEn) || 'In-Person & Online',
-    garantias: Array.isArray(item.garantias?.es) ? item.garantias.es : (Array.isArray(item.garantias) ? item.garantias : []),
-    garantiasEn: Array.isArray(item.garantias?.en) ? item.garantias.en : (Array.isArray(item.garantiasEn) ? item.garantiasEn : []),
-    imagen: item.imagen || '/imgwii/servicios/psicoterapia-individual.webp',
-    badge: getTxt(item.badge) || '',
-    badgeEn: getTxtEn(item.badge, item.badgeEn) || '',
-    tagClase: item.tagClase || 'badge-serenidad',
     orden: Number(item.orden ?? 1),
-    activo: Boolean(item.activo ?? true)
+    pin: Boolean(item.pin),
+    estado,
+    precioPEN,
+    nombre: toMapField(item.nombre, 'nombreEn'),
+    descripcion: toMapField(item.descripcion, 'descripcionEn'),
+    duracion: toMapField(item.duracion, 'duracionEn', '50 min', '50 mins'),
+    enfoque: item.enfoque || '',
+    publico: toMapField(item.publico, 'publicoEn', 'Adolescentes y Adultos', 'Teens and Adults'),
+    modalidad: toMapField(item.modalidad, 'modalidadEn', 'Presencial y Online', 'In-Person & Online'),
+    badge: toMapField(item.badge, 'badgeEn'),
+    tagClase: item.tagClase || 'badge-serenidad',
+    garantias: toGarMap(item.garantias, item.garantiasEn),
+    imagen: item.imagen || '/imgwii/servicios/psicoterapia-individual.webp',
+    publicado: item.publicado || '',
+    userId: cleanUid(item.userId),
+    creado: item.creado || '',
+    actualizado: item.actualizado || ''
   };
 }
 
@@ -273,21 +298,10 @@ export function normalizarProductoFirestore(docRaw = {}) {
 export function normalizarNoticiaFirestore(docRaw = {}) {
   const item = docRaw || {};
   const id = item.id || '';
-
-  const toMap = (v, defaultEs = '', defaultEn = '') => {
-    if (typeof v === 'object' && v !== null) {
-      return {
-        es: v.es || defaultEs,
-        en: v.en || defaultEn || v.es || defaultEs
-      };
-    }
-    return {
-      es: v || defaultEs,
-      en: defaultEn || v || defaultEs
-    };
-  };
+  const toMap = toLangMap;
 
   const nowUtc = new Date().toISOString().slice(0, 19) + 'Z';
+  const estadoTipo = String(item.estadoTipo || (item.activo === false ? 'finalizado' : 'activo')).toLowerCase();
   return {
     id,
     likes: Number(item.likes ?? 0),
@@ -297,8 +311,7 @@ export function normalizarNoticiaFirestore(docRaw = {}) {
     estado: toMap(item.estado, 'Activo', 'Active'),
     fechaInicio: (item.fechaInicio || '').replace(/-/g, '/'),
     fechaFin: (item.fechaFin || '').replace(/-/g, '/'),
-    estadoTipo: item.estadoTipo || 'activo',
-    activo: Boolean(item.activo ?? true),
+    estadoTipo,
     pin: Boolean(item.pin ?? false),
     conversaciones: Number(item.conversaciones ?? 0),
     costoPorConv: item.costoPorConv || 'S/ 0,00',
@@ -309,7 +322,7 @@ export function normalizarNoticiaFirestore(docRaw = {}) {
     wsMsg: toMap(item.wsMsg, 'Hola Lic. Sofía, vi el noticia en su portal web y deseo coordinar una consulta.', 'Hello Lic. Sofia, I saw the ad on your website and would like to arrange a consultation.'),
     creado: item.creado || nowUtc,
     actualizado: item.actualizado || nowUtc,
-    userId: (item.userId && item.userId !== 'admin' && item.userId !== 'admin_sofia') ? item.userId : ''
+    userId: cleanUid(item.userId)
   };
 }
 
@@ -327,6 +340,8 @@ export function ordenarNoticias(lista = []) {
 
 // Buffers en memoria para compilación / SSR
 const esBlogPublicado = (b) => b && (b.estado ? b.estado === 'publicado' : b.activo !== false);
+const esServicioPublicado = (s) => s && (s.estado ? s.estado === 'publicado' : s.activo !== false);
+export const esNoticiaActiva = (a) => Boolean(a) && ['activo', 'vigente'].includes(String(a?.estadoTipo || (a?.activo === false ? 'finalizado' : 'activo')).toLowerCase());
 let _datosBuildFirestore = null;
 let _serviciosBuildFirestore = Array.isArray(serviciosSemilla) ? serviciosSemilla.map(s => normalizarProductoFirestore(s)) : [];
 let _noticiasBuildFirestore = Array.isArray(noticiasSemilla) ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a))) : [];
@@ -357,27 +372,42 @@ export function sincronizarBootstrapEnSegundoPlano() {
 }
 
 export async function consultarBootstrapD1Fresco(forzar = false) {
-  if (!forzar && _bootstrapMem && typeof window === 'undefined') {
+  const isBrowser = typeof window !== 'undefined';
+  const hasFreshFlag = isBrowser && Boolean(getls('wi_force_fresh_boot'));
+  const freshReq = Boolean(forzar || hasFreshFlag);
+
+  if (!freshReq && _bootstrapMem && !isBrowser) {
     return _bootstrapMem;
   }
-  if (typeof window !== 'undefined' && !forzar && getls('wi_sync_bootstrap_ts') && _bootstrapMem) {
+  if (isBrowser && !freshReq && getls('wi_sync_bootstrap_ts') && _bootstrapMem) {
     return _bootstrapMem;
   }
 
-  if (_bootstrapPromise && !forzar) return _bootstrapPromise;
+  if (_bootstrapPromise && !freshReq) return _bootstrapPromise;
 
-  _bootstrapPromise = (async () => {
+  const fetchBootConTimeout = async (ms) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), typeof window === 'undefined' ? 2000 : 3500);
-      const res = await fetch(getBootstrapUrl(forzar), {
+      const res = await fetch(getBootstrapUrl(freshReq), {
+        ...(isBrowser ? { cache: freshReq ? 'no-store' : 'no-cache' } : {}),
         signal: controller.signal,
         headers: { Accept: 'application/json' }
       });
-      clearTimeout(timer);
       if (!res.ok) return null;
+      const json = await res.json().catch(() => null);
+      return json?.ok ? json : null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
-      const data = await res.json();
+  _bootstrapPromise = (async () => {
+    try {
+      let data = await fetchBootConTimeout(isBrowser ? 4500 : 7000).catch(() => null);
+      if (!data && !isBrowser) {
+        data = await fetchBootConTimeout(7000).catch(() => null);
+      }
       if (!data?.ok) return null;
       _bootstrapMem = data;
 
@@ -387,7 +417,7 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
       if (Array.isArray(data.servicios) && data.servicios.length > 0) {
         _serviciosBuildFirestore = data.servicios
           .map(d => normalizarProductoFirestore(d))
-          .filter(p => p.activo !== false)
+          .filter(esServicioPublicado)
           .sort((a, b) => (a.orden || 999) - (b.orden || 999));
       }
       if (Array.isArray(data.noticias) && data.noticias.length > 0) {
@@ -397,8 +427,9 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
         _blogsBuildFirestore = data.blogs.filter(esBlogPublicado);
       }
 
-      if (typeof window !== 'undefined') {
+      if (isBrowser) {
         try {
+          removels('wi_force_fresh_boot');
           savels('wi_sync_bootstrap_ts', 1, SYNC_TTL_HOURS);
           if (data.negocio && typeof data.negocio === 'object') {
             const negNorm = normalizarConfig(data.negocio);
@@ -464,10 +495,10 @@ export const obtenerNegocioLocal = obtenerDatosNegocio;
  * Consulta servicios desde D1 + Edge Cache (/api/public/psicologiawii) -> LocalStorage -> Semilla
  */
 export async function consultarProductosFirestoreFresco(forzar = false) {
-  if (typeof window !== 'undefined' && !forzar && getls('wi_sync_servicios_ts')) {
+  if (typeof window !== 'undefined' && !forzar && !getls('wi_force_fresh_boot') && getls('wi_sync_servicios_ts')) {
     const local = getls(STORAGE_KEY_PRODUCTOS);
     const lista = arrayizarBlogsLocal(local);
-    if (lista && lista.length > 0) return lista.filter(p => p.activo !== false);
+    if (lista && lista.length > 0) return lista.filter(esServicioPublicado);
   }
 
   const boot = await consultarBootstrapD1Fresco(forzar);
@@ -477,7 +508,7 @@ export async function consultarProductosFirestoreFresco(forzar = false) {
 
   if (typeof window !== 'undefined') {
     const lista = arrayizarBlogsLocal(getls(STORAGE_KEY_PRODUCTOS));
-    if (lista && lista.length > 0) return lista.filter(p => p.activo !== false);
+    if (lista && lista.length > 0) return lista.filter(esServicioPublicado);
   }
 
   return _serviciosBuildFirestore;
@@ -636,7 +667,7 @@ export const datosNegocio = {
   get servicios() { return _serviciosBuildFirestore.filter(s => s.tipo === 'psicologia'); },
   get talleres() { return _serviciosBuildFirestore.filter(s => s.tipo === 'taller'); },
   get noticias() { return ordenarNoticias(_noticiasBuildFirestore); },
-  get noticiasActivas() { return ordenarNoticias(_noticiasBuildFirestore.filter(a => a.activo !== false)); },
+  get noticiasActivas() { return ordenarNoticias(_noticiasBuildFirestore.filter(esNoticiaActiva)); },
   get blogs() { return _blogsBuildFirestore; },
   get blogsActivos() { return _blogsBuildFirestore.filter(esBlogPublicado); },
   get seo() { return this.raw.seo || null; },

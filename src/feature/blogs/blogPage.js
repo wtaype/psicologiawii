@@ -1,26 +1,24 @@
 // src/feature/blogs/blogPage.js
-// 🎯 Controlador Único de Blogs: SSR helpers + Catálogo (/blog) + PostPage + Métricas D1 + Home (#blog)
-// Reemplaza la lógica duplicada en PostPage.astro, BlogCatalog.astro, inicioInteractivo.js y modalimgs.js (19 KB)
-import { getls, savels, wicopy, wiGaleria, wiInit, imgwii, hoySlash } from '@widev';
+// Controlador Único de Blogs: SSR helpers + Catálogo (/blog) + PostPage + Home (#blog)
+import { getls } from '@widev/storage.js';
+import { wicopy } from '@widev/copy.js';
+import { wiGaleria } from '@widev/galeria.js';
+import { wiInit } from '@widev/wiinit.js';
+import { imgwii } from '@widev/imgwii.js';
+import { hoySlash } from '@widev/fecha.js';
 import { consultarBlogsFirestoreFresco, resolverTexto, datosNegocio, STORAGE_KEY_BLOGS } from '@/negocio.js';
 import { initYtModal, cleanupYtModal } from './lib/modalyt.js';
+import { formatearMetrica, aplicarStatsBlogs, refrescarStatsBlogs } from '@servicios/metricas.js';
 
-export const STATS_MAP_KEY = 'wi_blog_stats_map';
-export const LIKES_KEY = 'wi_liked_blogs';
+export { formatearMetrica, aplicarStatsBlogs, refrescarStatsBlogs };
 
 let _scrollFn = null;
 let _galeriaCtrl = null;
-let _statsReq = null;
 let _catalogListenerBound = false;
 let _postPrepBound = false;
 
 const esc = (v = '') =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-export function formatearMetrica(n = 0) {
-  const num = Number(n) || 0;
-  return num >= 1000 ? `${(num / 1000).toFixed(1).replace('.0', '')}k` : String(num);
-}
 
 export function renderBlogCard(post = {}, { modo = 'catalogo', idioma = 'es', labelLeer = 'Leer artículo', labelVistas = 'vistas', autorDefault = '' } = {}) {
   const slug = post.slug || post.id || '';
@@ -85,56 +83,6 @@ export function renderBlogCard(post = {}, { modo = 'catalogo', idioma = 'es', la
     </article>`;
 }
 
-export function aplicarStatsBlogs(statsMap = null) {
-  if (typeof document === 'undefined') return;
-  const map = statsMap || getls(STATS_MAP_KEY);
-  if (!map || typeof map !== 'object') return;
-
-  document.querySelectorAll('.bl_card[data-blog-id], .blog-card-item[data-blog-id]').forEach((card) => {
-    const id = card.getAttribute('data-blog-id') || '';
-    const slug = card.getAttribute('data-blog-slug') || '';
-    const st = map[id] || map[slug];
-    if (!st) return;
-
-    if (card.classList.contains('bl_card')) {
-      const vEl = card.querySelector('.bl_meta_vistas');
-      const lEl = card.querySelector('.bl_meta_likes');
-      if (vEl && st.vistas !== undefined) {
-        vEl.title = `${st.vistas} vistas`;
-        vEl.innerHTML = `<i class="fa-solid fa-eye"></i> ${formatearMetrica(st.vistas)}`;
-      }
-      if (lEl && st.likes !== undefined) {
-        lEl.title = `${st.likes} me gusta`;
-        lEl.innerHTML = `<i class="fa-solid fa-heart"></i> ${formatearMetrica(st.likes)}`;
-      }
-    } else {
-      const vSpan = card.querySelector('.blog-stat-item--views span');
-      const lSpan = card.querySelector('.blog-stat-item--likes span');
-      if (vSpan && st.vistas !== undefined) vSpan.textContent = String(st.vistas);
-      if (lSpan && st.likes !== undefined) lSpan.textContent = String(st.likes);
-    }
-  });
-}
-
-export function refrescarStatsBlogs() {
-  if (typeof document === 'undefined') return;
-  aplicarStatsBlogs();
-  if (!_statsReq) {
-    _statsReq = fetch('/api/public/blogs/stats', { headers: { Accept: 'application/json' } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((res) => {
-        if (res?.ok && res.stats) {
-          savels(STATS_MAP_KEY, res.stats, 24);
-          return res.stats;
-        }
-        return null;
-      })
-      .catch(() => null)
-      .finally(() => { _statsReq = null; });
-  }
-  return _statsReq.then((stats) => { if (stats) aplicarStatsBlogs(stats); });
-}
-
 export function hidratarBlogInicio(posts = null) {
   const sec = document.getElementById('blog');
   const grid = document.getElementById('blogInicioGrid');
@@ -151,6 +99,7 @@ export function hidratarBlogInicio(posts = null) {
   if (!filtrados.length) return;
 
   grid.innerHTML = filtrados.map((art) => renderBlogCard(art, { modo: 'inicio', idioma, labelVistas })).join('');
+  aplicarStatsBlogs();
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -282,58 +231,7 @@ export function initBlogPost() {
     }
   }
 
-  // 2. Vistas libres + sincronización D1 en background
-  let likeSeq = 0;
-  const paintCounts = (vistas, likes = null) => {
-    document.querySelectorAll('.po_vistas_count_text').forEach((el) => { el.textContent = String(vistas); });
-    if (likes !== null) document.querySelectorAll('.po_likes_count_text').forEach((el) => { el.textContent = String(likes); });
-  };
-
-  const syncStatsCache = (vistas, likesVal = null) => {
-    paintCounts(vistas, likesVal);
-    const likesNow = likesVal ?? (parseInt(document.querySelector('.po_likes_count_text')?.textContent || '0', 10) || 0);
-    const map = getls(STATS_MAP_KEY) || {};
-    map[postKey] = { vistas, likes: likesNow };
-    map[slug] = { vistas, likes: likesNow };
-    savels(STATS_MAP_KEY, map, 24);
-
-    const list = getls(STORAGE_KEY_BLOGS);
-    if (Array.isArray(list)) {
-      const item = list.find((b) => b.id === postKey || b.postId === postKey || b.slug === slug);
-      if (item) {
-        item.vistas = vistas;
-        item.likes = likesNow;
-        savels(STORAGE_KEY_BLOGS, list, 24);
-        window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: list }));
-      }
-    }
-  };
-
-  const cachedPrev = (getls(STATS_MAP_KEY) || {})[postKey] || (getls(STATS_MAP_KEY) || {})[slug];
-  if (cachedPrev && typeof cachedPrev.vistas === 'number') {
-    const curV = parseInt(document.querySelector('.po_vistas_count_text')?.textContent || '0', 10) || 0;
-    const curL = parseInt(document.querySelector('.po_likes_count_text')?.textContent || '0', 10) || 0;
-    paintCounts(Math.max(cachedPrev.vistas, curV), Math.max(Number(cachedPrev.likes || 0), curL));
-  }
-  const curVistas = parseInt(document.querySelector('.po_vistas_count_text')?.textContent || '0', 10) || 0;
-  paintCounts(curVistas + 1);
-
-  const seqView = likeSeq;
-  fetch('/api/public/blogs/stats', {
-    method: 'POST',
-    keepalive: true,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: postKey, accion: 'vista', slug, lang: currentLang, titulo })
-  })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((res) => {
-      if (res?.ok && res.vistas !== undefined) {
-        syncStatsCache(Number(res.vistas || 0), seqView === likeSeq ? Number(res.likes || 0) : null);
-      }
-    })
-    .catch(() => {});
-
-  // 3. Galería wiGaleria + YouTube Modal + Barra de Progreso
+  // 2. Galería wiGaleria + YouTube Modal + Barra de Progreso (métricas las maneja metricas.js desde principal.js)
   _galeriaCtrl?.destroy();
   _galeriaCtrl = wiGaleria('.po_contenido img:not(.wi_no_zoom)', { altFallback: titulo });
   initYtModal();
@@ -348,59 +246,8 @@ export function initBlogPost() {
     _scrollFn();
   }
 
-  // 4. Likes estilo TikTok (estado por navegador en localStorage + D1 atómico)
-  const getLikedList = () => { const s = getls(LIKES_KEY); return Array.isArray(s) ? s : []; };
-  const paintLikeState = (liked, anim = false) => {
-    document.querySelectorAll('.po_like_sync').forEach((b) => {
-      b.classList.toggle('active', liked);
-      const ic = b.querySelector('i');
-      if (ic) { ic.classList.toggle('fa-solid', liked); ic.classList.toggle('fa-regular', !liked); }
-      if (anim && liked) {
-        b.classList.remove('is-pop');
-        void b.offsetWidth;
-        b.classList.add('is-pop');
-        setTimeout(() => b.classList.remove('is-pop'), 500);
-      }
-    });
-  };
-
-  paintLikeState(getLikedList().some((x) => x === postKey || x === slug), false);
-
+  // 4. Copiar enlace del artículo
   postEl.addEventListener('click', (e) => {
-    const likeBtn = e.target.closest('.po_like_sync');
-    if (likeBtn) {
-      const list = getLikedList();
-      const yaLiked = list.some((x) => x === postKey || x === slug);
-      const diff = yaLiked ? -1 : 1;
-      const mySeq = ++likeSeq;
-      const nextList = yaLiked
-        ? list.filter((x) => x !== postKey && x !== slug)
-        : [...list.filter((x) => x !== postKey && x !== slug), postKey];
-
-      savels(LIKES_KEY, nextList, false);
-      paintLikeState(!yaLiked, !yaLiked);
-
-      const curL = parseInt(document.querySelector('.po_likes_count_text')?.textContent || '0', 10) || 0;
-      const nextCount = Math.max(0, curL + diff);
-      const vNow = parseInt(document.querySelector('.po_vistas_count_text')?.textContent || '0', 10) || 0;
-      syncStatsCache(vNow, nextCount);
-
-      fetch('/api/public/blogs/stats', {
-        method: 'POST',
-        keepalive: true,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: postKey, accion: diff > 0 ? 'like' : 'unlike', slug, lang: currentLang, titulo })
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((res) => {
-          if (res?.ok && res.likes !== undefined && mySeq === likeSeq) {
-            syncStatsCache(Number(res.vistas || 0), Number(res.likes || 0));
-          }
-        })
-        .catch(() => {});
-      return;
-    }
-
     const copyBtn = e.target.closest('.po_copy');
     if (copyBtn) {
       wicopy(window.location.href, copyBtn, currentLang === 'en' ? 'Link copied! 🔗' : '¡Enlace copiado! 🔗');

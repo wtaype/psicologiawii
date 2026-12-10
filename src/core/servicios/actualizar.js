@@ -225,6 +225,7 @@ function emitirVistaCero({ modulo, storageKey, evento, paraCache, redeploy }) {
       if (modulo === 'productos' || modulo === 'servicios') savels('wi_servicios', paraCache);
     }
     limpiarThrottlesSync();
+    savels('wi_force_fresh_boot', 1, 0.05);
     if (typeof window !== 'undefined' && evento) window.dispatchEvent(new CustomEvent(evento, { detail: paraCache }));
     if (redeploy) activarSmartDock({ motivo: modulo });
   } catch {}
@@ -253,13 +254,7 @@ export async function actualizarCentral({
   try {
     const headers = await obtenerHeadersGestor(true);
     if (!headers) throw new Error('Sesión expirada. Vuelve a iniciar sesión.');
-    let payloadEnvio = Array.isArray(items) ? { items } : { datos: { ...datos, id: datos?.id || docId } };
-
-    if (!items && Array.isArray(listaStorage) && listaStorage.length > 1 && ['servicios', 'blogs', 'noticias'].includes(recurso)) {
-      const chk = await fetch(`/api/gestor/${recurso}`, { headers: { Authorization: headers.Authorization, ...(headers['X-Firebase-AppCheck'] ? { 'X-Firebase-AppCheck': headers['X-Firebase-AppCheck'] } : {}) } }).catch(() => null);
-      const chkJson = chk?.ok ? await chk.json().catch(() => null) : null;
-      if (chkJson?.ok && Array.isArray(chkJson.items) && chkJson.items.length === 0) payloadEnvio = { items: listaStorage };
-    }
+    const payloadEnvio = Array.isArray(items) ? { items } : { datos: { ...datos, id: datos?.id || docId } };
 
     const res = await fetch(`/api/gestor/${recurso}`, { method: 'POST', headers, body: JSON.stringify(payloadEnvio) });
     const out = await res.json().catch(() => ({}));

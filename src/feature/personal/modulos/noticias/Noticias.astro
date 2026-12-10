@@ -4,7 +4,7 @@
 // Modal Amplio (1140px / 92vw) · Barra de idioma integrada en columna derecha
 // Selector rápido de duración (7d, 30d, sin límite, específico) · Acciones rápidas (pin, estado, renovar)
 import { datosNegocio, resolverTexto } from '@/negocio.js';
-import { imgwii } from '@widev';
+import { imgwii } from '@widev/imgwii.js';
 
 interface Props {
   esActivo?: boolean;
@@ -15,7 +15,8 @@ const { esActivo = true } = Astro.props;
 import galeriaSemilla from '@semillas/galeria.js';
 
 const listaNoticias = datosNegocio.noticias || [];
-const activosCount = listaNoticias.filter(a => a.activo).length;
+const esNoticiaActiva = (a = {}) => ['activo', 'vigente'].includes(String(a?.estadoTipo || (typeof a?.estado === 'string' ? a.estado : '') || '').toLowerCase());
+const activosCount = listaNoticias.filter(esNoticiaActiva).length;
 const pinnedCount = listaNoticias.filter(a => a.pin).length;
 
 // 100% Dinámico (CERO datos fijos o hardcodeados): Recolectar imágenes desde noticias y galería oficial
@@ -105,12 +106,12 @@ const imagenesDisponibles = Array.from(mapaImagenes.entries()).map(([src, label]
 
       <ul class="noticias-admin-list" role="list">
         {listaNoticias.map((ad) => {
-          const isActivo = ad.activo;
+          const estadoTipo = String(ad.estadoTipo || 'activo').toLowerCase();
+          const isActivo = esNoticiaActiva(ad);
           const tituloTxt = resolverTexto(ad.titulo, 'es');
           const fechaTxt = resolverTexto(ad.fecha, 'es');
           const estadoTxt = resolverTexto(ad.estado, 'es');
           const badgeTxt = resolverTexto(ad.badge, 'es');
-          const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'finalizado');
           const isPinned = Boolean(ad.pin);
 
           return (

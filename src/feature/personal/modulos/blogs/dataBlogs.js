@@ -1,10 +1,11 @@
 // src/feature/personal/modulos/blogs/dataBlogs.js
 // 🎯 Gestor Canónico Local-First para Módulo Blogs (100% camelCase · UUID id + postId 10001+ · 0 HTML duplicado)
-import { getls, savels, ahoraUtc, toIsoUtc, hoySlash } from '@widev';
+import { getls, savels } from '@widev/storage.js';
+import { ahoraUtc, toIsoUtc, hoySlash } from '@widev/fecha.js';
 import blogsSemilla from '@semillas/blogs.js';
 import { slugify, countWords } from '../../../blogs/lib/procesarmd.js';
 import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
-import { datosNegocio, resolverUrlCompleta, arrayizarBlogs, STORAGE_KEY_BLOGS } from '@/negocio.js';
+import { datosNegocio, resolverUrlCompleta, arrayizarBlogs, cleanUid, STORAGE_KEY_BLOGS } from '@/negocio.js';
 
 export { resolverUrlCompleta, arrayizarBlogs };
 
@@ -13,8 +14,6 @@ export const SEED_FP_KEY = 'wi_blogs_seed_fp_v10';
 export const BASE_POST_ID = 10001;
 
 let _memoriaBlogs = null;
-
-const cleanUid = (v = '') => String(v ?? '').trim().replace(/^admin(_sofia)?$/i, '');
 
 const toArrayPipeOrComma = (val) => {
   if (Array.isArray(val)) return val.map((x) => String(x || '').trim()).filter(Boolean);

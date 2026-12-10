@@ -2,7 +2,8 @@
 // 🎧 Módulo de Ayuda y Mesa de Ayuda: Generador de Tickets de Soporte Técnico
 // 100% JS Nativo · Integrado con @widev y Resend API
 
-import { Notificacion, getls, savels } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { getls, savels } from '@widev/storage.js';
 import { enviarCorreo } from '../correo/dataCorreo.js';
 import { obtenerNegocioLocal } from '../negocio/dataNegocio.js';
 

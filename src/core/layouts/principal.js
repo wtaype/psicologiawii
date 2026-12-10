@@ -3,6 +3,7 @@
 import { wiTema } from '@widev/tema.js';
 import { wiSmart } from '@widev/wismart.js';
 import { getls } from '@widev/storage.js';
+import { iniciarMetricas } from '@servicios/metricas.js';
 
 const CK_KEY = 'cookiesPrivacidad';
 let _globalsBound = false;
@@ -295,6 +296,7 @@ function onPageReady() {
   bindGlobalHandlersOnce();
   wiTema.set(wiTema.get(), false);
   syncHeaderLightAuth();
+  iniciarMetricas();
   toggleFloatTop();
   initCookiesBanner();
 }

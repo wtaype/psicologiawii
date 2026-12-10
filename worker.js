@@ -9,14 +9,19 @@ import {
   armarServiciosDesdeFilas,
   filaServicioADto,
   guardarServicioD1,
+  guardarServiciosLoteD1,
   filaBlogAPost,
   armarNoticiasDesdeFilas,
   guardarBlogD1,
+  guardarBlogsLoteD1,
   guardarNoticiaD1,
+  guardarNoticiasLoteD1,
   crearSolicitudCitaD1,
   crearFormularioD1,
   normalizarFilaForm
 } from './src/semillas/tablas/tablas.js';
+import negocioSemilla from './src/semillas/negocio.js';
+import serviciosSemilla from './src/semillas/servicios.js';
 import blogsSemilla from './src/semillas/blogs.js';
 import noticiasSemilla from './src/semillas/noticias.js';
 
@@ -25,7 +30,7 @@ const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
 const ESTADOS_GESTION = new Set(['pendiente', 'confirmada', 'atendido', 'resuelto', 'descartada']);
 const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms', 'citas', 'citas-solicitudes', 'redeploy']);
 const RECURSOS_REDEPLOY_SEO = new Set(['negocio', 'servicios', 'blogs', 'noticias']);
-const PUB_CACHE_CC = 'public, max-age=300, stale-while-revalidate=600';
+const PUB_CACHE_CC = 'public, max-age=0, s-maxage=300, must-revalidate';
 const MEDIA_CACHE_CC = 'public, max-age=31536000, immutable';
 const MIME_MEDIA_OK = new Set(['image/webp', 'image/jpeg', 'image/png', 'image/avif', 'image/gif', 'image/svg+xml']);
 const MAX_MEDIA_BYTES = 6 * 1024 * 1024;
@@ -47,15 +52,25 @@ const json = (data, status = 200, extraHeaders = {}) =>
 
 const esHostLocal = (h = '') => /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(h);
 
+const sinWww = (h = '') => String(h || '').toLowerCase().replace(/^www\./, '');
+
 function esMismoOrigen(request, url) {
-  const origin = request.headers.get('Origin');
-  if (origin) {
+  const urlHost = sinWww(url.host);
+  const origin = (request.headers.get('Origin') || '').trim();
+  if (origin && origin !== 'null') {
     try {
-      const origHost = new URL(origin).host;
-      return origHost === url.host || (esHostLocal(origHost) && esHostLocal(url.host));
+      const origHost = sinWww(new URL(origin).host);
+      return origHost === urlHost || (esHostLocal(origHost) && esHostLocal(urlHost));
     } catch {
       return false;
     }
+  }
+  const referer = (request.headers.get('Referer') || '').trim();
+  if (referer) {
+    try {
+      const refHost = sinWww(new URL(referer).host);
+      if (refHost === urlHost || (esHostLocal(refHost) && esHostLocal(urlHost))) return true;
+    } catch {}
   }
   const secSite = request.headers.get('Sec-Fetch-Site');
   return !secSite || secSite === 'same-origin' || secSite === 'none';
@@ -73,8 +88,71 @@ async function safeCachePut(req, res) {
 async function purgePublicCache(origin) {
   const c = getEdgeCache();
   if (!origin || !c) return;
-  const rutas = ['/api/public/psicologiawii', '/api/public/servicios', '/api/public/blogs', '/api/public/noticias', '/api/public/negocio'];
+  const rutas = [
+    '/api/public/psicologiawii',
+    '/api/public/servicios',
+    '/api/public/servicios?campos=precios',
+    '/api/public/blogs',
+    '/api/public/noticias',
+    '/api/public/negocio'
+  ];
   await Promise.allSettled(rutas.map((r) => c.delete(new Request(`${origin}${r}`, { method: 'GET' }))));
+}
+
+function fnv1aEtag(str = '') {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `"psi-${(h >>> 0).toString(36)}"`;
+}
+
+function coincideIfNoneMatch(request, etag) {
+  const inm = request.headers.get('If-None-Match');
+  if (!inm || !etag) return false;
+  const cleanTarget = etag.replace(/^W\//, '');
+  return inm === '*' || inm.split(',').some((t) => t.trim().replace(/^W\//, '') === cleanTarget);
+}
+
+async function responderConEtagCache({ request, ctx, cacheReq, freshParam, loadFn }) {
+  if (!freshParam && cacheReq) {
+    const hit = await safeCacheMatch(cacheReq);
+    if (hit) {
+      const hitEtag = hit.headers.get('ETag') || '';
+      if (coincideIfNoneMatch(request, hitEtag)) {
+        return new Response(null, { status: 304, headers: { ETag: hitEtag, 'Cache-Control': PUB_CACHE_CC, 'X-Psi-Cache': 'HIT-304' } });
+      }
+      const res = new Response(hit.body, hit);
+      res.headers.set('X-Psi-Cache', 'HIT');
+      return res;
+    }
+  }
+
+  const payload = await loadFn();
+  const rawBody = JSON.stringify(payload);
+  const etag = fnv1aEtag(rawBody);
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': freshParam ? 'no-store' : PUB_CACHE_CC,
+    ETag: etag,
+    'X-Psi-Cache': cacheReq ? 'MISS' : 'BYPASS'
+  };
+  const response = new Response(rawBody, { status: 200, headers });
+
+  if (!freshParam && cacheReq) {
+    const saveTask = safeCachePut(cacheReq, response.clone());
+    if (ctx?.waitUntil) ctx.waitUntil(saveTask);
+    else await saveTask;
+  }
+
+  if (!freshParam && coincideIfNoneMatch(request, etag)) {
+    return new Response(null, {
+      status: 304,
+      headers: { ETag: etag, 'Cache-Control': PUB_CACHE_CC, 'X-Psi-Cache': cacheReq ? 'MISS-304' : 'BYPASS-304' }
+    });
+  }
+  return response;
 }
 
 // Dispara Redeploy SEO en Cloudflare Workers Builds en 2do plano (solo para contenido estático/SEO, cooldown 60s)
@@ -243,27 +321,44 @@ async function handlePublicBootstrap(request, env, url, ctx) {
   if (request.method !== 'GET') return json({ ok: false, error: 'Method Not Allowed' }, 405);
   if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
 
-  const cacheKey = buildPublicCacheReq(url.origin);
   const freshParam = url.searchParams.get('fresh') === '1';
+  return responderConEtagCache({
+    request,
+    ctx,
+    cacheReq: !freshParam ? buildPublicCacheReq(url.origin) : null,
+    freshParam,
+    loadFn: () => leerBootstrapD1(env)
+  });
+}
 
-  if (!freshParam) {
-    const hit = await safeCacheMatch(cacheKey);
-    if (hit) {
-      const res = new Response(hit.body, hit);
-      res.headers.set('X-Psi-Cache', 'HIT');
-      return res;
-    }
+function armarPreciosServiciosLigero(rows = []) {
+  const grupos = new Map();
+  for (const r of rows) {
+    const key = r.slug || r.id;
+    if (!grupos.has(key)) grupos.set(key, []);
+    grupos.get(key).push(r);
   }
-
-  const payload = await leerBootstrapD1(env);
-  const response = json(payload, 200, { 'Cache-Control': freshParam ? 'no-store' : PUB_CACHE_CC, 'X-Psi-Cache': 'MISS' });
-
-  if (!freshParam) {
-    const saveTask = safeCachePut(cacheKey, response.clone());
-    if (ctx?.waitUntil) ctx.waitUntil(saveTask);
-    else await saveTask;
+  const out = [];
+  for (const [slug, lista] of grupos.entries()) {
+    const esRow = lista.find((x) => x.lang === 'es') || lista[0];
+    const mapOf = (col) => Object.fromEntries(lista.map((x) => [x.lang, x[col] || esRow[col] || '']));
+    out.push({
+      id: slug,
+      slug,
+      servicioId: esRow.servicioId || '',
+      orden: Number(esRow.orden ?? 1),
+      pin: Boolean(esRow.pin),
+      estado: esRow.estado || 'publicado',
+      tipo: esRow.tipo || 'psicologia',
+      precioPEN: Number(esRow.precioPEN ?? 85),
+      duracion: mapOf('duracion'),
+      modalidad: mapOf('modalidad'),
+      badge: mapOf('badge'),
+      tagClase: esRow.tagClase || 'badge-serenidad',
+      actualizado: esRow.actualizado || ''
+    });
   }
-  return response;
+  return out;
 }
 
 async function handlePublicTabla(request, env, url, ctx, recurso) {
@@ -271,62 +366,62 @@ async function handlePublicTabla(request, env, url, ctx, recurso) {
   if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
 
   const freshParam = url.searchParams.get('fresh') === '1';
-  const hasFilters = url.searchParams.has('lang') || url.searchParams.has('tipo') || url.searchParams.has('slug') || url.searchParams.has('estado') || url.searchParams.has('plano');
-  const cacheKey = (!freshParam && !hasFilters) ? new Request(`${url.origin}/api/public/${recurso}`, { method: 'GET' }) : null;
-
-  if (cacheKey) {
-    const hit = await safeCacheMatch(cacheKey);
-    if (hit) {
-      const res = new Response(hit.body, hit);
-      res.headers.set('X-Psi-Cache', 'HIT');
-      return res;
-    }
-  }
-
-  await prepararBaseD1(env.DB);
+  const campos = String(url.searchParams.get('campos') || '').trim().toLowerCase();
   const lang = String(url.searchParams.get('lang') || '').trim().toLowerCase();
   const slug = String(url.searchParams.get('slug') || '').trim();
   const tipo = String(url.searchParams.get('tipo') || '').trim().toLowerCase();
   const estado = String(url.searchParams.get('estado') || 'publicado').trim().toLowerCase();
   const plano = url.searchParams.get('plano') === '1';
 
-  let payload = { ok: true };
-  if (recurso === 'negocio') {
-    const { results = [] } = await env.DB.prepare(`SELECT * FROM negocio`).all();
-    payload = { ok: true, negocio: armarNegocioDesdeFilas(results) };
-  } else if (recurso === 'noticias') {
-    const { results = [] } = await env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`).all();
-    const noticias = armarNoticiasDesdeFilas(results);
-    payload = { ok: true, total: noticias.length, noticias };
-  } else if (recurso === 'blogs') {
-    const { results = [] } = await env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`).all();
-    const blogs = results
-      .map(filaBlogAPost)
-      .filter((b) => (estado === 'all' || b.estado === estado) && (!lang || b.lang === lang) && (!slug || b.slug === slug));
-    payload = { ok: true, total: blogs.length, blogs };
-  } else if (recurso === 'servicios') {
-    const { results = [] } = await env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`).all();
-    const filtradas = results.filter((r) =>
-      (estado === 'all' || (r.estado || 'publicado') === estado) &&
-      (!lang || r.lang === lang) &&
-      (!tipo || r.tipo === tipo) &&
-      (!slug || r.slug === slug)
-    );
-    const servicios = (plano || lang) ? filtradas.map(filaServicioADto) : armarServiciosDesdeFilas(filtradas);
-    payload = { ok: true, total: servicios.length, servicios };
-  }
+  const soloPrecios = recurso === 'servicios' && campos === 'precios';
+  const hasFilters = Boolean(lang || tipo || slug || url.searchParams.has('estado') || plano);
+  const cacheUrl = soloPrecios ? `${url.origin}/api/public/servicios?campos=precios` : `${url.origin}/api/public/${recurso}`;
+  const cacheReq = (!freshParam && !hasFilters) ? new Request(cacheUrl, { method: 'GET' }) : null;
 
-  const response = json(payload, 200, {
-    'Cache-Control': freshParam ? 'no-store' : 'public, max-age=0, s-maxage=300, must-revalidate',
-    'X-Psi-Cache': cacheKey ? 'MISS' : 'BYPASS'
+  return responderConEtagCache({
+    request,
+    ctx,
+    cacheReq,
+    freshParam,
+    loadFn: async () => {
+      await prepararBaseD1(env.DB);
+      if (recurso === 'negocio') {
+        const { results = [] } = await env.DB.prepare(`SELECT * FROM negocio`).all();
+        return { ok: true, negocio: armarNegocioDesdeFilas(results) };
+      }
+      if (recurso === 'noticias') {
+        const { results = [] } = await env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`).all();
+        const noticias = armarNoticiasDesdeFilas(results);
+        return { ok: true, total: noticias.length, noticias };
+      }
+      if (recurso === 'blogs') {
+        const { results = [] } = await env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`).all();
+        const blogs = results
+          .map(filaBlogAPost)
+          .filter((b) => (estado === 'all' || b.estado === estado) && (!lang || b.lang === lang) && (!slug || b.slug === slug));
+        return { ok: true, total: blogs.length, blogs };
+      }
+      if (recurso === 'servicios') {
+        const sql = soloPrecios
+          ? `SELECT id, slug, servicioId, orden, pin, estado, lang, tipo, precioPEN, duracion, badge, modalidad, tagClase, actualizado FROM servicios ORDER BY orden ASC`
+          : `SELECT * FROM servicios ORDER BY orden ASC`;
+        const { results = [] } = await env.DB.prepare(sql).all();
+        const filtradas = results.filter((r) =>
+          (estado === 'all' || (r.estado || 'publicado') === estado) &&
+          (!lang || r.lang === lang) &&
+          (!tipo || r.tipo === tipo) &&
+          (!slug || r.slug === slug)
+        );
+        const servicios = soloPrecios
+          ? ((plano || lang)
+              ? filtradas.map((r) => ({ id: r.slug || r.id, slug: r.slug || r.id, servicioId: r.servicioId || '', orden: Number(r.orden ?? 1), pin: Boolean(r.pin), estado: r.estado || 'publicado', lang: r.lang || 'es', tipo: r.tipo || 'psicologia', precioPEN: Number(r.precioPEN ?? 85), duracion: r.duracion || '50 min', modalidad: r.modalidad || '', badge: r.badge || '', tagClase: r.tagClase || 'badge-serenidad', actualizado: r.actualizado || '' }))
+              : armarPreciosServiciosLigero(filtradas))
+          : ((plano || lang) ? filtradas.map(filaServicioADto) : armarServiciosDesdeFilas(filtradas));
+        return { ok: true, ...(soloPrecios ? { campos: 'precios' } : {}), total: servicios.length, servicios };
+      }
+      return { ok: true };
+    }
   });
-
-  if (cacheKey) {
-    const saveTask = safeCachePut(cacheKey, response.clone());
-    if (ctx?.waitUntil) ctx.waitUntil(saveTask);
-    else await saveTask;
-  }
-  return response;
 }
 
 function buscarBlogSemilla(rawId = '') {
@@ -436,7 +531,7 @@ async function handlePublicNoticiaStats(request, env, url, ctx) {
       } else if (esHostLocal(url.host)) {
         const nowIso = ahoraUtc();
         await env.DB.prepare(
-          `INSERT OR IGNORE INTO noticias (id, lang, likes, pin, activo, estado, titulo, creado, actualizado) VALUES (?, 'es', 0, 0, 1, 'activo', ?, ?, ?)`
+          `INSERT OR IGNORE INTO noticias (id, lang, likes, pin, estado, titulo, creado, actualizado) VALUES (?, 'es', 0, 0, 'activo', ?, ?, ?)`
         ).bind(rawId, String(body?.titulo || rawId).slice(0, 160), nowIso, nowIso).run();
         row = { id: rawId, likes: 0 };
       } else {
@@ -445,10 +540,9 @@ async function handlePublicNoticiaStats(request, env, url, ctx) {
     }
 
     const sql = accion === 'like'
-      ? `UPDATE noticias SET likes = COALESCE(likes, 0) + 1 WHERE id = ?`
-      : `UPDATE noticias SET likes = MAX(0, COALESCE(likes, 0) - 1) WHERE id = ?`;
-    await env.DB.prepare(sql).bind(rawId).run();
-    const upd = await env.DB.prepare(`SELECT MAX(likes) AS likes FROM noticias WHERE id = ?`).bind(rawId).first();
+      ? `UPDATE noticias SET likes = COALESCE(likes, 0) + 1 WHERE id = ? RETURNING likes`
+      : `UPDATE noticias SET likes = MAX(0, COALESCE(likes, 0) - 1) WHERE id = ? RETURNING likes`;
+    const upd = await env.DB.prepare(sql).bind(rawId).first();
     if (ctx?.waitUntil) ctx.waitUntil(purgePublicCache(url.origin));
     return json({ ok: true, id: rawId, likes: Number(upd?.likes ?? row.likes) });
   }
@@ -476,8 +570,8 @@ async function handlePublicCitaSolicitud(request, env, url) {
   if (request.method === 'GET') {
     const fecha = String(url.searchParams.get('fecha') || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ ok: false, error: 'Fecha inválida (YYYY-MM-DD)' }, 400);
-    const { results } = await env.DB.prepare(`SELECT hora_cita FROM citas WHERE fecha_cita = ? AND estado != 'descartada'`).bind(fecha).all();
-    return json({ ok: true, fecha, ocupadas: [...new Set((results || []).map((r) => r.hora_cita).filter(Boolean))] });
+    const { results } = await env.DB.prepare(`SELECT horaCita FROM citas WHERE fechaCita = ? AND estado != 'descartada'`).bind(fecha).all();
+    return json({ ok: true, fecha, ocupadas: [...new Set((results || []).map((r) => r.horaCita).filter(Boolean))] });
   }
 
   if (request.method === 'POST') {
@@ -487,7 +581,7 @@ async function handlePublicCitaSolicitud(request, env, url) {
     if (String(body.website || '').trim()) return json({ ok: true, id: 'ok', codigo: 'CITA-OK' }, 201);
 
     const res = await crearSolicitudCitaD1(env.DB, body);
-    return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo, fecha_cita: res.fecha_cita, hora_cita: res.hora_cita } : { ok: false, error: res.error }, res.status);
+    return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo, fechaCita: res.fechaCita, horaCita: res.horaCita } : { ok: false, error: res.error }, res.status);
   }
   return json({ ok: false, error: 'Method Not Allowed' }, 405);
 }
@@ -558,7 +652,7 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
       const id = String(body?.id || '').trim();
       const estado = String(body?.estado || '').trim().toLowerCase();
       if (!id || !ESTADOS_GESTION.has(estado)) return json({ ok: false, error: 'Datos inválidos' }, 400);
-      await env.DB.prepare(`UPDATE forms SET estado = ?, actualizado = ? WHERE id = ?`).bind(estado, Date.now(), id).run();
+      await env.DB.prepare(`UPDATE forms SET estado = ?, actualizado = ? WHERE id = ?`).bind(estado, ahoraUtc(), id).run();
       return json({ ok: true, id, estado });
     }
     if (request.method === 'DELETE') {
@@ -584,8 +678,14 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
       const estado = String(body?.estado || 'confirmada').trim().toLowerCase();
       if (!id || !ESTADOS_GESTION.has(estado)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
       await env.DB.prepare(
-        `UPDATE citas SET estado = ?, cliente_uid = COALESCE(NULLIF(?, ''), cliente_uid), cita_oficial_id = COALESCE(NULLIF(?, ''), cita_oficial_id), actualizado = ? WHERE id = ?`
-      ).bind(estado, String(body?.cliente_uid || ''), String(body?.cita_oficial_id || ''), Date.now(), id).run();
+        `UPDATE citas SET estado = ?, clienteUid = COALESCE(NULLIF(?, ''), clienteUid), citaOficialId = COALESCE(NULLIF(?, ''), citaOficialId), actualizado = ? WHERE id = ?`
+      ).bind(
+        estado,
+        String(body?.clienteUid ?? body?.cliente_uid ?? ''),
+        String(body?.citaOficialId ?? body?.cita_oficial_id ?? ''),
+        ahoraUtc(),
+        id
+      ).run();
       return json({ ok: true, id, estado });
     }
     if (request.method === 'DELETE') {
@@ -618,15 +718,15 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
   if (request.method === 'POST') {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
-    const guardarFn = { negocio: guardarNegocioD1, servicios: guardarServicioD1, blogs: guardarBlogD1, noticias: guardarNoticiaD1 }[recurso];
-    if (!guardarFn) return json({ ok: false, error: 'Recurso no soportado' }, 400);
+    const guardarLoteFn = { servicios: guardarServiciosLoteD1, blogs: guardarBlogsLoteD1, noticias: guardarNoticiasLoteD1 }[recurso];
+    const guardarFn = { negocio: guardarNegocioD1 }[recurso];
+    if (!guardarLoteFn && !guardarFn) return json({ ok: false, error: 'Recurso no soportado' }, 400);
 
     const tz = request.cf?.timezone || '';
-    const lista = Array.isArray(body.items) ? body.items : [body.datos || body];
-    const resultados = [];
-    for (const item of lista) {
-      if (item && typeof item === 'object') resultados.push(await guardarFn(env.DB, item, gestor.uid, tz));
-    }
+    const lista = (Array.isArray(body.items) ? body.items : [body.datos || body]).filter((x) => x && typeof x === 'object');
+    const resultados = guardarLoteFn
+      ? await guardarLoteFn(env.DB, lista, gestor.uid, tz)
+      : await Promise.all(lista.map((item) => guardarFn(env.DB, item, gestor.uid, tz)));
     await purgePublicCache(url.origin);
     return json({ ok: true, datos: resultados[0] || null, total: resultados.length });
   }
@@ -643,6 +743,43 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
   }
 
   return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
+async function handleGestorSembrar(request, env, url) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'Method Not Allowed' }, 405);
+  if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+
+  const gestor = await verificarGestorFirebase(request, env.FIREBASE_PROJECT_ID || 'psicologiawii').catch(() => null);
+  if (!gestor) return json({ ok: false, error: 'No autorizado' }, 401);
+
+  await prepararBaseD1(env.DB, true);
+  const target = String(url.searchParams.get('tabla') || 'todas').trim().toLowerCase();
+  const tz = request.cf?.timezone || '';
+  const sembrados = {};
+
+  if (target === 'todas' || target === 'negocio') {
+    await guardarNegocioD1(env.DB, negocioSemilla, gestor.uid);
+    sembrados.negocio = 1;
+  }
+  if (target === 'todas' || target === 'servicios') {
+    const listaSrv = Array.isArray(serviciosSemilla) ? serviciosSemilla : [];
+    await guardarServiciosLoteD1(env.DB, listaSrv, gestor.uid, tz);
+    sembrados.servicios = listaSrv.length;
+  }
+  if (target === 'todas' || target === 'noticias') {
+    const listaNt = Array.isArray(noticiasSemilla) ? noticiasSemilla : [];
+    await guardarNoticiasLoteD1(env.DB, listaNt, gestor.uid);
+    sembrados.noticias = listaNt.length;
+  }
+  if (target === 'blogs') {
+    const listaBl = Array.isArray(blogsSemilla) ? blogsSemilla : Object.values(blogsSemilla || {});
+    await guardarBlogsLoteD1(env.DB, listaBl, gestor.uid, tz);
+    sembrados.blogs = listaBl.length;
+  }
+
+  await purgePublicCache(url.origin);
+  return json({ ok: true, sembrados });
 }
 
 async function handleGestorRedeploy(request, env, url, ctx) {
@@ -846,6 +983,7 @@ export default {
     if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
     if (path === '/api/public/citas' || path === '/api/public/cita-solicitud') return handlePublicCitaSolicitud(request, env, url);
 
+    if (path === '/api/gestor/sembrar') return handleGestorSembrar(request, env, url);
     if (path === '/api/gestor/redeploy') return handleGestorRedeploy(request, env, url, ctx);
     if (path === '/api/gestor/media') return handleGestorMedia(request, env, url);
     if (path.startsWith('/api/gestor/')) {

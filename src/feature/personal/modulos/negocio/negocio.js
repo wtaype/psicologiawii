@@ -2,7 +2,14 @@
 // Controlador Frontend Autónomo del Módulo Ficha de Negocio & Especialista
 // 100% JS Nativo · Cero TypeScript · Local-First · Integración con @widev y Firestore
 
-import { Notificacion, wiSpin, wiAtajo, wiConfirmar, wiSelect, adrm, savels, getls, removels, Saludar } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { wiAtajo } from '@widev/atajos.js';
+import { wiConfirmar } from '@widev/confirmar.js';
+import { wiSelect } from '@widev/wiselect.js';
+import { adrm } from '@widev/more.js';
+import { savels, getls, removels } from '@widev/storage.js';
+import { Saludar } from '@widev/saludo.js';
 import {
   obtenerDatosNegocio,
   guardarDatosNegocio,

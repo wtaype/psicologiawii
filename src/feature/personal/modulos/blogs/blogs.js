@@ -1,7 +1,12 @@
 // src/feature/personal/modulos/blogs/blogs.js
 // 🎯 Controlador Admin de Blogs (UUID id + postId 10001+ · 0 HTML duplicado · Delegación O(1) · Fechas Locales PC)
 import { consultarJsonGemini, SCHEMA_BLOG_TRADUCCION } from '@servicios/gemini.js';
-import { Notificacion as showNotificacion, wiSelect, wiTip, wicopy, wiInit, hoySlash } from '@widev';
+import { Notificacion as showNotificacion } from '@widev/mensajes.js';
+import { wiSelect } from '@widev/wiselect.js';
+import { wiTip } from '@widev/witip.js';
+import { wicopy } from '@widev/copy.js';
+import { wiInit } from '@widev/wiinit.js';
+import { hoySlash } from '@widev/fecha.js';
 import { datosNegocio } from '@/negocio.js';
 import { leerD1 } from '@core/servicios/actualizar.js';
 import { getUsuarioActivo } from '@servicios/firebase.js';

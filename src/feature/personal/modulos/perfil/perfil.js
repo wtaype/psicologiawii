@@ -2,7 +2,8 @@
 // Controlador Frontend Autónomo del Módulo Mi Perfil
 // 100% JS Nativo · Integrado con @widev
 
-import { Notificacion, wiSpin } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
 import { obtenerDatosPerfil, guardarDatosPerfil } from './dataPerfil.js';
 import { datosNegocio } from '@/negocio.js';
 

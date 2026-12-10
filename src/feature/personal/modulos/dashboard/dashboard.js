@@ -2,7 +2,7 @@
 // Controlador Frontend Autónomo del Dashboard: Universal & Reutilizable
 // 100% JS Nativo · Integrado con @widev, datosNegocio y LocalStorage
 
-import { getls } from '@widev';
+import { getls } from '@widev/storage.js';
 
 export function inicializarDashboard() {
   const panel = document.getElementById('panel-dashboard');

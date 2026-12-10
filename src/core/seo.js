@@ -224,8 +224,9 @@ export function getJsonLd(ruta = '/', idioma = 'es') {
         }))
       },
       ...(esHome ? datosNegocio.servicios.map((s) => {
-        const servNom = isEn ? (s.nombreEn || s.nombre) : s.nombre;
-        const servDesc = isEn ? (s.descripcionEn || s.descripcion) : s.descripcion;
+        const pick = (v) => (typeof v === 'object' && v !== null ? (v[idioma] || v.es || '') : (v || ''));
+        const servNom = pick(s.nombre) || s.nombreEn || '';
+        const servDesc = pick(s.descripcion) || s.descripcionEn || '';
         const precioNum = Number(s.precioPEN ?? 0);
         return {
           '@type': 'Service',

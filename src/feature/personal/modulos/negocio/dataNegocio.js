@@ -3,7 +3,8 @@
 // Colección: 'negocio' · Documento: 'principal'
 // Integrado con @widev y Firebase SDK
 
-import { savels, getls, formatearFechaParaInput } from '@widev';
+import { savels, getls } from '@widev/storage.js';
+import { formatearFechaParaInput, ahoraUtc } from '@widev/fecha.js';
 import negocioSemilla from '@semillas/negocio.js';
 import { actualizarCentral, leerD1 } from '@core/servicios/actualizar.js';
 
@@ -77,8 +78,7 @@ export function guardarDatosNegocio(input = {}) {
   const fechaStr = input.identidad?.lanzamientoFecha || actual.identidad?.lanzamientoFecha || "";
   const yearsCalc = calcularAnosTrayectoria(fechaStr);
 
-  const ahoraSec = Math.floor(Date.now() / 1000);
-  const timestampActual = { seconds: ahoraSec, nanoseconds: 0 };
+  const timestampActual = ahoraUtc();
   const creadoPrevio = input.creado || actual.creado || timestampActual;
 
   const configActualizada = {
@@ -179,6 +179,22 @@ export async function sincronizarDesdeFirestore() {
       });
       guardarDatosNegocioLocal(normalizado);
       return normalizado;
+    }
+    if (data === null && (typeof navigator === 'undefined' || navigator.onLine) && getUsuarioActivo()?.userId) {
+      const semillaNorm = normalizarConfig(obtenerSemillaLocal());
+      guardarDatosNegocioLocal(semillaNorm);
+      actualizarCentral({
+        modulo: 'negocio',
+        coleccion: COLECCION_NEGOCIO,
+        docId: DOC_NEGOCIO_ID,
+        storageKey: STORAGE_KEY,
+        evento: 'wi:negocio-actualizado',
+        datos: semillaNorm,
+        redeploy: true,
+        forzarWrite: true,
+        mensajeExito: 'Mi Negocio inicializado en D1 desde semilla.'
+      }).catch(() => {});
+      return semillaNorm;
     }
   } catch (err) {
     console.warn('[dataNegocio] Lectura D1:', err?.message || err);

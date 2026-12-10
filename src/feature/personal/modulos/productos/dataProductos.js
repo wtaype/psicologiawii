@@ -1,20 +1,49 @@
 // src/feature/personal/modulos/productos/dataProductos.js
-// 🎯 Capa Canónica Local-First de Servicios & Talleres: D1 + Caché Local + Semilla
-// Recurso D1: 'servicios' · Semilla: src/semillas/servicios.js
-// Integrado con @widev, /api/gestor/servicios y actualizarCentral
-
-import { savels, getls, removels } from '@widev';
+// Capa Canónica Local-First de Servicios & Talleres (Opción B limpia · 50001+ · 0 residuos legacy)
+import { savels, getls, removels } from '@widev/storage.js';
+import { ahoraUtc, toIsoUtc, hoySlash } from '@widev/fecha.js';
+import { toLangMap, cleanUid } from '@/negocio.js';
 import { getUsuarioActivo } from '@core/servicios/firebase.js';
 import serviciosSemilla from '@semillas/servicios.js';
 import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
 
 export const STORAGE_KEY = 'wi_servicios';
 export const COLECCION_PRODUCTOS = 'servicios';
-export const COLECCION_SERVICIOS = COLECCION_PRODUCTOS; // Compatibilidad retroactiva
+export const COLECCION_SERVICIOS = COLECCION_PRODUCTOS;
+export const BASE_SERVICIO_ID = 50001;
 
+export const GARANTIAS_DEFAULT = {
+  es: ['Espacio seguro y 100% confidencial', 'Herramientas prácticas para tu vida diaria', 'Acompañamiento cálido basado en evidencia científica'],
+  en: ['Safe and 100% confidential space', 'Practical tools for daily life', 'Compassionate evidence-based care']
+};
 
+const toMs = (v) => {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  const p = Date.parse(v);
+  return Number.isFinite(p) ? p : 0;
+};
 
-// Generador de ID y Slug amigable
+const toMap = (val, enKey, defEs = '', defEn = '', obj = {}) =>
+  toLangMap(val, defEs, defEn, obj?.[enKey] || '');
+
+const toGarantiasMap = (gar, garEn, defEs = [], defEn = []) => {
+  if (gar && typeof gar === 'object' && !Array.isArray(gar)) {
+    const out = {};
+    for (const [k, v] of Object.entries(gar)) {
+      if (Array.isArray(v)) out[k] = v;
+    }
+    if (!out.es?.length && defEs.length) out.es = defEs;
+    if (!out.en?.length) out.en = Array.isArray(garEn) && garEn.length ? garEn : (defEn.length ? defEn : out.es || []);
+    return out;
+  }
+  const es = Array.isArray(gar) && gar.length ? gar : defEs;
+  const en = Array.isArray(garEn) && garEn.length ? garEn : (defEn.length ? defEn : es);
+  return { es, en };
+};
+
+export const esServicioPublicado = (s) =>
+  Boolean(s) && (s.estado ? s.estado === 'publicado' : s.activo !== false);
+
 export function generarSlug(texto = '') {
   return String(texto)
     .toLowerCase()
@@ -24,215 +53,102 @@ export function generarSlug(texto = '') {
     .replace(/(^-|-$)+/g, '');
 }
 
-/**
- * Normalizador canónico de estructura de Producto / Accesorio
- * Alineado estrictamente con el esquema oficial de Firestore y sin campos obsoletos
- */
-export function normalizarProducto(p = {}) {
-  const prod = p && typeof p === 'object' ? p : {};
-  const nombreEs = prod.nombre?.es || (typeof prod.nombre === 'string' ? prod.nombre : '');
-  const idDefault = prod.id || (nombreEs ? generarSlug(nombreEs) : `prod-${Date.now()}`);
-
-  const tipo = (prod.tipo === 'asesoria' || prod.tipo === 'taller' || prod.tipoCategoria === 'taller') ? 'taller' : 'psicologia';
-  const tipoCategoria = prod.tipoCategoria || (tipo === 'taller' ? 'taller' : 'psicologia');
-
-  // Garantías bilingües clínicas
-  const garantiasEs = Array.isArray(prod.garantias?.es)
-    ? prod.garantias.es
-    : (Array.isArray(prod.garantias) ? prod.garantias : [
-        'Espacio seguro y 100% confidencial',
-        'Herramientas prácticas para tu vida diaria',
-        'Acompañamiento cálido basado en evidencia científica'
-      ]);
-  const garantiasEn = Array.isArray(prod.garantias?.en)
-    ? prod.garantias.en
-    : (Array.isArray(prod.garantiasEn) ? prod.garantiasEn : [
-        'Safe and 100% confidential space',
-        'Practical tools for daily life',
-        'Compassionate evidence-based care'
-      ]);
-
-  // Público bilingüe (Adolescentes, Adultos, Parejas)
-  const publicoEs = typeof prod.publico === 'object' && prod.publico !== null
-    ? (prod.publico.es || '')
-    : (prod.publico || prod.tipoUso || 'Adolescentes y Adultos');
-  const publicoEn = typeof prod.publico === 'object' && prod.publico !== null
-    ? (prod.publico.en || '')
-    : (prod.publicoEn || prod.tipoUsoEn || 'Teens and Adults');
-
-  // Badge bilingüe (Más Solicitado, Serenidad, Terapia Destacada)
-  const badgeEs = typeof prod.badge === 'object' && prod.badge !== null
-    ? (prod.badge.es || '')
-    : (prod.badge || (prod.pin ? 'Más Solicitado' : ''));
-  const badgeEn = typeof prod.badge === 'object' && prod.badge !== null
-    ? (prod.badge.en || '')
-    : (prod.badgeEn || (prod.pin ? 'Most Requested' : ''));
-
-  // Sanitización estricta: NUNCA permitir remanentes como "Click-On", "Rosca", "10 kg" o "válvula"
-  let modalidadEs = prod.modalidad?.es || prod.modalidad || '';
-  if (!modalidadEs || typeof modalidadEs !== 'string' || /click|rosca|valvula|gas|cilindro/i.test(modalidadEs)) {
-    modalidadEs = 'Presencial y Online';
-  }
-  let modalidadEn = prod.modalidad?.en || prod.modalidadEn || '';
-  if (!modalidadEn || typeof modalidadEn !== 'string' || /click|screw|valve|gas/i.test(modalidadEn)) {
-    modalidadEn = modalidadEs === 'Presencial y Online' ? 'In-Person & Online' : modalidadEs;
-  }
-
-  let duracionEs = prod.duracion?.es || prod.duracion || '';
-  if (!duracionEs || typeof duracionEs !== 'string' || /kg|kilo|peso|regulador/i.test(duracionEs)) {
-    duracionEs = '45 - 60 min';
-  }
-  let duracionEn = prod.duracion?.en || prod.duracionEn || '';
-  if (!duracionEn || typeof duracionEn !== 'string' || /kg|kilo|weight/i.test(duracionEn)) {
-    duracionEn = String(duracionEs).includes('min') ? String(duracionEs).replace('min', 'mins') : duracionEs;
-  }
-  const enfoque = prod.enfoque || 'Cognitivo Conductual / ACT';
-
-  const precio = Number(prod.precio ?? prod.precioPEN ?? prod.price ?? 0);
-  const stock = Number(prod.stock ?? 50);
-
-  return {
-    id: String(idDefault),
-    slug: String(prod.slug || idDefault),
-    tipo,
-    tipoCategoria,
-    estado: (prod.estado === 'pausado' || prod.activo === false) ? 'pausado' : 'activo',
-    activo: !(prod.estado === 'pausado' || prod.activo === false),
-    pin: Boolean(prod.pin),
-    orden: Number(prod.orden ?? 1),
-    precio,
-    precioPEN: precio,
-    stock,
-    imagen: String(prod.imagen || '/imgwii/servicios/psicoterapia-individual.webp'),
-    badgeIcon: String(prod.badgeIcon || 'fa-solid fa-star'),
-    tagClase: String(prod.tagClase || 'badge-serenidad'),
-    modalidad: {
-      es: String(modalidadEs),
-      en: String(modalidadEn)
-    },
-    duracion: {
-      es: String(duracionEs),
-      en: String(duracionEn)
-    },
-    enfoque: String(enfoque),
-    valvula: String(modalidadEs),
-    valvulaEn: String(modalidadEn),
-    peso: String(duracionEs),
-    userId: String(prod.userId || ''),
-    email: String(prod.email || 'demo@consultorioamerica.com'),
-    fecha: String(prod.fecha || new Date().toISOString().slice(0, 10).replace(/-/g, '/')),
-    creado: prod.creado || null,
-    actualizado: prod.actualizado || null,
-
-    // Mapas Bilingües Oficiales
-    nombre: {
-      es: String(nombreEs),
-      en: String(prod.nombre?.en || prod.nombreEn || '')
-    },
-    descripcion: {
-      es: String(prod.descripcion?.es || (typeof prod.descripcion === 'string' ? prod.descripcion : '')),
-      en: String(prod.descripcion?.en || prod.descripcionEn || '')
-    },
-    publico: {
-      es: String(publicoEs),
-      en: String(publicoEn)
-    },
-    badge: {
-      es: String(badgeEs),
-      en: String(badgeEn)
-    },
-    garantias: {
-      es: garantiasEs,
-      en: garantiasEn
-    }
-  };
+export function generarSiguienteServicioId(lista = []) {
+  const arr = Array.isArray(lista) && lista.length ? lista : obtenerProductosLocal();
+  const max = arr.reduce((m, s) => {
+    const n = parseInt(String(s?.servicioId || ''), 10);
+    return (!isNaN(n) && n >= BASE_SERVICIO_ID && n > m) ? n : m;
+  }, BASE_SERVICIO_ID - 1);
+  return String(max + 1);
 }
 
 /**
- * Aplana un producto bilingüe a un solo idioma para consumo directo en vistas
+ * Normaliza un servicio/taller al contrato Opción B ({ es, en } limpio sin *En ni activo ni precio duplicado)
  */
+export function normalizarProducto(p = {}) {
+  const prod = p && typeof p === 'object' ? p : {};
+  const nombreMap = toMap(prod.nombre, 'nombreEn', '', '', prod);
+  const slug = String(prod.slug || (!/^[0-9a-f]{8}-/i.test(String(prod.id || '')) && prod.id ? prod.id : generarSlug(nombreMap.es || 'servicio')) || `srv-${Date.now()}`);
+  const tipo = (prod.tipo === 'taller' || prod.tipo === 'asesoria' || prod.tipoCategoria === 'taller') ? 'taller' : 'psicologia';
+  const estado = (prod.estado === 'borrador' || prod.estado === 'pausado' || prod.activo === false) ? 'borrador' : 'publicado';
+
+  const garantias = toGarantiasMap(prod.garantias, prod.garantiasEn, GARANTIAS_DEFAULT.es, GARANTIAS_DEFAULT.en);
+
+  const precioPEN = Number(prod.precioPEN ?? prod.precio ?? 85);
+  const uid = prod.uid || (/^[0-9a-f]{8}-/i.test(String(prod.id || '')) ? prod.id : '');
+  const servicioId = String(prod.servicioId || '').trim();
+  const langId = String(prod.langId || `srv_${slug}`);
+  const userId = cleanUid(prod.userId);
+
+  return {
+    id: slug,
+    ...(uid ? { uid } : {}),
+    ...(prod.uuids ? { uuids: prod.uuids } : {}),
+    servicioId,
+    slug,
+    langId,
+    orden: Number(prod.orden ?? 1),
+    pin: Boolean(prod.pin),
+    estado,
+    tipo,
+    precioPEN,
+    nombre: nombreMap,
+    descripcion: toMap(prod.descripcion, 'descripcionEn', '', '', prod),
+    duracion: toMap(prod.duracion, 'duracionEn', '45 - 60 min', '45 - 60 mins', prod),
+    enfoque: String(prod.enfoque || 'Cognitivo Conductual / ACT'),
+    publico: toMap(prod.publico, 'publicoEn', 'Adolescentes y Adultos', 'Teens and Adults', prod),
+    modalidad: toMap(prod.modalidad, 'modalidadEn', 'Presencial y Online', 'In-Person & Online', prod),
+    badge: toMap(prod.badge, 'badgeEn', prod.pin ? 'Más Solicitado' : 'Servicio', prod.pin ? 'Most Requested' : 'Service', prod),
+    tagClase: String(prod.tagClase || 'badge-serenidad'),
+    badgeIcon: String(prod.badgeIcon || 'fa-solid fa-star'),
+    garantias,
+    imagen: String(prod.imagen || '/imgwii/servicios/psicoterapia-individual.webp'),
+    publicado: String(prod.publicado || hoySlash()).replace(/-/g, '/'),
+    userId,
+    creado: prod.creado ? toIsoUtc(prod.creado) : ahoraUtc(),
+    actualizado: prod.actualizado ? toIsoUtc(prod.actualizado) : ahoraUtc()
+  };
+}
+
 export function aplanarProducto(prod, idioma = 'es') {
   if (!prod) return null;
   const p = normalizarProducto(prod);
   const lang = idioma === 'en' ? 'en' : 'es';
-
   return {
     ...p,
     nombre: p.nombre[lang] || p.nombre.es || '',
     descripcion: p.descripcion[lang] || p.descripcion.es || '',
+    duracion: p.duracion[lang] || p.duracion.es || '',
     publico: p.publico[lang] || p.publico.es || '',
+    modalidad: p.modalidad[lang] || p.modalidad.es || '',
     badge: p.badge[lang] || p.badge.es || '',
-    valvula: lang === 'en' ? (p.valvulaEn || p.valvula) : p.valvula,
-    garantias: (p.garantias[lang] && p.garantias[lang].length > 0) ? p.garantias[lang] : p.garantias.es
+    garantias: p.garantias[lang]?.length ? p.garantias[lang] : p.garantias.es
   };
 }
 
 let _memoriaProductos = null;
 
-// Detector y purgador de datos residuales de proyectos anteriores
-function esRegistroResidualLegacy(p) {
-  if (!p) return true;
-  const str = JSON.stringify(p).toLowerCase();
-  return (
-    str.includes('click-on') || 
-    str.includes('click_on') || 
-    str.includes('10 kg') || 
-    str.includes('45 kg') || 
-    str.includes('regulador') || 
-    str.includes('solgas') || 
-    str.includes('balon') || 
-    str.includes('balón') ||
-    str.includes('glp') ||
-    str.includes('válvula')
-  );
-}
-
-/**
- * Obtiene los productos almacenados en memoria, localStorage o semilla (Prioridad 1° Local / Firestore, 2° Semilla)
- */
 export function obtenerProductosLocal() {
-  if (_memoriaProductos && Array.isArray(_memoriaProductos) && _memoriaProductos.length > 0) {
-    if (_memoriaProductos.some(esRegistroResidualLegacy)) {
-      _memoriaProductos = null;
-    } else {
-      return _memoriaProductos.sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
-    }
+  if (_memoriaProductos?.length) {
+    return [..._memoriaProductos].sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
   }
-
-  // 1. Revisar localStorage (wi_servicios)
   try {
     const local = getls(STORAGE_KEY);
     if (Array.isArray(local) && local.length > 0) {
-      if (local.some(esRegistroResidualLegacy)) {
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch (e) {}
-        _memoriaProductos = null;
-      } else {
-        _memoriaProductos = local
-          .map(normalizarProducto)
-          .sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
-        savels(STORAGE_KEY, _memoriaProductos);
-        return _memoriaProductos;
-      }
+      _memoriaProductos = local.map(normalizarProducto).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
+      savels(STORAGE_KEY, _memoriaProductos);
+      return _memoriaProductos;
     }
-  } catch (e) {}
+  } catch {}
 
-  // 2. Fallback a Semilla oficial (100% clínica y sin residuos)
   const semillas = (Array.isArray(serviciosSemilla) ? serviciosSemilla : [])
     .map(normalizarProducto)
     .sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
   _memoriaProductos = semillas;
-  try {
-    savels(STORAGE_KEY, semillas);
-  } catch (e) {}
-
+  try { savels(STORAGE_KEY, semillas); } catch {}
   return _memoriaProductos;
 }
 
-/**
- * Guarda el array de productos en caché local
- */
 export function guardarProductosLocal(lista = []) {
   const normalizados = (Array.isArray(lista) ? [...lista] : [])
     .map(normalizarProducto)
@@ -249,16 +165,11 @@ export function guardarProductosLocal(lista = []) {
 if (typeof window !== 'undefined') {
   window.addEventListener('wi:servicios-actualizado', (e) => {
     if (Array.isArray(e.detail) && e.detail.length > 0) {
-      _memoriaProductos = e.detail
-        .map(normalizarProducto)
-        .sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
+      _memoriaProductos = e.detail.map(normalizarProducto).sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
     }
   });
 }
 
-/**
- * Sincroniza desde D1 (/api/public/psicologiawii -> /api/gestor/servicios) hacia Local-First
- */
 export async function sincronizarProductosFirestore(opciones = {}) {
   try {
     if (opciones.forzarSemilla) {
@@ -267,24 +178,20 @@ export async function sincronizarProductosFirestore(opciones = {}) {
     }
 
     const rawItems = (await leerD1('servicios')) || [];
-
     if (!rawItems.length) {
-      return { ok: true, origen: 'local', datos: obtenerProductosLocal() };
+      // Si el usuario borró las tablas en D1 Studio, Sincronizar resiembra limpio desde semilla
+      const sembrados = await resembrarProductosDesdeSemilla();
+      return { ok: true, origen: 'd1_autosembrado', datos: sembrados };
     }
 
     const locales = obtenerProductosLocal();
-    const remotos = rawItems.map(d => normalizarProducto(d));
-    const mapa = new Map();
-    remotos.forEach(r => mapa.set(r.id, r));
+    const remotos = rawItems.map(normalizarProducto);
+    const mapa = new Map(remotos.map((r) => [r.id, r]));
 
-    locales.forEach(l => {
+    locales.forEach((l) => {
       const r = mapa.get(l.id);
-      if (!r) mapa.set(l.id, l);
-      else {
-        const timeLocal = new Date(l.actualizado || 0).getTime();
-        const timeRemoto = new Date(r.actualizado || 0).getTime();
-        if (timeLocal > timeRemoto) mapa.set(l.id, { ...r, ...l });
-      }
+      if (!r) return;
+      if (toMs(l.actualizado) > toMs(r.actualizado)) mapa.set(l.id, { ...r, ...l });
     });
 
     const fusionados = Array.from(mapa.values())
@@ -294,14 +201,10 @@ export async function sincronizarProductosFirestore(opciones = {}) {
     guardarProductosLocal(fusionados);
     return { ok: true, origen: 'd1', datos: fusionados };
   } catch (err) {
-    console.warn('[dataProductos] Sincronización D1:', err?.message || err);
     return { ok: false, error: err?.message, datos: obtenerProductosLocal() };
   }
 }
 
-/**
- * Resiembra y sincroniza en D1 los servicios canónicos de la semilla
- */
 export async function resembrarProductosDesdeSemilla() {
   const semillas = (Array.isArray(serviciosSemilla) ? serviciosSemilla : []).map(normalizarProducto);
   _memoriaProductos = [...semillas];
@@ -314,49 +217,38 @@ export async function resembrarProductosDesdeSemilla() {
     listaStorage: semillas,
     redeploy: true,
     forzarWrite: true,
-    mensajeExito: 'Catálogo canónico restaurado y activo (0ms).'
+    mensajeExito: 'Catálogo semilla restaurado y sincronizado en D1 (50001+).'
   });
   return semillas;
 }
 
-// Alias de retrocompatibilidad
 export const resembrarServiciosDesdeSemilla = resembrarProductosDesdeSemilla;
 
-/**
- * Guarda o actualiza un producto en Firestore y en local
- * Motor Central Zero-Waste: Local-First (0 ms) + Dirty Checking + Cloudflare Deploy en Segundo Plano
- */
 export async function guardarProductoFirestore(productoRaw = {}) {
   const activeUser = getUsuarioActivo();
-  const normalizado = normalizarProducto(productoRaw);
+  const actuales = [...obtenerProductosLocal()];
+  const base = normalizarProducto({
+    ...productoRaw,
+    servicioId: productoRaw.servicioId || generarSiguienteServicioId(actuales)
+  });
 
   const prodFinal = {
-    ...normalizado,
-    userId: normalizado.userId || activeUser.userId || '',
-    fecha: normalizado.fecha || new Date().toISOString().slice(0, 10),
-    actualizado: new Date().toISOString()
+    ...base,
+    userId: base.userId || cleanUid(activeUser?.userId),
+    publicado: base.publicado || hoySlash(),
+    creado: base.creado || ahoraUtc(),
+    actualizado: ahoraUtc()
   };
-  if (!prodFinal.creado) {
-    prodFinal.creado = new Date().toISOString();
-  }
 
-  // 1. Preparar lista para Local-First
-  const actuales = [...obtenerProductosLocal()];
-  const idx = actuales.findIndex(p => p.id === prodFinal.id);
-  if (idx >= 0) {
-    actuales[idx] = prodFinal;
-  } else {
-    actuales.push(prodFinal);
-  }
+  const idx = actuales.findIndex((p) => p.id === prodFinal.id || p.slug === prodFinal.slug);
+  if (idx >= 0) actuales[idx] = prodFinal;
+  else actuales.push(prodFinal);
 
-  // Orden estricto garantizado siempre por la propiedad orden
   actuales.sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
-
   _memoriaProductos = [...actuales];
   removels('wi_sync_bootstrap_ts', 'wi_sync_servicios_ts', 'wi_sync_prods_ts');
 
-  // 2. Ejecutar mediante el Motor Central Zero-Waste
-  await actualizarCentral({
+  const res = await actualizarCentral({
     modulo: 'servicios',
     coleccion: COLECCION_PRODUCTOS,
     docId: prodFinal.id,
@@ -366,31 +258,22 @@ export async function guardarProductoFirestore(productoRaw = {}) {
     listaStorage: actuales,
     redeploy: true,
     forzarWrite: true,
-    mensajeExito: `Producto ${prodFinal.nombre.es || prodFinal.id} actualizado al instante`
+    mensajeExito: `Servicio "${prodFinal.nombre.es || prodFinal.id}" actualizado al instante`
   });
 
-  return prodFinal;
+  return res?.datos ? normalizarProducto(res.datos) : prodFinal;
 }
 
-/**
- * Cambia el estado de un producto (activo / pausado)
- */
 export async function cambiarEstadoProducto(id, nuevoEstado) {
   const lista = obtenerProductosLocal();
-  const item = lista.find(p => p.id === id);
+  const item = lista.find((p) => p.id === id);
   if (!item) return null;
-
-  item.estado = nuevoEstado;
-  item.activo = nuevoEstado === 'activo';
+  item.estado = (nuevoEstado === 'borrador' || nuevoEstado === 'pausado') ? 'borrador' : 'publicado';
   return guardarProductoFirestore(item);
 }
 
-/**
- * Elimina un producto de local y Firestore mediante el motor central
- */
 export async function eliminarProductoFirestore(id) {
-  const lista = obtenerProductosLocal().filter(p => p.id !== id);
-
+  const lista = obtenerProductosLocal().filter((p) => p.id !== id);
   await eliminarCentral({
     modulo: 'servicios',
     coleccion: COLECCION_PRODUCTOS,
@@ -399,9 +282,8 @@ export async function eliminarProductoFirestore(id) {
     evento: 'wi:servicios-actualizado',
     listaActualizada: lista,
     redeploy: true,
-    mensajeExito: 'Producto eliminado del catálogo'
+    mensajeExito: 'Servicio eliminado del catálogo'
   });
-
   return true;
 }
 
@@ -409,6 +291,9 @@ export default {
   STORAGE_KEY,
   COLECCION_PRODUCTOS,
   COLECCION_SERVICIOS,
+  BASE_SERVICIO_ID,
+  esServicioPublicado,
+  generarSiguienteServicioId,
   obtenerProductosLocal,
   guardarProductosLocal,
   sincronizarProductosFirestore,

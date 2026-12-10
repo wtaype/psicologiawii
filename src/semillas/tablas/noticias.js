@@ -1,6 +1,12 @@
 // src/semillas/tablas/noticias.js
-// Tabla dedicada: noticias (PK compuesta: id + lang, 100% camelCase, DEFAULT CURRENT_TIMESTAMP, 0 columnas vacías)
-import { pickLang, ahoraUtc, toIsoUtc, cleanUserId, detectarIdiomas, upsertFilaPlana, construirCreateTableSQL } from './motor.js';
+// Tabla dedicada: noticias (PK compuesta: id + lang, 100% camelCase, solo estado 'activo'|'suspendido'|'finalizado', 0 columna activo)
+import { pickLang, ahoraUtc, toIsoUtc, cleanUserId, detectarIdiomas, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
+
+const normalizarEstadoNoticia = (estado, activo) => {
+  if (activo === false || activo === 0) return 'finalizado';
+  const e = String(estado || 'activo').trim().toLowerCase();
+  return e || 'activo';
+};
 
 export const TABLA_NOTICIAS = {
   nombre: 'noticias',
@@ -10,7 +16,6 @@ export const TABLA_NOTICIAS = {
     lang: "TEXT NOT NULL DEFAULT 'es'",
     likes: "INTEGER NOT NULL DEFAULT 0",
     pin: "INTEGER NOT NULL DEFAULT 0",
-    activo: "INTEGER NOT NULL DEFAULT 1",
     estado: "TEXT NOT NULL DEFAULT 'activo'",
     badge: "TEXT DEFAULT ''",
     titulo: "TEXT NOT NULL DEFAULT ''",
@@ -27,26 +32,29 @@ export const TABLA_NOTICIAS = {
     actualizado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
   },
   indices: [
-    'CREATE INDEX IF NOT EXISTS idx_noticias_lang ON noticias(lang, activo, pin DESC, actualizado DESC)'
+    'CREATE INDEX IF NOT EXISTS idx_noticias_lang ON noticias(lang, estado, pin DESC, actualizado DESC)'
   ],
   async migrarTabla(db, actuales) {
     if (!actuales.size) return false;
-    const ddlRow = await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'noticias' LIMIT 1`).first().catch(() => null);
-    if (!ddlRow?.sql || /creado\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+CURRENT_TIMESTAMP/i.test(ddlRow.sql)) return false;
+    const tieneActivoLegacy = actuales.has('activo');
+    const ddlRow = !tieneActivoLegacy
+      ? await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'noticias' LIMIT 1`).first().catch(() => null)
+      : null;
+    const faltaCurrentTs = Boolean(ddlRow?.sql && !/creado\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+CURRENT_TIMESTAMP/i.test(ddlRow.sql));
+    if (!tieneActivoLegacy && !faltaCurrentTs) return false;
 
     const { results: filas = [] } = await db.prepare(`SELECT * FROM noticias`).all().catch(() => ({ results: [] }));
     await db.prepare(`DROP TABLE IF EXISTS noticias`).run();
     await db.prepare(construirCreateTableSQL(TABLA_NOTICIAS)).run();
 
-    for (const r of filas) {
-      if (!r?.id) continue;
-      await upsertFilaPlana(db, 'noticias', ['id', 'lang'], {
+    const filasMigrar = filas
+      .filter((r) => r?.id)
+      .map((r) => ({
         id: String(r.id),
         lang: String(r.lang || 'es'),
         likes: Number(r.likes || 0),
         pin: r.pin ? 1 : 0,
-        activo: r.activo === 0 ? 0 : 1,
-        estado: String(r.estado || 'activo'),
+        estado: normalizarEstadoNoticia(r.estado, r.activo),
         badge: String(r.badge || 'Campaña'),
         titulo: String(r.titulo || ''),
         descripcion: String(r.descripcion || ''),
@@ -60,8 +68,9 @@ export const TABLA_NOTICIAS = {
         userId: cleanUserId(r.userId),
         creado: toIsoUtc(r.creado),
         actualizado: toIsoUtc(r.actualizado)
-      });
-    }
+      }));
+
+    await batchUpsertFilas(db, 'noticias', ['id', 'lang'], filasMigrar);
     return true;
   }
 };
@@ -81,8 +90,7 @@ export function armarNoticiasDesdeFilas(rows = []) {
       id,
       likes: Number(esRow.likes || 0),
       pin: Boolean(esRow.pin),
-      activo: Boolean(esRow.activo),
-      estadoTipo: esRow.estado || 'activo',
+      estadoTipo: normalizarEstadoNoticia(esRow.estado, esRow.activo),
       badge: mapOf('badge'),
       titulo: mapOf('titulo'),
       descripcion: mapOf('descripcion'),
@@ -101,44 +109,67 @@ export function armarNoticiasDesdeFilas(rows = []) {
   return salida.sort((a, b) => (Boolean(b.pin) - Boolean(a.pin)) || String(b.actualizado || '').localeCompare(String(a.actualizado || '')));
 }
 
-export async function guardarNoticiaD1(db, item = {}, uid = '') {
-  const nowIso = ahoraUtc();
-  const creadoIso = toIsoUtc(item.creado, nowIso);
-  const id = String(item.id || `nt_${crypto.randomUUID().slice(0, 8)}`).trim();
-  const langs = detectarIdiomas(item, [item.titulo, item.descripcion]);
-  const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
+export async function guardarNoticiasLoteD1(db, items = [], uid = '') {
+  const lista = (Array.isArray(items) ? items : [items]).filter((x) => x && typeof x === 'object');
+  if (!lista.length) return [];
 
-  for (const lang of langs) {
-    await upsertFilaPlana(db, 'noticias', ['id', 'lang'], {
+  const { results: actuales = [] } = await db
+    .prepare(`SELECT id, MAX(likes) AS likes, MIN(creado) AS creado FROM noticias GROUP BY id`)
+    .all()
+    .catch(() => ({ results: [] }));
+  const prevMap = new Map(actuales.map((r) => [r.id, r]));
+
+  const nowIso = ahoraUtc();
+  const filasUpsert = [];
+  const salida = [];
+
+  for (const item of lista) {
+    const creadoIso = toIsoUtc(item.creado, nowIso);
+    const id = String(item.id || `nt_${crypto.randomUUID().slice(0, 8)}`).trim();
+    const langs = detectarIdiomas(item, [item.titulo, item.descripcion]);
+    const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
+    const estadoTipo = normalizarEstadoNoticia(item.estadoTipo, item.activo);
+    const prev = prevMap.get(id);
+
+    for (const lang of langs) {
+      filasUpsert.push({
+        id,
+        lang,
+        likes: Number(item.likes || 0),
+        pin: item.pin ? 1 : 0,
+        estado: estadoTipo,
+        badge: String(pickLang(item.badge, lang, 'Campaña')),
+        titulo: String(pickLang(item.titulo, lang, '')),
+        descripcion: String(pickLang(item.descripcion, lang, '')),
+        flyerImg: String(item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
+        thumbImg: String(item.thumbImg || item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
+        fechaTexto: String(pickLang(item.fecha, lang, '')),
+        fechaInicio: String(item.fechaInicio || '').replace(/-/g, '/'),
+        fechaFin: String(item.fechaFin || '').replace(/-/g, '/'),
+        estadoTexto: String(pickLang(item.estado, lang, '')),
+        wsMsg: String(pickLang(item.wsMsg, lang, '')),
+        userId: ownerId,
+        creado: creadoIso,
+        actualizado: nowIso
+      });
+    }
+
+    salida.push({
+      ...item,
       id,
-      lang,
-      likes: Number(item.likes || 0),
-      pin: item.pin ? 1 : 0,
-      activo: item.activo === false ? 0 : 1,
-      estado: String(item.estadoTipo || 'activo'),
-      badge: String(pickLang(item.badge, lang, 'Campaña')),
-      titulo: String(pickLang(item.titulo, lang, '')),
-      descripcion: String(pickLang(item.descripcion, lang, '')),
-      flyerImg: String(item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
-      thumbImg: String(item.thumbImg || item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
-      fechaTexto: String(pickLang(item.fecha, lang, '')),
-      fechaInicio: String(item.fechaInicio || '').replace(/-/g, '/'),
-      fechaFin: String(item.fechaFin || '').replace(/-/g, '/'),
-      estadoTexto: String(pickLang(item.estado, lang, '')),
-      wsMsg: String(pickLang(item.wsMsg, lang, '')),
+      estadoTipo,
       userId: ownerId,
-      creado: creadoIso,
+      likes: Number(prev?.likes ?? item.likes ?? 0),
+      creado: prev?.creado ? toIsoUtc(prev.creado, creadoIso) : creadoIso,
       actualizado: nowIso
-    }, ['likes', 'creado']);
+    });
   }
 
-  const metrics = await db.prepare(`SELECT likes, creado FROM noticias WHERE id = ? LIMIT 1`).bind(id).first().catch(() => null);
-  return {
-    ...item,
-    id,
-    userId: ownerId,
-    likes: Number(metrics?.likes ?? item.likes ?? 0),
-    creado: metrics?.creado ? toIsoUtc(metrics.creado, creadoIso) : creadoIso,
-    actualizado: nowIso
-  };
+  await batchUpsertFilas(db, 'noticias', ['id', 'lang'], filasUpsert, ['likes', 'creado']);
+  return salida;
+}
+
+export async function guardarNoticiaD1(db, item = {}, uid = '') {
+  const [guardado] = await guardarNoticiasLoteD1(db, [item], uid);
+  return guardado;
 }

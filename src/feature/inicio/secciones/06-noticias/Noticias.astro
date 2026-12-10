@@ -3,7 +3,7 @@
 // 📢 SECCIÓN ANUNCIOS & CAMPAÑAS ACTIVAS (ESTILO META ADS MANAGER)
 // Muestra split: Flyer activo a la izquierda + Feed de campañas a la derecha
 // 100% Reactivo · Local-First (0ms) · Sincronizado con Firestore y Cloudflare
-import { datosNegocio, resolverTexto } from '@/negocio.js';
+import { datosNegocio, resolverTexto, esNoticiaActiva } from '@/negocio.js';
 import { getFeatureLang, buildRuta } from '@idioma';
 import { imgwii } from '@widev/imgwii.js';
 const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
@@ -18,7 +18,7 @@ const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.pro
 const t = getFeatureLang(locales, idioma);
 
 const listaNoticias = datosNegocio.noticias || [];
-const noticiaDestacada = listaNoticias.find(a => a.pin && a.activo) || listaNoticias.find(a => a.activo) || listaNoticias[0] || null;
+const noticiaDestacada = listaNoticias.find(a => a.pin && esNoticiaActiva(a)) || listaNoticias.find(esNoticiaActiva) || listaNoticias[0] || null;
 const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
 const rutaCatalogo = buildRuta('/noticias', idioma);
@@ -155,8 +155,8 @@ const rutaAdmin = '/personal/noticias';
 
         <ul class="noticias-meta-feed__list" role="list">
           {listaNoticias.map((ad, index) => {
-            const isActivo = ad.activo;
-            const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+            const estadoTipo = ad.estadoTipo || 'activo';
+            const isActivo = esNoticiaActiva(ad);
             const fechaTxt = resolverTexto(ad.fecha, idioma);
             const estadoTxt = resolverTexto(ad.estado, idioma);
             const tituloTxt = resolverTexto(ad.titulo, idioma);

@@ -3,7 +3,7 @@
 // Componente de Catálogo Público Completo de Noticias y Convocatorias
 // 100% Reactivo · Local-First (0ms) · Sincronizado con Firestore y Cloudflare
 // Imagen al 100% estilo Producto / Servicio · SEO Google Optimizado
-import { datosNegocio, resolverTexto } from '@/negocio.js';
+import { datosNegocio, resolverTexto, esNoticiaActiva } from '@/negocio.js';
 import { getFeatureLang } from '@idioma';
 import { imgwii } from '@widev/imgwii.js';
 const locales = import.meta.glob('../idioma/*.json', { eager: true, import: 'default' });
@@ -56,18 +56,17 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
         {t.filtro_todos} ({listaNoticias.length})
       </button>
       <button type="button" class="catalogo-noticias__tab-btn" data-filter="activo" id="tabNoticiasActivos">
-        {t.filtro_activos} ({listaNoticias.filter(a => a.activo).length})
+        {t.filtro_activos} ({listaNoticias.filter(esNoticiaActiva).length})
       </button>
       <button type="button" class="catalogo-noticias__tab-btn" data-filter="completado" id="tabNoticiasCompletados">
-        {t.filtro_completados} ({listaNoticias.filter(a => !a.activo).length})
+        {t.filtro_completados} ({listaNoticias.filter(a => !esNoticiaActiva(a)).length})
       </button>
     </div>
 
     <!-- 📐 Grid de Noticias con Imagen 100% de Ancho (Estilo Producto / Tarjeta Clínica) -->
     <div class="catalogo-noticias__grid" id="grid-noticias">
       {listaNoticias.map((ad) => {
-        const isActivo = ad.activo;
-        const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+        const estadoTipo = ad.estadoTipo || 'activo';
         const tituloTxt = resolverTexto(ad.titulo, idioma);
         const descTxt = resolverTexto(ad.descripcion, idioma);
         const fechaTxt = resolverTexto(ad.fecha, idioma);
@@ -175,11 +174,9 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 </div>
 
 <script>
-  import { consultarNoticiasFirestoreFresco, STORAGE_KEY_NOTICIAS } from '@/negocio.js';
+  import { consultarNoticiasFirestoreFresco, esNoticiaActiva, resolverTexto, STORAGE_KEY_NOTICIAS } from '@/negocio.js';
   import { wiGaleria } from '@widev/galeria.js';
-  import { aplicarStatsNoticias, refrescarStatsNoticias, vincularLikesNoticias } from '../noticiasLikes.js';
-
-  vincularLikesNoticias();
+  import { aplicarStatsNoticias, refrescarStatsNoticias } from '@servicios/metricas.js';
 
   function initCatalogoNoticiasReactivo() {
     const root = document.getElementById('catalogoNoticiasRoot');
@@ -196,12 +193,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
     const btnReservar = root.getAttribute('data-btn-reservar') || 'Reservar por WhatsApp';
 
     let currentFilter = 'todos';
-
-    function resolverTxt(val: any, lang = idioma) {
-      if (!val) return '';
-      if (typeof val === 'string') return val;
-      return val[lang] || val.es || val.en || '';
-    }
+    const resolverTxt = (val: any) => resolverTexto(val, idioma);
 
     function aplicarFiltro(filter: string) {
       currentFilter = filter;
@@ -244,8 +236,8 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
       const container = document.getElementById('grid-noticias');
       if (!container) return;
 
-      const activos = lista.filter(a => a.activo).length;
-      const completados = lista.filter(a => !a.activo).length;
+      const activos = lista.filter(esNoticiaActiva).length;
+      const completados = lista.length - activos;
 
       // Actualizar contadores en tabs cortos
       const tabTodos = document.getElementById('tabNoticiasTodos');
@@ -257,8 +249,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
       if (tabCompletados) tabCompletados.textContent = `${lblCompletados} (${completados})`;
 
       container.innerHTML = lista.map((ad) => {
-        const isActivo = ad.activo;
-        const estadoTipo = ad.estadoTipo || (isActivo ? 'activo' : 'completado');
+        const estadoTipo = ad.estadoTipo || (ad.activo === false ? 'completado' : 'activo');
         const tituloTxt = resolverTxt(ad.titulo);
         const descTxt = resolverTxt(ad.descripcion);
         const fechaTxt = resolverTxt(ad.fecha);

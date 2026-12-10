@@ -10,6 +10,8 @@
   position: relative;
   box-sizing: border-box;
   width: 100%;
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 950px;
 }
 
 :root[data-theme="futuro"] #talleres,
@@ -253,11 +255,12 @@
   overflow: hidden;
   margin-bottom: 1.4vh;
   background: #081620;
+  aspect-ratio: 16 / 9;
 }
 
 .taller-img {
   width: 100%;
-  height: 190px;
+  height: 100%;
   object-fit: cover;
   display: block;
   transition: transform 0.4s ease;

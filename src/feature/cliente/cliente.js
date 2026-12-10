@@ -1,6 +1,8 @@
 // src/feature/cliente/cliente.js
 // Controlador Maestro Compacto del Portal del Paciente
-import { getls, savels, avatar, wiTema } from '@widev';
+import { getls, savels } from '@widev/storage.js';
+import { avatar } from '@widev/nombre.js';
+import { wiTema } from '@widev/tema.js';
 import { salir } from '../auth/sesion.js';
 import { inicializarCitasCliente } from './modulos/citas/citas.js';
 import { inicializarPerfilCliente } from './modulos/perfil/perfil.js';

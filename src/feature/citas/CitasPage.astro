@@ -11,7 +11,7 @@ interface Props {
 const { idioma = 'es' } = Astro.props;
 const esEn = idioma === 'en';
 
-const serviciosDB = (datosNegocio.productos || []).filter((p: any) => p && p.activo !== false);
+const serviciosDB = (datosNegocio.productos || []).filter((p: any) => p && (p.estado ? p.estado === 'publicado' : p.activo !== false));
 const consultaDefault = {
   id: 'consulta-psicologica',
   nombre: esEn ? 'Psychological Consultation (First Session)' : 'Consulta de Psicología'
@@ -20,8 +20,8 @@ const consultaDefault = {
 const opcionesServicio = [
   consultaDefault,
   ...serviciosDB.map((srv: any) => ({
-    id: srv.id,
-    nombre: esEn ? (srv.nombreEn || srv.nombre) : srv.nombre
+    id: srv.slug || srv.id,
+    nombre: typeof srv.nombre === 'object' ? (srv.nombre?.[idioma] || srv.nombre?.es || '') : (esEn ? (srv.nombreEn || srv.nombre) : srv.nombre)
   }))
 ];
 
@@ -674,16 +674,16 @@ const t = esEn
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            servicio_id: servicioId,
-            servicio_nombre: servicioNombre,
+            servicioId,
+            servicioNombre,
             modalidad,
-            fecha_cita: fecha,
-            hora_cita: hora,
+            fechaCita: fecha,
+            horaCita: hora,
             nombre,
             email,
             telefono,
             motivo,
-            cliente_uid: clienteUid,
+            clienteUid,
             website: trap
           })
         });

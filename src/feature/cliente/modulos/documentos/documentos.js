@@ -1,5 +1,5 @@
 // src/feature/cliente/modulos/documentos/documentos.js
-import { getls } from '@widev';
+import { getls } from '@widev/storage.js';
 import { cargarPortalCliente } from '../../dataCliente.js';
 
 export async function inicializarDocumentosCliente() {

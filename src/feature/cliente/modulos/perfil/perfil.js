@@ -1,5 +1,8 @@
 // src/feature/cliente/modulos/perfil/perfil.js
-import { getls, Notificacion, wiSpin, avatar as calcIniciales } from '@widev';
+import { getls } from '@widev/storage.js';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { avatar as calcIniciales } from '@widev/nombre.js';
 import { cargarPortalCliente, actualizarPerfilCliente, actualizarPasswordInicial } from '../../dataCliente.js';
 
 export async function inicializarPerfilCliente() {

@@ -2,7 +2,7 @@
 // 🎯 Hijo 1: Modal Interactivo de Agendamiento por WhatsApp - Consultorio Psicológico América
 // Con wiSelect, selector interactivo de horas con slots, validación wiTip y soporte i18n federado.
 
-import { datosNegocio } from '@/negocio.js';
+import { datosNegocio, resolverTexto } from '@/negocio.js';
 import { wiSelect } from '@widev/wiselect.js';
 import { wiTip } from '@widev/witip.js';
 import { getFeatureLang, getIdiomaActivo } from '@idioma';
@@ -25,10 +25,10 @@ function obtenerTemasSincronizados() {
       const lista = Array.isArray(parsed) ? parsed : (parsed?.value || []);
       if (Array.isArray(lista) && lista.length > 0) {
         return lista
-          .filter(s => s.activo !== false)
+          .filter(s => s && (s.estado ? s.estado === 'publicado' : s.activo !== false))
           .map(s => ({
-            id: s.id,
-            nombre: typeof s.nombre === 'object' ? (s.nombre.es || s.nombre.en) : (s.nombre || s.id)
+            id: s.slug || s.id,
+            nombre: resolverTexto(s.nombre, getIdiomaActivo()) || s.id
           }));
       }
     }

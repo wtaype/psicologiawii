@@ -3,7 +3,9 @@
 // Experiencia Hotmail / Outlook: 3 Paneles (Carpetas, Lista de Mensajes, Visor/Redactor)
 // Markdown Live Editor + Previsualización en Tiempo Real + Sincronización Firestore y Resend
 
-import { Notificacion, wiSpin, wiTip } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { wiTip } from '@widev/witip.js';
 import {
   enviarCorreo,
   obtenerCorreos,

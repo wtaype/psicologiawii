@@ -54,7 +54,7 @@ const formatShortDate = (dateVal: any) => {
       </div>
       <div class="po_relacionados">
         {related.map((r: any) => (
-          <a href={buildRuta(`/${r.slug || r.id}`, lang)} class="po_rel_card" title={r.titulo}>
+          <a href={buildRuta(`/${r.slug || r.id}`, lang)} class="po_rel_card" data-blog-id={r.id || r.slug} data-blog-slug={r.slug || r.id} title={r.titulo}>
             <div class="po_rel_img">
               <img src={r.imagen || '/imgwii/recepcion-consultorio.webp'} alt={r.titulo} loading="lazy" />
             </div>
@@ -62,7 +62,7 @@ const formatShortDate = (dateVal: any) => {
               <span class="po_rel_cat">{r.categoria}</span>
               <strong>{r.titulo}</strong>
               <span class="po_rel_meta">
-                <i class="fa-solid fa-calendar-days"></i> {r.publicado || formatShortDate(r.creado)} · <i class="fa-solid fa-eye"></i> {r.vistas || 0}
+                <i class="fa-solid fa-calendar-days"></i> {r.publicado || formatShortDate(r.creado)} · <i class="fa-solid fa-eye"></i> <span class="po_rel_vistas">{r.vistas || 0}</span> · <i class="fa-solid fa-heart" style="color:#fe0149;"></i> <span class="po_rel_likes">{r.likes || 0}</span>
               </span>
             </div>
           </a>
@@ -79,7 +79,7 @@ const formatShortDate = (dateVal: any) => {
       </div>
       <div class="po_relacionados">
         {latest.slice(0, 5).map((r: any) => (
-          <a href={buildRuta(`/${r.slug || r.id}`, lang)} class="po_rel_card" title={r.titulo}>
+          <a href={buildRuta(`/${r.slug || r.id}`, lang)} class="po_rel_card" data-blog-id={r.id || r.slug} data-blog-slug={r.slug || r.id} title={r.titulo}>
             <div class="po_rel_img">
               <img src={r.imagen || '/imgwii/consultorio-interior.webp'} alt={r.titulo} loading="lazy" />
             </div>
@@ -87,7 +87,7 @@ const formatShortDate = (dateVal: any) => {
               <span class="po_rel_cat">{r.categoria}</span>
               <strong>{r.titulo}</strong>
               <span class="po_rel_meta">
-                <i class="fa-solid fa-calendar-days"></i> {r.publicado || formatShortDate(r.creado)} · <i class="fa-solid fa-eye"></i> {r.vistas || 0} · <i class="fa-solid fa-heart" style="color:#fe0149;"></i> {r.likes || 0}
+                <i class="fa-solid fa-calendar-days"></i> {r.publicado || formatShortDate(r.creado)} · <i class="fa-solid fa-eye"></i> <span class="po_rel_vistas">{r.vistas || 0}</span> · <i class="fa-solid fa-heart" style="color:#fe0149;"></i> <span class="po_rel_likes">{r.likes || 0}</span>
               </span>
             </div>
           </a>

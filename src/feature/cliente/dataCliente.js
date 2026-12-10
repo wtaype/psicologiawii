@@ -3,7 +3,7 @@
 // Colección Única: 'cliente/{uid}' (citas, certificados, sesiones, perfil) + 'smiles/{uid}'
 // CERO fallbacks dummy · 1 sola lectura por sesión con caché TTL de 10 minutos
 
-import { getls, savels } from '@widev';
+import { getls, savels } from '@widev/storage.js';
 
 const COLECCION_CLIENTE = 'cliente';
 const COLECCION_SMILES = 'smiles';

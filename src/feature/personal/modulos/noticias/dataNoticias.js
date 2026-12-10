@@ -1,30 +1,26 @@
 // src/feature/personal/modulos/noticias/dataNoticias.js
 // 🎯 Gestor Local-First para Módulo Noticias (100% camelCase · likes + fechas ISO UTC limpias · 0 'admin')
-import { getls, savels, ahoraUtc, toIsoUtc } from '@widev';
+import { getls, savels } from '@widev/storage.js';
+import { ahoraUtc, toIsoUtc } from '@widev/fecha.js';
 import noticiasSemilla from '@semillas/noticias.js';
 import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
-import { ordenarNoticias, resolverUrlCompleta, STORAGE_KEY_NOTICIAS, COLECCION_NOTICIAS } from '@/negocio.js';
+import { ordenarNoticias, resolverUrlCompleta, toLangMap, cleanUid, STORAGE_KEY_NOTICIAS, COLECCION_NOTICIAS } from '@/negocio.js';
 
 export { ordenarNoticias, resolverUrlCompleta, COLECCION_NOTICIAS };
 export const STORAGE_KEY = STORAGE_KEY_NOTICIAS;
 
 let _memoriaNoticias = null;
 
-const cleanUid = (v = '') => String(v ?? '').trim().replace(/^admin(_sofia)?$/i, '');
-
-const toBilingue = (obj, propEs, propEn, defEs = '', defEn = '') =>
-  (obj && typeof obj === 'object')
-    ? { es: obj.es || defEs, en: obj.en || defEn || obj.es || defEs }
-    : { es: propEs || String(obj || defEs), en: propEn || defEn || propEs || String(obj || defEs) };
+const normalizarEstadoTipo = (ad = {}) => String(ad.estadoTipo || (ad.activo === false ? 'finalizado' : 'activo')).toLowerCase();
+const toBilingue = (obj, propEs, propEn, defEs = '', defEn = '') => toLangMap(obj || propEs, defEs, defEn, propEn || '');
 
 export function normalizarNoticia(ad = {}) {
   const nowIso = ahoraUtc();
-  const estadoTipo = ad.estadoTipo || (ad.activo === false ? 'finalizado' : 'activo');
+  const estadoTipo = normalizarEstadoTipo(ad);
   return {
     id: String(ad.id || `nt_${crypto.randomUUID().slice(0, 8)}`).trim(),
     likes: Number(ad.likes ?? 0),
     pin: Boolean(ad.pin ?? false),
-    activo: Boolean(ad.activo ?? (estadoTipo === 'activo' || estadoTipo === 'vigente')),
     estadoTipo,
     badge: toBilingue(ad.badge, ad.badgeEs, ad.badgeEn, 'Evaluación Clínica', 'Clinical Assessment'),
     titulo: toBilingue(ad.titulo, ad.tituloEs, ad.tituloEn, 'Nueva Campaña', 'New Campaign'),
@@ -82,6 +78,22 @@ export async function sincronizarNoticiasFirestore(forzar = false) {
   const remotosRaw = await leerD1('noticias');
   if (Array.isArray(remotosRaw) && remotosRaw.length > 0) {
     return guardarNoticias(remotosRaw.map(normalizarNoticia));
+  }
+  const semillas = (Array.isArray(noticiasSemilla) ? noticiasSemilla : []).map(normalizarNoticia);
+  if (Array.isArray(remotosRaw) && remotosRaw.length === 0 && semillas.length > 0) {
+    _memoriaNoticias = ordenarNoticias(semillas);
+    await actualizarCentral({
+      modulo: 'noticias',
+      coleccion: COLECCION_NOTICIAS,
+      storageKey: STORAGE_KEY,
+      evento: 'wi:noticias-actualizado',
+      items: semillas,
+      listaStorage: _memoriaNoticias,
+      redeploy: true,
+      forzarWrite: true,
+      mensajeExito: 'Noticias restauradas desde semilla en D1.'
+    });
+    return _memoriaNoticias;
   }
   return obtenerNoticias(forzar);
 }

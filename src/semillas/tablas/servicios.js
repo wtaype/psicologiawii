@@ -1,6 +1,6 @@
 // src/semillas/tablas/servicios.js
 // Tabla: servicios (100% camelCase, 24 columnas, servicioId desde 50001+, solo estado 'publicado'|'borrador')
-import { toPipe, fromPipe, pickLang, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, detectarIdiomas, upsertFilaPlana, construirCreateTableSQL } from './motor.js';
+import { toPipe, fromPipe, pickLang, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, detectarIdiomas, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
 
 export const BASE_SERVICIO_ID = 50001;
 
@@ -66,6 +66,7 @@ export const TABLA_SERVICIOS = {
     await db.prepare(construirCreateTableSQL(TABLA_SERVICIOS)).run();
 
     const mapaCodigo = new Map();
+    const filasMigrar = [];
     let seq = BASE_SERVICIO_ID;
 
     for (const r of viejas) {
@@ -80,7 +81,7 @@ export const TABLA_SERVICIOS = {
       }
 
       const uid = esUuid(r.id) ? String(r.id) : crypto.randomUUID();
-      await upsertFilaPlana(db, 'servicios', 'id', {
+      filasMigrar.push({
         id: uid,
         servicioId: srvCode,
         orden: Number(r.orden ?? 1),
@@ -107,6 +108,7 @@ export const TABLA_SERVICIOS = {
         actualizado: toIsoUtc(r.actualizado)
       });
     }
+    await batchUpsertFilas(db, 'servicios', 'id', filasMigrar);
     return true;
   }
 };
@@ -171,26 +173,17 @@ export function armarServiciosDesdeFilas(rows = []) {
       orden: Number(esRow.orden ?? 1),
       pin: Boolean(esRow.pin),
       estado,
-      activo: estado === 'publicado',
       tipo: esRow.tipo || 'psicologia',
       precioPEN: precio,
-      precio,
       nombre: mapOf('nombre'),
-      nombreEn: enRow.nombre || esRow.nombre || '',
       descripcion: mapOf('descripcion'),
-      descripcionEn: enRow.descripcion || esRow.descripcion || '',
       duracion: mapOf('duracion'),
-      duracionEn: enRow.duracion || esRow.duracion || '',
       enfoque: esRow.enfoque || '',
       publico: mapOf('publico'),
-      publicoEn: enRow.publico || esRow.publico || '',
       modalidad: mapOf('modalidad'),
-      modalidadEn: enRow.modalidad || esRow.modalidad || '',
       badge: mapOf('badge'),
-      badgeEn: enRow.badge || esRow.badge || '',
       tagClase: esRow.tagClase || esRow.tag_clase || 'badge-serenidad',
       garantias: pipeMapOf('garantias'),
-      garantiasEn: fromPipe(enRow.garantias || esRow.garantias || ''),
       imagen: esRow.imagen || '/imgwii/servicios/psicoterapia-individual.webp',
       publicado: (esRow.publicado || '').replace(/-/g, '/'),
       userId: cleanUserId(esRow.userId),
@@ -201,86 +194,114 @@ export function armarServiciosDesdeFilas(rows = []) {
   return salida.sort((a, b) => (a.orden || 999) - (b.orden || 999));
 }
 
-async function siguienteServicioId(db) {
-  const row = await db.prepare(`SELECT MAX(CAST(servicioId AS INTEGER)) AS maxId FROM servicios WHERE servicioId GLOB '[0-9]*'`).first().catch(() => null);
-  const max = Number(row?.maxId || 0);
-  return String(Math.max(BASE_SERVICIO_ID - 1, max) + 1);
+export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') {
+  const lista = (Array.isArray(items) ? items : [items]).filter((x) => x && typeof x === 'object');
+  if (!lista.length) return [];
+
+  const { results: actuales = [] } = await db
+    .prepare(`SELECT id, servicioId, slug, langId, lang, creado FROM servicios`)
+    .all()
+    .catch(() => ({ results: [] }));
+
+  const porClave = new Map();
+  const codePorGrupo = new Map();
+  let maxCode = BASE_SERVICIO_ID - 1;
+
+  for (const r of actuales) {
+    if (r.slug && r.lang) porClave.set(`s:${r.slug}|${r.lang}`, r);
+    if (r.langId && r.lang) porClave.set(`l:${r.langId}|${r.lang}`, r);
+    if (r.servicioId) {
+      if (r.slug) codePorGrupo.set(r.slug, r.servicioId);
+      if (r.langId) codePorGrupo.set(r.langId, r.servicioId);
+      if (/^\d+$/.test(String(r.servicioId))) maxCode = Math.max(maxCode, Number(r.servicioId));
+    }
+  }
+
+  const nowIso = ahoraUtc();
+  const filasUpsert = [];
+  const salida = [];
+
+  for (const item of lista) {
+    const creadoIso = toIsoUtc(item.creado, nowIso);
+    const slug = String(item.slug || (!esUuid(item.id) && !/^\d+$/.test(String(item.id || '')) ? item.id : '') || toSlugClean(pickLang(item.nombre, 'es', 'servicio'))).trim();
+    const langId = String(item.langId || (slug ? `srv_${slug}` : '')).trim();
+    const langs = item.lang && typeof item.nombre === 'string'
+      ? [String(item.lang).trim().toLowerCase()]
+      : detectarIdiomas(item, [item.nombre, item.descripcion]);
+
+    let servicioId = String(item.servicioId || codePorGrupo.get(slug) || codePorGrupo.get(langId) || '').trim();
+    if (!servicioId) {
+      servicioId = String(++maxCode);
+      if (slug) codePorGrupo.set(slug, servicioId);
+      if (langId) codePorGrupo.set(langId, servicioId);
+    }
+
+    const publicadoFmt = String(item.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
+    const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
+    const estado = normalizarEstadoServicio(item.estado, item.activo);
+    const uuids = { ...(item.uuids || {}) };
+    let creadoFinal = creadoIso;
+
+    for (const lang of langs) {
+      const gar = item.garantias && typeof item.garantias === 'object' && !Array.isArray(item.garantias)
+        ? (item.garantias[lang] || item.garantias.es || [])
+        : (item.garantias || []);
+
+      const hit = porClave.get(`s:${slug}|${lang}`) || porClave.get(`l:${langId}|${lang}`);
+      const rowId = uuids[lang] || (esUuid(item.uid) && lang === 'es' ? item.uid : (esUuid(item.id) && langs.length === 1 ? item.id : '')) || hit?.id || crypto.randomUUID();
+      uuids[lang] = rowId;
+      if (lang === 'es' && hit?.creado) creadoFinal = toIsoUtc(hit.creado, creadoIso);
+
+      filasUpsert.push({
+        id: rowId,
+        servicioId,
+        orden: Number(item.orden ?? 1),
+        pin: item.pin ? 1 : 0,
+        estado,
+        lang,
+        langId,
+        slug,
+        tipo: String(item.tipo || 'psicologia'),
+        precioPEN: Number(item.precioPEN ?? item.precio ?? 85),
+        nombre: String(pickLang(item.nombre, lang, '') || pickLang(item.nombre, 'es', '')),
+        descripcion: String(pickLang(item.descripcion, lang, '') || pickLang(item.descripcion, 'es', '')),
+        duracion: String(pickLang(item.duracion, lang, '') || '50 min'),
+        enfoque: String(item.enfoque || ''),
+        publico: String(pickLang(item.publico, lang, '') || ''),
+        modalidad: String(pickLang(item.modalidad, lang, '') || ''),
+        badge: String(pickLang(item.badge, lang, '') || ''),
+        tagClase: String(item.tagClase || 'badge-serenidad'),
+        garantias: toPipe(gar),
+        imagen: String(item.imagen || '/imgwii/servicios/psicoterapia-individual.webp'),
+        publicado: publicadoFmt,
+        userId: ownerId,
+        creado: creadoIso,
+        actualizado: nowIso
+      });
+    }
+
+    const primaryUuid = uuids.es || Object.values(uuids)[0];
+    salida.push({
+      ...item,
+      id: slug || primaryUuid,
+      uid: primaryUuid,
+      uuids,
+      servicioId,
+      slug,
+      langId,
+      estado,
+      publicado: publicadoFmt,
+      userId: ownerId,
+      creado: creadoFinal,
+      actualizado: nowIso
+    });
+  }
+
+  await batchUpsertFilas(db, 'servicios', 'id', filasUpsert, ['creado']);
+  return salida;
 }
 
 export async function guardarServicioD1(db, item = {}, uid = '', tz = '') {
-  const nowIso = ahoraUtc();
-  const creadoIso = toIsoUtc(item.creado, nowIso);
-  const slug = String(item.slug || (!esUuid(item.id) && !/^\d+$/.test(String(item.id || '')) ? item.id : '') || toSlugClean(pickLang(item.nombre, 'es', 'servicio'))).trim();
-  const langId = String(item.langId || (slug ? `srv_${slug}` : '')).trim();
-  const langs = item.lang && typeof item.nombre === 'string'
-    ? [String(item.lang).trim().toLowerCase()]
-    : detectarIdiomas(item, [item.nombre, item.descripcion]);
-
-  let servicioId = String(item.servicioId || '').trim();
-  if (!servicioId) {
-    const prev = await db.prepare(`SELECT servicioId FROM servicios WHERE (slug = ? OR (langId != '' AND langId = ?)) AND servicioId != '' LIMIT 1`).bind(slug, langId).first().catch(() => null);
-    servicioId = prev?.servicioId || await siguienteServicioId(db);
-  }
-
-  const publicadoFmt = String(item.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
-  const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
-  const estado = normalizarEstadoServicio(item.estado, item.activo);
-  const uuids = { ...(item.uuids || {}) };
-
-  for (const lang of langs) {
-    const suf = lang === 'en' ? 'En' : '';
-    const gar = item.garantias && typeof item.garantias === 'object' && !Array.isArray(item.garantias)
-      ? (item.garantias[lang] || item.garantias.es || [])
-      : (lang === 'en' && Array.isArray(item.garantiasEn) ? item.garantiasEn : (item.garantias || []));
-
-    let rowId = uuids[lang] || (esUuid(item.uid) && lang === 'es' ? item.uid : (esUuid(item.id) && langs.length === 1 ? item.id : ''));
-    if (!rowId) {
-      const hit = await db.prepare(`SELECT id FROM servicios WHERE (slug = ? OR (langId != '' AND langId = ?)) AND lang = ? LIMIT 1`).bind(slug, langId, lang).first().catch(() => null);
-      rowId = hit?.id || crypto.randomUUID();
-    }
-    uuids[lang] = rowId;
-
-    await upsertFilaPlana(db, 'servicios', 'id', {
-      id: rowId,
-      servicioId,
-      orden: Number(item.orden ?? 1),
-      pin: item.pin ? 1 : 0,
-      estado,
-      lang,
-      langId,
-      slug,
-      tipo: String(item.tipo || 'psicologia'),
-      precioPEN: Number(item.precioPEN ?? item.precio ?? 85),
-      nombre: String(pickLang(item.nombre, lang, '') || (suf ? item[`nombre${suf}`] : '') || pickLang(item.nombre, 'es', '')),
-      descripcion: String(pickLang(item.descripcion, lang, '') || (suf ? item[`descripcion${suf}`] : '') || pickLang(item.descripcion, 'es', '')),
-      duracion: String(pickLang(item.duracion, lang, '') || (suf ? item[`duracion${suf}`] : '') || '50 min'),
-      enfoque: String(item.enfoque || ''),
-      publico: String(pickLang(item.publico, lang, '') || (suf ? item[`publico${suf}`] : '') || ''),
-      modalidad: String(pickLang(item.modalidad, lang, '') || (suf ? item[`modalidad${suf}`] : '') || ''),
-      badge: String(pickLang(item.badge, lang, '') || (suf ? item[`badge${suf}`] : '') || ''),
-      tagClase: String(item.tagClase || 'badge-serenidad'),
-      garantias: toPipe(gar),
-      imagen: String(item.imagen || '/imgwii/servicios/psicoterapia-individual.webp'),
-      publicado: publicadoFmt,
-      userId: ownerId,
-      creado: creadoIso,
-      actualizado: nowIso
-    }, ['creado']);
-  }
-
-  return {
-    ...item,
-    id: slug || uuids.es || Object.values(uuids)[0],
-    uid: uuids.es || Object.values(uuids)[0],
-    uuids,
-    servicioId,
-    slug,
-    langId,
-    estado,
-    activo: estado === 'publicado',
-    publicado: publicadoFmt,
-    userId: ownerId,
-    creado: creadoIso,
-    actualizado: nowIso
-  };
+  const [guardado] = await guardarServiciosLoteD1(db, [item], uid, tz);
+  return guardado;
 }

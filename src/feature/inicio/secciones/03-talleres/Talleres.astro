@@ -18,7 +18,7 @@ const t = getFeatureLang(locales, idioma);
 
 // Consulta fresca directa de servicios y talleres (Firestore o Fallback Canónico infoServicios.json)
 const todos = await consultarProductosFirestoreFresco();
-const talleresActivos = todos.filter((p: any) => p.tipo === 'taller' && p.activo !== false);
+const talleresActivos = todos.filter((p: any) => p.tipo === 'taller' && (p.estado ? p.estado === 'publicado' : p.activo !== false));
 const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 ---
 
@@ -44,13 +44,13 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
         data-idioma={idioma}
       >
         {talleresActivos.map((p: any) => {
-          const langSuffix = idioma.charAt(0).toUpperCase() + idioma.slice(1);
-          const nombre = (idioma !== 'es' && p[`nombre${langSuffix}`]) || (typeof p.nombre === 'object' ? (p.nombre[idioma] || p.nombre.es) : p.nombre) || '';
-          const duracion = (idioma !== 'es' && p[`duracion${langSuffix}`]) || (typeof p.duracion === 'object' ? (p.duracion[idioma] || p.duracion.es) : p.duracion) || '4 Sesiones';
+          const pick = (v: any) => typeof v === 'object' && v !== null ? (v[idioma] || v.es || '') : (v || '');
+          const nombre = pick(p.nombre);
+          const duracion = pick(p.duracion) || '4 Sesiones';
           const enfoque = p.enfoque || 'Vivencial & Participativo';
-          const modalidad = (idioma !== 'es' && p[`modalidad${langSuffix}`]) || (typeof p.modalidad === 'object' ? (p.modalidad[idioma] || p.modalidad.es) : p.modalidad) || 'Grupal Presencial';
-          const descripcion = (idioma !== 'es' && p[`descripcion${langSuffix}`]) || (typeof p.descripcion === 'object' ? (p.descripcion[idioma] || p.descripcion.es) : p.descripcion) || '';
-          const publico = (idioma !== 'es' && p[`publico${langSuffix}`]) || (typeof p.publico === 'object' ? (p.publico[idioma] || p.publico.es) : p.publico) || 'Jóvenes';
+          const modalidad = pick(p.modalidad) || 'Grupal Presencial';
+          const descripcion = pick(p.descripcion);
+          const publico = pick(p.publico) || 'Jóvenes';
           
           let garantias: string[] = [];
           if (p.garantias) {
@@ -61,9 +61,9 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
             }
           }
 
-          const esVocacional = p.id.includes('vocacional');
+          const slugKey = p.slug || p.id || ''; const esVocacional = slugKey.includes('vocacional');
 
-          const badgeTexto = (idioma !== 'es' && p[`badge${langSuffix}`]) || (typeof p.badge === 'object' ? (p.badge[idioma] || p.badge.es) : p.badge) || (esVocacional ? 'Evaluación Integral' : 'Taller Vivencial');
+          const badgeTexto = pick(p.badge) || (esVocacional ? 'Evaluación Integral' : 'Taller Vivencial');
           const pillHighlightClase = p.tagClase || (esVocacional ? 'badge-oro' : 'badge-serenidad');
           const pillHighlightIcon = esVocacional ? 'fa-solid fa-graduation-cap' : 'fa-solid fa-users';
 
@@ -103,7 +103,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
  
                     decoding="async" 
                     width="360" 
-                    height="190" 
+                    height="201" 
                   />
                   <div class="taller-duracion-pill">
                     <i class="fa-solid fa-clock"></i>
@@ -157,7 +157,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                     <span class="taller-price-caption">{captionPrecio}</span>
                     <div class="taller-price-value">
                       <span class="taller-price-curr">S/</span>
-                      <span data-price-id={p.id}>{Number(precioActual).toFixed(2)}</span>
+                      <span data-price-id={slugKey}>{Number(precioActual).toFixed(2)}</span>
                     </div>
                   </div>
 

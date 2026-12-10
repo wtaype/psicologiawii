@@ -3,7 +3,9 @@
 // Emisión ágil de Boletas (B001) y Facturas (F001) + Cálculo de IGV 18% + Ticket en Vivo + WhatsApp
 // 100% JS Nativo · Integrado con @widev
 
-import { Notificacion, wiSpin, wiConfirmar } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { wiConfirmar } from '@widev/confirmar.js';
 import {
   obtenerComprobantesLocal,
   emitirYGuardarComprobante,

@@ -3,7 +3,10 @@
 // Preferencias del Sistema, Temas, Alertas, Seguridad IP & Diagnóstico Local
 // 100% JS Nativo · Integrado con @widev
 
-import { Notificacion, wiSpin, wiIp, getls } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { wiIp } from '@widev/wiip.js';
+import { getls } from '@widev/storage.js';
 import { obtenerAjustes, guardarAjustes, generarBackupCompletoJson } from './dataAjustes.js';
 
 export function inicializarModuloAjustes() {

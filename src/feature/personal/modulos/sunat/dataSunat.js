@@ -3,7 +3,7 @@
 // Emisión ágil de Boletas (B001) y Facturas (F001) para servicios y asesorías
 // 100% JS Nativo · Integrado con @widev y Firebase SDK
 
-import { savels, getls } from '@widev';
+import { savels, getls } from '@widev/storage.js';
 import { getDb } from '@core/servicios/firebase.js';
 import { collection, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { obtenerDatosNegocio } from '../negocio/dataNegocio.js';

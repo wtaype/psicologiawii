@@ -1,6 +1,6 @@
 // src/semillas/tablas/blogs.js
 // Tabla: blogs (100% camelCase, 23 columnas, solo estado 'publicado'|'borrador', simétrica para Web + Jetpack Compose)
-import { toPipe, fromPipe, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, upsertFilaPlana, construirCreateTableSQL } from './motor.js';
+import { toPipe, fromPipe, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
 
 const normalizarEstadoBlog = (estado, activo) =>
   (estado === 'borrador' || activo === false || activo === 0) ? 'borrador' : 'publicado';
@@ -51,17 +51,17 @@ export const TABLA_BLOGS = {
     const { results: viejas = [] } = await db.prepare(`SELECT * FROM blogs`).all().catch(() => ({ results: [] }));
     const blogsPrevios = [];
 
+    const filasNoticias = [];
     for (const r of viejas) {
       if (r.tipo === 'noticia') {
         const baseId = String(r.lang_id || r.slug || r.id || '').trim();
         if (!baseId) continue;
-        await upsertFilaPlana(db, 'noticias', ['id', 'lang'], {
+        filasNoticias.push({
           id: baseId,
           lang: String(r.lang || 'es'),
           likes: Number(r.likes || 0),
           pin: r.pin ? 1 : 0,
-          activo: r.activo === 0 ? 0 : 1,
-          estado: String(r.estado || 'activo'),
+          estado: (r.activo === 0 || r.activo === false) ? 'finalizado' : String(r.estado || 'activo'),
           badge: String(r.categoria || 'Campaña'),
           titulo: String(r.titulo || ''),
           descripcion: String(r.descripcion || ''),
@@ -80,14 +80,15 @@ export const TABLA_BLOGS = {
         blogsPrevios.push(r);
       }
     }
+    if (filasNoticias.length) await batchUpsertFilas(db, 'noticias', ['id', 'lang'], filasNoticias);
 
     await db.prepare(`DROP TABLE IF EXISTS blogs`).run();
     await db.prepare(construirCreateTableSQL(TABLA_BLOGS)).run();
 
-    for (const r of blogsPrevios) {
+    const filasBlogs = blogsPrevios.map((r) => {
       const pId = String(r.postId ?? r.post_id ?? (/^\d+$/.test(String(r.id || '')) ? r.id : '')).trim();
       const uid = (!r.id || r.id === pId || /^\d+$/.test(String(r.id))) ? crypto.randomUUID() : String(r.id);
-      await upsertFilaPlana(db, 'blogs', 'id', {
+      return {
         id: uid,
         postId: pId,
         likes: Number(r.likes || 0),
@@ -111,8 +112,9 @@ export const TABLA_BLOGS = {
         userId: cleanUserId(r.userId ?? r.user_id),
         creado: toIsoUtc(r.creado),
         actualizado: toIsoUtc(r.actualizado)
-      });
-    }
+      };
+    });
+    await batchUpsertFilas(db, 'blogs', 'id', filasBlogs);
     return true;
   }
 };
@@ -145,61 +147,78 @@ export function filaBlogAPost(r) {
   };
 }
 
-export async function guardarBlogD1(db, item = {}, uid = '', tz = '') {
-  const nowIso = ahoraUtc();
-  const creadoIso = toIsoUtc(item.creado, nowIso);
-  const postId = String(item.postId || (/^\d+$/.test(String(item.id || '')) ? item.id : '')).trim();
-  const lang = String(item.lang || 'es').trim();
-  const rawId = String(item.id || '').trim();
+export async function guardarBlogsLoteD1(db, items = [], uid = '', tz = '') {
+  const lista = (Array.isArray(items) ? items : [items]).filter((x) => x && typeof x === 'object');
+  if (!lista.length) return [];
 
-  // Garantiza id = UUID único real (nunca duplicado con postId numérico)
-  let id = rawId;
-  if (!id || (postId && id === postId) || /^\d+$/.test(id)) {
-    const existente = postId
-      ? await db.prepare(`SELECT id FROM blogs WHERE postId = ? AND lang = ? LIMIT 1`).bind(postId, lang).first().catch(() => null)
-      : null;
-    id = existente?.id || crypto.randomUUID();
+  const { results: actuales = [] } = await db
+    .prepare(`SELECT id, postId, lang, vistas, likes, creado FROM blogs`)
+    .all()
+    .catch(() => ({ results: [] }));
+  const porId = new Map(actuales.map((r) => [r.id, r]));
+  const porPostLang = new Map(actuales.filter((r) => r.postId).map((r) => [`${r.postId}|${r.lang}`, r]));
+
+  const nowIso = ahoraUtc();
+  const filasUpsert = [];
+  const salida = [];
+
+  for (const item of lista) {
+    const creadoIso = toIsoUtc(item.creado, nowIso);
+    const postId = String(item.postId || (/^\d+$/.test(String(item.id || '')) ? item.id : '')).trim();
+    const lang = String(item.lang || 'es').trim();
+    const rawId = String(item.id || '').trim();
+    const hitPost = postId ? porPostLang.get(`${postId}|${lang}`) : null;
+    const id = (!rawId || (postId && rawId === postId) || /^\d+$/.test(rawId))
+      ? (hitPost?.id || crypto.randomUUID())
+      : rawId;
+    const prev = porId.get(id) || hitPost;
+    const publicadoFmt = String(item.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
+    const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
+
+    filasUpsert.push({
+      id,
+      postId,
+      likes: Number(item.likes || 0),
+      pin: item.pin ? 1 : 0,
+      vistas: Number(item.vistas || 0),
+      estado: normalizarEstadoBlog(item.estado, item.activo),
+      lang,
+      langId: String(item.langId || ''),
+      slug: String(item.slug || id),
+      titulo: String(item.titulo || ''),
+      categoria: String(item.categoria || ''),
+      autor: String(item.autor || ''),
+      descripcion: String(item.descripcion || ''),
+      contenidoMD: String(item.contenidoMD || ''),
+      imagen: String(item.imagen || ''),
+      imagenTop: String(item.imagenTop || item.imagen || ''),
+      tags: toPipe(item.tags),
+      keywords: toPipe(item.keywords),
+      lecturaTM: String(item.lecturaTM || ''),
+      publicado: publicadoFmt,
+      userId: ownerId,
+      creado: creadoIso,
+      actualizado: nowIso
+    });
+
+    salida.push({
+      ...item,
+      id,
+      postId,
+      userId: ownerId,
+      publicado: publicadoFmt,
+      vistas: Number(prev?.vistas ?? item.vistas ?? 0),
+      likes: Number(prev?.likes ?? item.likes ?? 0),
+      creado: prev?.creado ? toIsoUtc(prev.creado, creadoIso) : creadoIso,
+      actualizado: nowIso
+    });
   }
 
-  const publicadoFmt = String(item.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
-  const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
+  await batchUpsertFilas(db, 'blogs', 'id', filasUpsert, ['vistas', 'likes', 'creado']);
+  return salida;
+}
 
-  await upsertFilaPlana(db, 'blogs', 'id', {
-    id,
-    postId,
-    likes: Number(item.likes || 0),
-    pin: item.pin ? 1 : 0,
-    vistas: Number(item.vistas || 0),
-    estado: normalizarEstadoBlog(item.estado, item.activo),
-    lang,
-    langId: String(item.langId || ''),
-    slug: String(item.slug || id),
-    titulo: String(item.titulo || ''),
-    categoria: String(item.categoria || ''),
-    autor: String(item.autor || ''),
-    descripcion: String(item.descripcion || ''),
-    contenidoMD: String(item.contenidoMD || ''),
-    imagen: String(item.imagen || ''),
-    imagenTop: String(item.imagenTop || item.imagen || ''),
-    tags: toPipe(item.tags),
-    keywords: toPipe(item.keywords),
-    lecturaTM: String(item.lecturaTM || ''),
-    publicado: publicadoFmt,
-    userId: ownerId,
-    creado: creadoIso,
-    actualizado: nowIso
-  }, ['vistas', 'likes', 'creado']);
-
-  const metrics = await db.prepare(`SELECT vistas, likes, creado FROM blogs WHERE id = ? LIMIT 1`).bind(id).first().catch(() => null);
-  return {
-    ...item,
-    id,
-    postId,
-    userId: ownerId,
-    publicado: publicadoFmt,
-    vistas: Number(metrics?.vistas ?? item.vistas ?? 0),
-    likes: Number(metrics?.likes ?? item.likes ?? 0),
-    creado: metrics?.creado ? toIsoUtc(metrics.creado, creadoIso) : creadoIso,
-    actualizado: nowIso
-  };
+export async function guardarBlogD1(db, item = {}, uid = '', tz = '') {
+  const [guardado] = await guardarBlogsLoteD1(db, [item], uid, tz);
+  return guardado;
 }

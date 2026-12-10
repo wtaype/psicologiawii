@@ -1,461 +1,239 @@
 // src/feature/personal/modulos/productos/modales/modalProducto.js
-// Controlador Frontend del Modal de Producto & Accesorio
-// Integrado con wiModal de @widev/modales.js y actualizarCentral
-
-import { wiModal, Notificacion, wiSpin } from '@widev';
+// Controlador del Modal de Servicios & Talleres (Opción B limpia · 50001+ · 0 datos residuales)
+import { wiModal } from '@widev/modales.js';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
 import { resolverUrlCompleta } from '@/negocio.js';
 import {
   guardarProductoFirestore,
   generarSlug,
-  obtenerProductosLocal
+  generarSiguienteServicioId,
+  obtenerProductosLocal,
+  esServicioPublicado,
+  GARANTIAS_DEFAULT
 } from '../dataProductos.js';
 
 export { resolverUrlCompleta };
 export const MODAL_ID = 'prModalBackdrop';
 
-/**
- * Normaliza la URL antes de persistir en Firestore o LocalStorage.
- * Si coincide con el origen local/dominio actual, se guarda como ruta relativa (/imgwii/...)
- * para asegurar portabilidad entre localhost y producción.
- */
-export function normalizarUrlParaGuardar(urlRaw = '') {
-  const u = (urlRaw || '').trim();
-  if (!u) return '';
-  if (typeof window !== 'undefined' && window.location.origin) {
-    if (u.startsWith(window.location.origin)) {
-      return u.replace(window.location.origin, '');
-    }
-  }
-  return u;
-}
+const getEl = (id) => document.getElementById(id);
 
-/**
- * Inicializa los eventos del modal, previsualización de imagen e iconos
- */
-export function inicializarModalProducto() {
-  const modalEl = document.getElementById(MODAL_ID);
-  if (!modalEl || modalEl.dataset.modalInit === 'true') return;
-  modalEl.dataset.modalInit = 'true';
-
-  const form = document.getElementById('prFormProducto');
-  const inputImagen = document.getElementById('prFormImagen');
-  const previewImg = document.getElementById('prModalPreviewImg');
-  const previewEmpty = document.getElementById('prModalPreviewEmpty');
-  const inputBadgeIcon = document.getElementById('prFormBadgeIcon');
-  const previewBadgeIcon = document.getElementById('prBadgeIconPreview');
-
-  const btnGuardar = document.getElementById('prBtnGuardarModal');
-  const btnCerrar = document.getElementById('prBtnCerrarModal');
-  const btnCancelar = document.getElementById('prBtnCancelarModal');
-
-  // Botones de Cierre (X, Cancelar y clic en fondo)
-  if (btnCerrar) {
-    btnCerrar.addEventListener('click', (e) => {
-      e.preventDefault();
-      cerrarModalProducto();
-    });
-  }
-
-  if (btnCancelar) {
-    btnCancelar.addEventListener('click', (e) => {
-      e.preventDefault();
-      cerrarModalProducto();
-    });
-  }
-
-  modalEl.addEventListener('click', (e) => {
-    if (e.target === modalEl) {
-      cerrarModalProducto();
-    }
-  });
-
-  // Previsualización dinámica de imagen
-  function actualizarPreview() {
-    const rawVal = (inputImagen?.value || '').trim();
-    const fullUrl = resolverUrlCompleta(rawVal);
-
-    if (fullUrl && previewImg) {
-      previewImg.src = fullUrl;
-      previewImg.style.display = 'block';
-      if (previewEmpty) previewEmpty.style.display = 'none';
-      previewImg.onerror = () => {
-        previewImg.style.display = 'none';
-        if (previewEmpty) previewEmpty.style.display = 'flex';
-      };
-    } else {
-      if (previewImg) previewImg.style.display = 'none';
-      if (previewEmpty) previewEmpty.style.display = 'flex';
-    }
-  }
-
-  if (inputImagen) {
-    inputImagen.addEventListener('input', actualizarPreview);
-    inputImagen.addEventListener('change', actualizarPreview);
-  }
-
-  // Previsualización dinámica de icono de FontAwesome
-  if (inputBadgeIcon && previewBadgeIcon) {
-    inputBadgeIcon.addEventListener('input', () => {
-      const iconClass = inputBadgeIcon.value.trim() || 'fa-solid fa-star';
-      previewBadgeIcon.innerHTML = `<i class="${iconClass}"></i>`;
-    });
-  }
-
-  // Conmutador de Pestañas Bilingües (Español / English)
-  document.querySelectorAll('.pr-modal-tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.pr-modal-tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.pr-lang-pane').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      const targetId = btn.getAttribute('data-target');
-      const pane = document.getElementById(targetId);
-      if (pane) pane.classList.add('active');
-    });
-  });
-
-  // Envío del Formulario
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      const prFormId = document.getElementById('prFormId');
-      const prFormPrecio = document.getElementById('prFormPrecio');
-      const prFormStock = document.getElementById('prFormStock');
-      const prFormOrden = document.getElementById('prFormOrden');
-      const prFormPeso = document.getElementById('prFormPeso');
-      const prFormCategoria = document.getElementById('prFormCategoria');
-      const prFormBadgeIcon = document.getElementById('prFormBadgeIcon');
-      const prFormBadgeTexto = document.getElementById('prFormBadgeTexto');
-      const prFormEstado = document.getElementById('prFormEstado');
-      const prFormTagClase = document.getElementById('prFormTagClase');
-
-      // ES
-      const prFormNombreEs = document.getElementById('prFormNombreEs');
-      const prFormDescEs = document.getElementById('prFormDescEs');
-      const prFormValvulaEs = document.getElementById('prFormValvulaEs');
-      const prFormPublicoEs = document.getElementById('prFormPublicoEs');
-      const prFormGarantiasEs = document.getElementById('prFormGarantiasEs');
-
-      // EN
-      const prFormNombreEn = document.getElementById('prFormNombreEn');
-      const prFormDescEn = document.getElementById('prFormDescEn');
-      const prFormValvulaEn = document.getElementById('prFormValvulaEn');
-      const prFormPublicoEn = document.getElementById('prFormPublicoEn');
-      const prFormBadgeTextoEn = document.getElementById('prFormBadgeTextoEn');
-      const prFormGarantiasEn = document.getElementById('prFormGarantiasEn');
-
-      const nombreEs = prFormNombreEs?.value.trim() || '';
-      if (!nombreEs) {
-        Notificacion('El nombre del producto es requerido.', 'warning', 3000);
-        return;
-      }
-
-      const idExistente = prFormId?.value.trim() || '';
-      const idFinal = idExistente || generarSlug(nombreEs);
-      const tipo = prFormCategoria?.value || 'servicio';
-
-      // Sanitizar valores numéricos desde inputs tipo texto sin demoras
-      const precioNum = parseFloat(String(prFormPrecio?.value || '').replace(/[^0-9.]/g, '')) || (tipo === 'servicio' ? 65 : 70);
-      const stockNum = parseInt(String(prFormStock?.value || '').replace(/[^0-9]/g, ''), 10) || 50;
-      const ordenNum = parseInt(String(prFormOrden?.value || '').replace(/[^0-9]/g, ''), 10) || 1;
-
-      const modalidadEs = (prFormValvulaEs?.value || '').trim() || 'Presencial y Online';
-      const modalidadEn = (prFormValvulaEn?.value || '').trim() || (modalidadEs === 'Presencial y Online' ? 'In-Person & Online' : modalidadEs);
-
-      const duracionEs = (prFormPeso?.value || '').trim() || '45 - 60 min';
-      const duracionEn = duracionEs.includes('min') ? duracionEs.replace('min', 'mins') : duracionEs;
-
-      const badgeTextoEs = (prFormBadgeTexto?.value || '').trim() || 'Más Solicitado';
-      const badgeTextoEn = (prFormBadgeTextoEn?.value || '').trim() || (badgeTextoEs === 'Más Solicitado' ? 'Most Requested' : badgeTextoEs);
-
-      const publicoEs = (prFormPublicoEs?.value || '').trim() || 'Adolescentes y Adultos';
-      const publicoEn = (prFormPublicoEn?.value || '').trim() || 'Teens and Adults';
-
-      const garantiasEs = (prFormGarantiasEs?.value || '')
-        .split('\n')
-        .map(s => s.trim())
-        .filter(Boolean);
-      const garantiasEn = (prFormGarantiasEn?.value || '')
-        .split('\n')
-        .map(s => s.trim())
-        .filter(Boolean);
-
-      const payload = {
-        id: idFinal,
-        slug: idFinal,
-        tipo,
-        tipoCategoria: tipo === 'asesoria' ? 'taller' : 'psicologia',
-        precio: precioNum,
-        precioPEN: precioNum,
-        stock: stockNum,
-        orden: ordenNum,
-        estado: prFormEstado?.value || 'activo',
-        activo: prFormEstado?.value !== 'pausado',
-        imagen: normalizarUrlParaGuardar(inputImagen?.value || '/imgwii/servicios/psicoterapia-individual.webp'),
-        badgeIcon: (prFormBadgeIcon?.value || '').trim() || 'fa-solid fa-star',
-        tagClase: prFormTagClase?.value || 'badge-serenidad',
-        duracion: {
-          es: duracionEs,
-          en: duracionEn
-        },
-        modalidad: {
-          es: modalidadEs,
-          en: modalidadEn
-        },
-        enfoque: 'Cognitivo Conductual / ACT',
-        peso: duracionEs,
-        valvula: modalidadEs,
-        valvulaEn: modalidadEn,
-        userId: '',
-        email: 'demo@consultorioamerica.com',
-
-        nombre: {
-          es: nombreEs,
-          en: prFormNombreEn?.value.trim() || ''
-        },
-        descripcion: {
-          es: prFormDescEs?.value.trim() || '',
-          en: prFormDescEn?.value.trim() || ''
-        },
-        badge: {
-          es: badgeTextoEs,
-          en: badgeTextoEn
-        },
-        publico: {
-          es: publicoEs,
-          en: publicoEn
-        },
-        garantias: {
-          es: garantiasEs.length > 0 ? garantiasEs : [
-            'Espacio seguro y 100% confidencial',
-            'Herramientas prácticas para tu vida diaria',
-            'Acompañamiento cálido basado en evidencia científica'
-          ],
-          en: garantiasEn.length > 0 ? garantiasEn : [
-            'Safe and 100% confidential space',
-            'Practical tools for daily life',
-            'Compassionate evidence-based care'
-          ]
-        }
-      };
-
-      if (btnGuardar) {
-        btnGuardar.disabled = true;
-        wiSpin(btnGuardar, true);
-      }
-
-      try {
-        await guardarProductoFirestore(payload);
-        cerrarModalProducto();
-        const msgExito = idExistente
-          ? `Producto "${nombreEs}" actualizado con éxito.`
-          : `Producto "${nombreEs}" registrado con éxito.`;
-        Notificacion(msgExito, 'success', 3500);
-
-        // Notificar al componente padre para re-renderizar la grilla
-        window.dispatchEvent(new CustomEvent('producto-guardado', { detail: payload }));
-      } catch (err) {
-        Notificacion('Error al guardar en Firestore.', 'error', 4000);
-      } finally {
-        if (btnGuardar) {
-          wiSpin(btnGuardar, false);
-          btnGuardar.disabled = false;
-        }
-      }
-    });
-  }
-}
-
-/**
- * Abre el modal de producto (nuevo o editar)
- */
-export function abrirModalProducto(producto = null) {
-  const modalEl = document.getElementById(MODAL_ID);
-  if (!modalEl) return;
-
-  // Reset de pestañas a Español
-  document.querySelectorAll('.pr-modal-tab-btn').forEach(btn => btn.classList.remove('active'));
-  document.querySelectorAll('.pr-lang-pane').forEach(p => p.classList.remove('active'));
-  const btnTabEs = document.querySelector('.pr-modal-tab-btn[data-target="pane-es"]');
-  const paneEs = document.getElementById('pane-es');
-  if (btnTabEs) btnTabEs.classList.add('active');
-  if (paneEs) paneEs.classList.add('active');
-
-  const tituloEl = document.getElementById('prModalTitle');
-  const form = document.getElementById('prFormProducto');
-  const inputImagen = document.getElementById('prFormImagen');
-  const previewImg = document.getElementById('prModalPreviewImg');
-  const previewEmpty = document.getElementById('prModalPreviewEmpty');
-
-  const prFormId = document.getElementById('prFormId');
-  const prFormPrecio = document.getElementById('prFormPrecio');
-  const prFormStock = document.getElementById('prFormStock');
-  const prFormOrden = document.getElementById('prFormOrden');
-  const prFormPeso = document.getElementById('prFormPeso');
-  const prFormCategoria = document.getElementById('prFormCategoria');
-  const prFormBadgeIcon = document.getElementById('prFormBadgeIcon');
-  const previewBadgeIcon = document.getElementById('prBadgeIconPreview');
-  const prFormBadgeTexto = document.getElementById('prFormBadgeTexto');
-  const prFormEstado = document.getElementById('prFormEstado');
-  const prFormTagClase = document.getElementById('prFormTagClase');
-
-  // ES
-  const prFormNombreEs = document.getElementById('prFormNombreEs');
-  const prFormDescEs = document.getElementById('prFormDescEs');
-  const prFormValvulaEs = document.getElementById('prFormValvulaEs');
-  const prFormPublicoEs = document.getElementById('prFormPublicoEs');
-  const prFormGarantiasEs = document.getElementById('prFormGarantiasEs');
-
-  // EN
-  const prFormNombreEn = document.getElementById('prFormNombreEn');
-  const prFormDescEn = document.getElementById('prFormDescEn');
-  const prFormValvulaEn = document.getElementById('prFormValvulaEn');
-  const prFormPublicoEn = document.getElementById('prFormPublicoEn');
-  const prFormBadgeTextoEn = document.getElementById('prFormBadgeTextoEn');
-  const prFormGarantiasEn = document.getElementById('prFormGarantiasEn');
-
-  if (producto) {
-    // ── MODO EDICIÓN ──
-    const nombre = typeof producto.nombre === 'object' ? (producto.nombre?.es || '') : (producto.nombre || '');
-    if (tituloEl) tituloEl.innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Editar: ${nombre || producto.id}`;
-    if (prFormId) prFormId.value = producto.id;
-
-    // Fila 1: Precio - Stock - Orden (Inputs tipo texto sin lag)
-    if (prFormPrecio) prFormPrecio.value = String(producto.precio ?? producto.precioPEN ?? 65);
-    if (prFormStock) prFormStock.value = String(producto.stock ?? 50);
-    if (prFormOrden) prFormOrden.value = String(producto.orden ?? 1);
-
-    // Fila 2: Duración - Categoría (Select nativo)
-    const durVal = typeof producto.duracion === 'object' ? (producto.duracion?.es || '') : (producto.duracion || producto.peso || '45 - 60 min');
-    if (prFormPeso) prFormPeso.value = durVal;
-    const catVal = (producto.tipo === 'asesoria' || producto.tipo === 'taller' || producto.tipoCategoria === 'taller') ? 'asesoria' : 'servicio';
-    if (prFormCategoria) prFormCategoria.value = catVal;
-
-    // Fila 3: Icono - Badge Texto
-    if (prFormBadgeIcon) {
-      prFormBadgeIcon.value = producto.badgeIcon || 'fa-solid fa-star';
-      if (previewBadgeIcon) previewBadgeIcon.innerHTML = `<i class="${prFormBadgeIcon.value}"></i>`;
-    }
-    const badgeVal = typeof producto.badge === 'object' ? (producto.badge?.es || '') : (producto.badge || '');
-    if (prFormBadgeTexto) prFormBadgeTexto.value = badgeVal || 'Más Solicitado';
-
-    // Fila 4: Estado - Estilo del Badge (Selects nativos)
-    const estVal = (producto.estado === 'pausado' || producto.activo === false) ? 'pausado' : 'activo';
-    if (prFormEstado) prFormEstado.value = estVal;
-
-    const tagVal = producto.tagClase || 'badge-serenidad';
-    if (prFormTagClase) prFormTagClase.value = tagVal;
-
-    // URL completa de la imagen para fácil edición/copia
-    if (inputImagen) {
-      inputImagen.value = resolverUrlCompleta(producto.imagen || '/imgwii/servicios/psicoterapia-individual.webp');
-    }
-
-    // Español
-    if (prFormNombreEs) prFormNombreEs.value = nombre;
-    if (prFormDescEs) prFormDescEs.value = typeof producto.descripcion === 'object' ? (producto.descripcion?.es || '') : (producto.descripcion || '');
-    const modEsVal = typeof producto.modalidad === 'object' ? (producto.modalidad?.es || '') : (producto.modalidad || producto.valvula || 'Presencial y Online');
-    if (prFormValvulaEs) prFormValvulaEs.value = modEsVal;
-    if (prFormPublicoEs) prFormPublicoEs.value = typeof producto.publico === 'object' ? (producto.publico?.es || '') : (producto.publico || producto.tipoUso || 'Adolescentes y Adultos');
-
-    const garEs = Array.isArray(producto.garantias?.es) ? producto.garantias.es : (Array.isArray(producto.garantias) ? producto.garantias : []);
-    if (prFormGarantiasEs) prFormGarantiasEs.value = garEs.join('\n');
-
-    // Inglés
-    if (prFormNombreEn) prFormNombreEn.value = typeof producto.nombre === 'object' ? (producto.nombre?.en || '') : (producto.nombreEn || '');
-    if (prFormDescEn) prFormDescEn.value = typeof producto.descripcion === 'object' ? (producto.descripcion?.en || '') : (producto.descripcionEn || '');
-    const modEnVal = typeof producto.modalidad === 'object' ? (producto.modalidad?.en || '') : (producto.modalidadEn || (modEsVal === 'Presencial y Online' ? 'In-Person & Online' : modEsVal));
-    if (prFormValvulaEn) prFormValvulaEn.value = modEnVal;
-    if (prFormPublicoEn) prFormPublicoEn.value = typeof producto.publico === 'object' ? (producto.publico?.en || '') : (producto.publicoEn || producto.tipoUsoEn || 'Teens and Adults');
-    const badgeEnVal = typeof producto.badge === 'object' ? (producto.badge?.en || '') : (producto.badgeEn || '');
-    if (prFormBadgeTextoEn) prFormBadgeTextoEn.value = badgeEnVal || 'Most Requested';
-
-    const garEn = Array.isArray(producto.garantias?.en) ? producto.garantias.en : (Array.isArray(producto.garantiasEn) ? producto.garantiasEn : []);
-    if (prFormGarantiasEn) prFormGarantiasEn.value = garEn.join('\n');
-  } else {
-    // ── MODO NUEVO ──
-    if (tituloEl) tituloEl.innerHTML = `<i class="fa-solid fa-plus"></i> Registrar Nuevo Servicio en Catálogo`;
-    if (form) form.reset();
-    if (prFormId) prFormId.value = '';
-
-    // Fila 1: Precio - Stock - Orden (Inputs tipo texto)
-    if (prFormPrecio) prFormPrecio.value = '85';
-    if (prFormStock) prFormStock.value = '50';
-    if (prFormOrden) prFormOrden.value = String(obtenerProductosLocal().length + 1);
-
-    // Fila 2: Duración - Categoría (Select nativo)
-    if (prFormPeso) prFormPeso.value = '45 - 60 min';
-    if (prFormCategoria) prFormCategoria.value = 'servicio';
-
-    // Fila 3: Icono - Badge Texto
-    if (prFormBadgeIcon) {
-      prFormBadgeIcon.value = 'fa-solid fa-star';
-      if (previewBadgeIcon) previewBadgeIcon.innerHTML = `<i class="fa-solid fa-star"></i>`;
-    }
-    if (prFormBadgeTexto) prFormBadgeTexto.value = 'Más Solicitado';
-
-    // Fila 4: Estado - Estilo del Badge (Selects nativos)
-    if (prFormEstado) prFormEstado.value = 'activo';
-    if (prFormTagClase) prFormTagClase.value = 'badge-serenidad';
-
-    // URL completa de la imagen por defecto
-    if (inputImagen) {
-      inputImagen.value = resolverUrlCompleta('/imgwii/servicios/psicoterapia-individual.webp');
-    }
-
-    // Valores por defecto en Español
-    if (prFormValvulaEs) prFormValvulaEs.value = 'Presencial y Online';
-    if (prFormPublicoEs) prFormPublicoEs.value = 'Adolescentes y Adultos';
-    if (prFormGarantiasEs) {
-      prFormGarantiasEs.value = [
-        'Espacio seguro y 100% confidencial',
-        'Herramientas prácticas para tu vida diaria',
-        'Acompañamiento cálido basado en evidencia científica'
-      ].join('\n');
-    }
-
-    // Valores por defecto en Inglés
-    if (prFormValvulaEn) prFormValvulaEn.value = 'In-Person & Online';
-    if (prFormPublicoEn) prFormPublicoEn.value = 'Teens and Adults';
-    if (prFormBadgeTextoEn) prFormBadgeTextoEn.value = 'Most Requested';
-    if (prFormGarantiasEn) {
-      prFormGarantiasEn.value = [
-        'Safe and 100% confidential space',
-        'Practical tools for daily life',
-        'Compassionate evidence-based care'
-      ].join('\n');
-    }
-  }
-
-  // Actualizar imagen preview en vivo
-  const rawUrl = (inputImagen?.value || '').trim();
-  const fullUrl = resolverUrlCompleta(rawUrl);
-
+function pintarPreviewImg(urlRaw = '') {
+  const previewImg = getEl('prModalPreviewImg');
+  const previewEmpty = getEl('prModalPreviewEmpty');
+  const fullUrl = resolverUrlCompleta(String(urlRaw || '').trim());
   if (fullUrl && previewImg) {
     previewImg.src = fullUrl;
     previewImg.style.display = 'block';
     if (previewEmpty) previewEmpty.style.display = 'none';
+    previewImg.onerror = () => {
+      previewImg.style.display = 'none';
+      if (previewEmpty) previewEmpty.style.display = 'flex';
+    };
   } else {
     if (previewImg) previewImg.style.display = 'none';
     if (previewEmpty) previewEmpty.style.display = 'flex';
   }
+}
 
+export function normalizarUrlParaGuardar(urlRaw = '') {
+  const u = (urlRaw || '').trim();
+  if (!u) return '';
+  if (typeof window !== 'undefined' && window.location.origin && u.startsWith(window.location.origin)) {
+    return u.replace(window.location.origin, '');
+  }
+  return u;
+}
+
+export function inicializarModalProducto() {
+  const modalEl = getEl(MODAL_ID);
+  if (!modalEl || modalEl.dataset.modalInit === 'true') return;
+  modalEl.dataset.modalInit = 'true';
+
+  const form = getEl('prFormProducto');
+  const inputImagen = getEl('prFormImagen');
+  const inputBadgeIcon = getEl('prFormBadgeIcon');
+  const previewBadgeIcon = getEl('prBadgeIconPreview');
+  const btnGuardar = getEl('prBtnGuardarModal');
+
+  getEl('prBtnCerrarModal')?.addEventListener('click', (e) => { e.preventDefault(); cerrarModalProducto(); });
+  getEl('prBtnCancelarModal')?.addEventListener('click', (e) => { e.preventDefault(); cerrarModalProducto(); });
+  modalEl.addEventListener('click', (e) => { if (e.target === modalEl) cerrarModalProducto(); });
+
+  const actualizarPreview = () => pintarPreviewImg(inputImagen?.value || '');
+
+  inputImagen?.addEventListener('input', actualizarPreview);
+  inputImagen?.addEventListener('change', actualizarPreview);
+  inputBadgeIcon?.addEventListener('input', () => {
+    if (previewBadgeIcon) previewBadgeIcon.innerHTML = `<i class="${inputBadgeIcon.value.trim() || 'fa-solid fa-star'}"></i>`;
+  });
+
+  document.querySelectorAll('.pr-modal-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.pr-modal-tab-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.pr-lang-pane').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      getEl(btn.getAttribute('data-target'))?.classList.add('active');
+    });
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nombreEs = getEl('prFormNombreEs')?.value.trim() || '';
+    if (!nombreEs) {
+      Notificacion('El nombre del servicio es requerido.', 'warning', 3000);
+      return;
+    }
+
+    const idExistente = getEl('prFormId')?.value.trim() || '';
+    const previo = idExistente ? obtenerProductosLocal().find((x) => x.id === idExistente) : null;
+    const slug = previo?.slug || idExistente || generarSlug(nombreEs);
+    const tipo = getEl('prFormCategoria')?.value === 'taller' ? 'taller' : 'psicologia';
+    const precioPEN = parseFloat(String(getEl('prFormPrecio')?.value || '').replace(/[^0-9.]/g, '')) || (tipo === 'taller' ? 50 : 85);
+    const orden = parseInt(String(getEl('prFormOrden')?.value || '').replace(/[^0-9]/g, ''), 10) || 1;
+    const servicioId = getEl('prFormServicioId')?.value.trim() || previo?.servicioId || generarSiguienteServicioId();
+
+    const durEs = getEl('prFormDuracionEs')?.value.trim() || '45 - 60 min';
+    const durEn = getEl('prFormDuracionEn')?.value.trim() || previo?.duracion?.en || (durEs.includes('min') ? durEs.replace('min', 'mins') : durEs);
+    const modEs = getEl('prFormValvulaEs')?.value.trim() || 'Presencial y Online';
+    const modEn = getEl('prFormValvulaEn')?.value.trim() || (modEs === 'Presencial y Online' ? 'In-Person & Online' : modEs);
+    const pubEs = getEl('prFormPublicoEs')?.value.trim() || 'Adolescentes y Adultos';
+    const pubEn = getEl('prFormPublicoEn')?.value.trim() || 'Teens and Adults';
+    const badgeEs = getEl('prFormBadgeTexto')?.value.trim() || 'Más Solicitado';
+    const badgeEn = getEl('prFormBadgeTextoEn')?.value.trim() || (badgeEs === 'Más Solicitado' ? 'Most Requested' : badgeEs);
+
+    const parseLines = (v = '') => v.split('\n').map((s) => s.trim()).filter(Boolean);
+    const garEs = parseLines(getEl('prFormGarantiasEs')?.value || '');
+    const garEn = parseLines(getEl('prFormGarantiasEn')?.value || '');
+
+    const payload = {
+      ...(previo || {}),
+      id: slug,
+      slug,
+      servicioId,
+      langId: previo?.langId || `srv_${slug}`,
+      tipo,
+      orden,
+      pin: getEl('prFormPin')?.value === '1',
+      estado: getEl('prFormEstado')?.value === 'borrador' ? 'borrador' : 'publicado',
+      precioPEN,
+      enfoque: getEl('prFormEnfoque')?.value.trim() || previo?.enfoque || 'Cognitivo Conductual / ACT',
+      imagen: normalizarUrlParaGuardar(inputImagen?.value || '/imgwii/servicios/psicoterapia-individual.webp'),
+      badgeIcon: (inputBadgeIcon?.value || '').trim() || 'fa-solid fa-star',
+      tagClase: getEl('prFormTagClase')?.value || 'badge-serenidad',
+      duracion: { es: durEs, en: durEn },
+      modalidad: { es: modEs, en: modEn },
+      publico: { es: pubEs, en: pubEn },
+      badge: { es: badgeEs, en: badgeEn },
+      nombre: { es: nombreEs, en: getEl('prFormNombreEn')?.value.trim() || '' },
+      descripcion: { es: getEl('prFormDescEs')?.value.trim() || '', en: getEl('prFormDescEn')?.value.trim() || '' },
+      garantias: {
+        es: garEs.length ? garEs : GARANTIAS_DEFAULT.es,
+        en: garEn.length ? garEn : GARANTIAS_DEFAULT.en
+      }
+    };
+
+    if (btnGuardar) { btnGuardar.disabled = true; wiSpin(btnGuardar, true); }
+    try {
+      await guardarProductoFirestore(payload);
+      cerrarModalProducto();
+      Notificacion(idExistente ? `Servicio "${nombreEs}" actualizado con éxito.` : `Servicio "${nombreEs}" registrado (#${servicioId}).`, 'success', 3200);
+      window.dispatchEvent(new CustomEvent('producto-guardado', { detail: payload }));
+    } catch {
+      Notificacion('Error al guardar en D1.', 'error', 4000);
+    } finally {
+      if (btnGuardar) { wiSpin(btnGuardar, false); btnGuardar.disabled = false; }
+    }
+  });
+}
+
+export function abrirModalProducto(producto = null) {
+  const modalEl = getEl(MODAL_ID);
+  if (!modalEl) return;
+
+  document.querySelectorAll('.pr-modal-tab-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.pr-lang-pane').forEach((p) => p.classList.remove('active'));
+  document.querySelector('.pr-modal-tab-btn[data-target="pane-es"]')?.classList.add('active');
+  getEl('pane-es')?.classList.add('active');
+
+  const tituloEl = getEl('prModalTitle');
+  const form = getEl('prFormProducto');
+  const inputImagen = getEl('prFormImagen');
+  const inputBadgeIcon = getEl('prFormBadgeIcon');
+  const previewBadgeIcon = getEl('prBadgeIconPreview');
+
+  const setVal = (id, v) => { const el = getEl(id); if (el) el.value = String(v ?? ''); };
+
+  if (producto) {
+    const nombreEs = producto.nombre?.es || '';
+    if (tituloEl) {
+      tituloEl.innerHTML = `<i class="fa-solid fa-pen-to-square"></i> `;
+      tituloEl.append(`Editar: ${nombreEs || producto.id}`);
+    }
+    setVal('prFormId', producto.id);
+    setVal('prFormPrecio', producto.precioPEN ?? 85);
+    setVal('prFormServicioId', producto.servicioId || '');
+    setVal('prFormOrden', producto.orden ?? 1);
+    setVal('prFormDuracionEs', producto.duracion?.es || '45 - 60 min');
+    setVal('prFormDuracionEn', producto.duracion?.en || '45 - 60 mins');
+    setVal('prFormCategoria', producto.tipo === 'taller' ? 'taller' : 'psicologia');
+    setVal('prFormEnfoque', producto.enfoque || 'Cognitivo Conductual / ACT');
+    setVal('prFormBadgeIcon', producto.badgeIcon || 'fa-solid fa-star');
+    if (previewBadgeIcon) previewBadgeIcon.innerHTML = `<i class="${producto.badgeIcon || 'fa-solid fa-star'}"></i>`;
+    setVal('prFormBadgeTexto', producto.badge?.es || 'Más Solicitado');
+    setVal('prFormEstado', esServicioPublicado(producto) ? 'publicado' : 'borrador');
+    setVal('prFormTagClase', producto.tagClase === 'badge-gold' ? 'badge-oro' : (producto.tagClase || 'badge-serenidad'));
+    setVal('prFormPin', producto.pin ? '1' : '0');
+    setVal('prFormImagen', resolverUrlCompleta(producto.imagen || '/imgwii/servicios/psicoterapia-individual.webp'));
+
+    setVal('prFormNombreEs', nombreEs);
+    setVal('prFormDescEs', producto.descripcion?.es || '');
+    setVal('prFormValvulaEs', producto.modalidad?.es || 'Presencial y Online');
+    setVal('prFormPublicoEs', producto.publico?.es || 'Adolescentes y Adultos');
+    setVal('prFormGarantiasEs', (producto.garantias?.es || []).join('\n'));
+
+    setVal('prFormNombreEn', producto.nombre?.en || '');
+    setVal('prFormDescEn', producto.descripcion?.en || '');
+    setVal('prFormValvulaEn', producto.modalidad?.en || 'In-Person & Online');
+    setVal('prFormPublicoEn', producto.publico?.en || 'Teens and Adults');
+    setVal('prFormBadgeTextoEn', producto.badge?.en || 'Most Requested');
+    setVal('prFormGarantiasEn', (producto.garantias?.en || []).join('\n'));
+  } else {
+    if (tituloEl) tituloEl.innerHTML = `<i class="fa-solid fa-plus"></i> Registrar Nuevo Servicio en Catálogo`;
+    form?.reset();
+    setVal('prFormId', '');
+    setVal('prFormPrecio', '85');
+    setVal('prFormServicioId', generarSiguienteServicioId());
+    setVal('prFormOrden', obtenerProductosLocal().length + 1);
+    setVal('prFormDuracionEs', '45 - 60 min');
+    setVal('prFormDuracionEn', '45 - 60 mins');
+    setVal('prFormCategoria', 'psicologia');
+    setVal('prFormEnfoque', 'Cognitivo Conductual / ACT');
+    setVal('prFormBadgeIcon', 'fa-solid fa-star');
+    if (previewBadgeIcon) previewBadgeIcon.innerHTML = `<i class="fa-solid fa-star"></i>`;
+    setVal('prFormBadgeTexto', 'Más Solicitado');
+    setVal('prFormEstado', 'publicado');
+    setVal('prFormTagClase', 'badge-serenidad');
+    setVal('prFormPin', '0');
+    setVal('prFormImagen', resolverUrlCompleta('/imgwii/servicios/psicoterapia-individual.webp'));
+
+    setVal('prFormValvulaEs', 'Presencial y Online');
+    setVal('prFormPublicoEs', 'Adolescentes y Adultos');
+    setVal('prFormGarantiasEs', 'Espacio seguro y 100% confidencial\nHerramientas prácticas para tu vida diaria\nAcompañamiento cálido basado en evidencia científica');
+
+    setVal('prFormValvulaEn', 'In-Person & Online');
+    setVal('prFormPublicoEn', 'Teens and Adults');
+    setVal('prFormBadgeTextoEn', 'Most Requested');
+    setVal('prFormGarantiasEn', 'Safe and 100% confidential space\nPractical tools for daily life\nCompassionate evidence-based care');
+  }
+
+  pintarPreviewImg(inputImagen?.value || '');
   wiModal.open(MODAL_ID);
 }
 
-/**
- * Cierra el modal de producto
- */
 export function cerrarModalProducto() {
-  const modalEl = document.getElementById(MODAL_ID);
-  if (modalEl) {
-    modalEl.classList.remove('open', 'active');
-  }
+  getEl(MODAL_ID)?.classList.remove('open', 'active');
   wiModal.close(MODAL_ID);
 }
 
-export default {
-  inicializarModalProducto,
-  abrirModalProducto,
-  cerrarModalProducto
-};
+export default { inicializarModalProducto, abrirModalProducto, cerrarModalProducto };

@@ -2,7 +2,9 @@
 // Controlador Frontend Autónomo del Módulo Galería
 // 100% JS Nativo · Integrado con @widev
 
-import { Notificacion, wiSpin, wiConfirmar } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
+import { wiConfirmar } from '@widev/confirmar.js';
 import {
   obtenerImagenesGaleria,
   obtenerCategoriasDisponibles,

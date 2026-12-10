@@ -2,7 +2,7 @@
 // Controlador de interactividad para el Módulo Aprender (Layout Split Master-Detail)
 // 100% JS Nativo · Integrado con @widev (Notificacion) · Cero dependencias pesadas
 
-import { Notificacion } from '@widev';
+import { Notificacion } from '@widev/mensajes.js';
 
 export function inicializarAprender() {
   const panel = document.getElementById('panel-aprender');

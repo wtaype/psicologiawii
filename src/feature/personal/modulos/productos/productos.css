@@ -541,6 +541,28 @@
 }
 
 
+/* Estado oculto O(1) para filtros/búsqueda y mensaje vacío de búsqueda */
+.pr-card[hidden],
+.pr-empty-search[hidden] {
+  display: none !important;
+}
+
+.pr-empty-search {
+  grid-column: 1 / -1;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--tx2, #64748b);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.pr-empty-search i {
+  font-size: 28px;
+  opacity: 0.5;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .pr-form-grid-2 {

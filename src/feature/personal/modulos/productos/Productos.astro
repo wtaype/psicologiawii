@@ -81,11 +81,11 @@ const grupo2 = term.grupo2Titulo || 'Categoría 2';
         <button type="button" class="pr-filter-pill active" data-categoria="todos">
           <i class="fa-solid fa-layer-group"></i> Todos
         </button>
-        <button type="button" class="pr-filter-pill" data-categoria="servicio">
-          <i class="fa-solid fa-fire"></i> {grupo1}
+        <button type="button" class="pr-filter-pill" data-categoria="psicologia">
+          <i class="fa-solid fa-brain"></i> {grupo1}
         </button>
-        <button type="button" class="pr-filter-pill" data-categoria="asesoria">
-          <i class="fa-solid fa-building"></i> {grupo2}
+        <button type="button" class="pr-filter-pill" data-categoria="taller">
+          <i class="fa-solid fa-people-group"></i> {grupo2}
         </button>
       </div>
 
@@ -156,15 +156,15 @@ const grupo2 = term.grupo2Titulo || 'Categoría 2';
           <input type="text" id="prFormImagen" class="pr-f-input pr-f-input-url" placeholder="http://... o /imgwii/servicios/psicoterapia-individual.webp" />
         </div>
 
-        <!-- Fila 1: Precio(s/) - Stock - Orden -->
+        <!-- Fila 1: Precio(s/) - Código (50001+) - Orden -->
         <div class="pr-f-grid-3">
           <div class="pr-f-field">
             <label class="pr-f-label" for="prFormPrecio">Precio (S/) *</label>
-            <input type="text" inputmode="decimal" id="prFormPrecio" class="pr-f-input" placeholder="65" required />
+            <input type="text" inputmode="decimal" id="prFormPrecio" class="pr-f-input" placeholder="85" required />
           </div>
           <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormStock">Sesión / Cupos</label>
-            <input type="text" id="prFormStock" class="pr-f-input" placeholder="Ej: 1 sesión, 12 cupos" value="1 sesión" />
+            <label class="pr-f-label" for="prFormServicioId">Código (#50001+)</label>
+            <input type="text" inputmode="numeric" id="prFormServicioId" class="pr-f-input" placeholder="50001" />
           </div>
           <div class="pr-f-field">
             <label class="pr-f-label" for="prFormOrden">Orden</label>
@@ -175,19 +175,52 @@ const grupo2 = term.grupo2Titulo || 'Categoría 2';
         <!-- Fila 2: Duración - Categoría -->
         <div class="pr-f-grid-2">
           <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormPeso">Duración / Frecuencia</label>
-            <input type="text" id="prFormPeso" class="pr-f-input" placeholder="Ej: 45 - 60 min, 4 sesiones" />
+            <label class="pr-f-label" for="prFormDuracionEs">Duración / Frecuencia (ES)</label>
+            <input type="text" id="prFormDuracionEs" class="pr-f-input" placeholder="Ej: 45 - 60 min" />
           </div>
           <div class="pr-f-field">
             <label class="pr-f-label" for="prFormCategoria">Categoría *</label>
             <select id="prFormCategoria" class="pr-f-select" required>
-              <option value="servicio">{grupo1}</option>
-              <option value="asesoria">{grupo2}</option>
+              <option value="psicologia">{grupo1}</option>
+              <option value="taller">{grupo2}</option>
             </select>
           </div>
         </div>
 
-        <!-- Fila 3: Icono - Badge Texto -->
+        <!-- Fila 3: Enfoque - Badge Texto -->
+        <div class="pr-f-grid-2">
+          <div class="pr-f-field">
+            <label class="pr-f-label" for="prFormEnfoque">Enfoque Clínico</label>
+            <input type="text" id="prFormEnfoque" class="pr-f-input" placeholder="Cognitivo Conductual / ACT" />
+          </div>
+          <div class="pr-f-field">
+            <label class="pr-f-label" for="prFormBadgeTexto">Badge Texto (ES)</label>
+            <input type="text" id="prFormBadgeTexto" class="pr-f-input" placeholder="Ej: Más Solicitado" />
+          </div>
+        </div>
+
+        <!-- Fila 4: Estado - Estilo del Badge -->
+        <div class="pr-f-grid-2">
+          <div class="pr-f-field">
+            <label class="pr-f-label" for="prFormEstado">Estado</label>
+            <select id="prFormEstado" class="pr-f-select">
+              <option value="publicado">Publicado (Visible)</option>
+              <option value="borrador">Borrador (Oculto)</option>
+            </select>
+          </div>
+          <div class="pr-f-field">
+            <label class="pr-f-label" for="prFormTagClase">Estilo del Badge</label>
+            <select id="prFormTagClase" class="pr-f-select">
+              <option value="badge-serenidad">Verde Serenidad</option>
+              <option value="badge-oro">Dorado Énfasis</option>
+              <option value="badge-emerald">Verde Destacado</option>
+              <option value="badge-blue">Azul Clínico</option>
+              <option value="badge-fire">Naranja Destacado</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Fila 5: Icono + Destacado Pin -->
         <div class="pr-f-grid-2">
           <div class="pr-f-field">
             <label class="pr-f-label" for="prFormBadgeIcon">Icono</label>
@@ -197,28 +230,10 @@ const grupo2 = term.grupo2Titulo || 'Categoría 2';
             </div>
           </div>
           <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormBadgeTexto">Badge Texto</label>
-            <input type="text" id="prFormBadgeTexto" class="pr-f-input" placeholder="Ej: Más Pedido" />
-          </div>
-        </div>
-
-        <!-- Fila 4: Estado (Activo) - Estilo del Badge -->
-        <div class="pr-f-grid-2">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormEstado">Estado (Activo)</label>
-            <select id="prFormEstado" class="pr-f-select">
-              <option value="activo">Activo (Visible en Catálogo)</option>
-              <option value="pausado">Pausado (Oculto)</option>
-            </select>
-          </div>
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormTagClase">Estilo del Badge</label>
-            <select id="prFormTagClase" class="pr-f-select">
-              <option value="badge-serenidad">Verde Serenidad</option>
-              <option value="badge-emerald">Verde Destacado</option>
-              <option value="badge-blue">Azul Clínico</option>
-              <option value="badge-gold">Dorado Énfasis</option>
-              <option value="badge-fire">Naranja Destacado</option>
+            <label class="pr-f-label" for="prFormPin">Destacado (Pin)</label>
+            <select id="prFormPin" class="pr-f-select">
+              <option value="0">Normal</option>
+              <option value="1">Fijar en Portada (Pin)</option>
             </select>
           </div>
         </div>
@@ -287,9 +302,15 @@ const grupo2 = term.grupo2Titulo || 'Categoría 2';
             </div>
           </div>
 
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormBadgeTextoEn">Badge Text (EN)</label>
-            <input type="text" id="prFormBadgeTextoEn" class="pr-f-input" placeholder="Ex: Most Requested, Recommended" />
+          <div class="pr-f-grid-2">
+            <div class="pr-f-field">
+              <label class="pr-f-label" for="prFormDuracionEn">Duration (EN)</label>
+              <input type="text" id="prFormDuracionEn" class="pr-f-input" placeholder="Ex: 45 - 60 mins" />
+            </div>
+            <div class="pr-f-field">
+              <label class="pr-f-label" for="prFormBadgeTextoEn">Badge Text (EN)</label>
+              <input type="text" id="prFormBadgeTextoEn" class="pr-f-input" placeholder="Ex: Most Requested, Recommended" />
+            </div>
           </div>
 
           <div class="pr-f-field">

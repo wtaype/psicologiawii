@@ -4,7 +4,7 @@
 // Respaldo canónico en colección Firestore 'smiles' (roles: personal y gestor)
 // 100% JS Nativo · Integrado con @widev y Firebase SDK
 
-import { getls, savels, removels } from '@widev';
+import { getls, savels, removels } from '@widev/storage.js';
 
 export const STORAGE_KEY = 'wi_equipo_personal';
 export const COLECCION_SMILES = 'smiles';

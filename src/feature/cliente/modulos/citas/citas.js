@@ -1,7 +1,10 @@
 // src/feature/cliente/modulos/citas/citas.js
 // Controlador Real del Portal Principal del Paciente (Citas + Cambio de Clave + Link Meet)
 
-import { Saludar, getls, Notificacion, wiSpin } from '@widev';
+import { Saludar } from '@widev/saludo.js';
+import { getls } from '@widev/storage.js';
+import { Notificacion } from '@widev/mensajes.js';
+import { wiSpin } from '@widev/spin.js';
 import { cargarPortalCliente, solicitarCitaCliente, actualizarPasswordInicial, confirmarCitaPaciente } from '../../dataCliente.js';
 
 export async function inicializarCitasCliente(cambiarModuloFn) {

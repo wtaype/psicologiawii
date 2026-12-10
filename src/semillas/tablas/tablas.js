@@ -2,9 +2,9 @@
 // Índice unificado de las 6 tablas D1 y motor auto-migrable
 import { asegurarEsquemaD1, ahoraUtc, hoyLocalSlash } from './motor.js';
 import { TABLA_NEGOCIO, armarNegocioDesdeFilas, guardarNegocioD1 } from './negocio.js';
-import { TABLA_SERVICIOS, armarServiciosDesdeFilas, filaServicioADto, guardarServicioD1 } from './servicios.js';
-import { TABLA_BLOGS, filaBlogAPost, guardarBlogD1 } from './blogs.js';
-import { TABLA_NOTICIAS, armarNoticiasDesdeFilas, guardarNoticiaD1 } from './noticias.js';
+import { TABLA_SERVICIOS, armarServiciosDesdeFilas, filaServicioADto, guardarServicioD1, guardarServiciosLoteD1 } from './servicios.js';
+import { TABLA_BLOGS, filaBlogAPost, guardarBlogD1, guardarBlogsLoteD1 } from './blogs.js';
+import { TABLA_NOTICIAS, armarNoticiasDesdeFilas, guardarNoticiaD1, guardarNoticiasLoteD1 } from './noticias.js';
 import { TABLA_CITAS, crearSolicitudCitaD1 } from './citas.js';
 import { TABLA_FORMS, FORM_TIPOS, crearFormularioD1, normalizarFilaForm } from './forms.js';
 
@@ -28,10 +28,13 @@ export {
   armarServiciosDesdeFilas,
   filaServicioADto,
   guardarServicioD1,
+  guardarServiciosLoteD1,
   filaBlogAPost,
   guardarBlogD1,
+  guardarBlogsLoteD1,
   armarNoticiasDesdeFilas,
   guardarNoticiaD1,
+  guardarNoticiasLoteD1,
   crearSolicitudCitaD1,
   crearFormularioD1,
   normalizarFilaForm
