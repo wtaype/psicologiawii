@@ -16,6 +16,9 @@ import {
   guardarBlogsLoteD1,
   guardarNoticiaD1,
   guardarNoticiasLoteD1,
+  filaGaleriaADto,
+  guardarGaleriaD1,
+  guardarGaleriaLoteD1,
   crearSolicitudCitaD1,
   crearFormularioD1,
   normalizarFilaForm
@@ -24,11 +27,12 @@ import negocioSemilla from './src/semillas/negocio.js';
 import serviciosSemilla from './src/semillas/servicios.js';
 import blogsSemilla from './src/semillas/blogs.js';
 import noticiasSemilla from './src/semillas/noticias.js';
+import galeriaSemilla from './src/semillas/galeria.js';
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
 const ESTADOS_GESTION = new Set(['pendiente', 'confirmada', 'atendido', 'resuelto', 'descartada']);
-const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms', 'citas', 'citas-solicitudes', 'redeploy']);
+const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms', 'citas', 'citas-solicitudes']);
 const RECURSOS_REDEPLOY_SEO = new Set(['negocio', 'servicios', 'blogs', 'noticias']);
 const PUB_CACHE_CC = 'public, max-age=0, s-maxage=300, must-revalidate';
 const MEDIA_CACHE_CC = 'public, max-age=31536000, immutable';
@@ -94,7 +98,9 @@ async function purgePublicCache(origin) {
     '/api/public/servicios?campos=precios',
     '/api/public/blogs',
     '/api/public/noticias',
-    '/api/public/negocio'
+    '/api/public/galeria',
+    '/api/public/negocio',
+    '/api/public/negocio?campos=version'
   ];
   await Promise.allSettled(rutas.map((r) => c.delete(new Request(`${origin}${r}`, { method: 'GET' }))));
 }
@@ -246,44 +252,34 @@ async function verificarGestorFirebase(request, projectId) {
 }
 
 // =============================================================================
-// GALERÍA NATIVA EN R2 (0 Tabla en D1)
+// GALERÍA EN D1 + MIGRACIÓN ÚNICA DESDE R2 _meta/galeria.json (R2 queda solo binarios)
 // =============================================================================
-async function leerGaleriaR2(env) {
-  if (!env?.MEDIA) return [];
+const esResiduoGaleriaLegacy = (g = {}) => {
+  const s = `${g.id || ''} ${g.url || ''} ${g.categoria || ''}`.toLowerCase();
+  return /solgas|balanza|operaciones/.test(s);
+};
+
+async function migrarGaleriaDesdeR2AD1(env) {
+  if (!env?.DB || !env?.MEDIA) return [];
   try {
     const metaObj = await env.MEDIA.get(GALERIA_META_KEY);
+    let candidatos = [];
     if (metaObj) {
       const lista = await metaObj.json().catch(() => []);
-      if (Array.isArray(lista)) return lista;
+      if (Array.isArray(lista)) candidatos = lista.filter((g) => g && g.url && !esResiduoGaleriaLegacy(g));
     }
-    const list = await env.MEDIA.list({ limit: 200, include: ['customMetadata'] });
-    return (list.objects || [])
-      .filter((o) => !o.key.startsWith('_meta/'))
-      .map((o) => ({
-        id: o.customMetadata?.id || o.key,
-        nombre: o.key.split('/').pop() || o.key,
-        titulo: o.customMetadata?.titulo || o.key.split('/').pop() || 'Fotografía',
-        alt: o.customMetadata?.alt || '',
-        url: `/media/${o.key}`,
-        categoria: o.customMetadata?.categoria || 'otros',
-        pesoKb: Math.max(1, Math.round((o.size || 38000) / 1024)),
-        dimensiones: o.customMetadata?.dimensiones || 'Optimizado WebP',
-        pin: o.customMetadata?.pin === '1',
-        estado: 'activo',
-        fechaSubida: o.uploaded ? new Date(o.uploaded).toISOString().slice(0, 10) : '',
-        actualizado: o.uploaded ? new Date(o.uploaded).toISOString() : ''
-      }));
+    if (!candidatos.length) return [];
+    return await guardarGaleriaLoteD1(env.DB, candidatos);
   } catch {
     return [];
   }
 }
 
-async function guardarGaleriaR2(env, items = []) {
-  if (!env?.MEDIA) return [];
-  await env.MEDIA.put(GALERIA_META_KEY, JSON.stringify(items), {
-    httpMetadata: { contentType: 'application/json; charset=utf-8' }
-  });
-  return items;
+async function leerGaleriaD1(env) {
+  if (!env?.DB) return [];
+  const { results = [] } = await env.DB.prepare(`SELECT * FROM galeria ORDER BY pin DESC, actualizado DESC`).all().catch(() => ({ results: [] }));
+  if (results.length > 0) return results.map(filaGaleriaADto);
+  return await migrarGaleriaDesdeR2AD1(env);
 }
 
 // =============================================================================
@@ -291,28 +287,39 @@ async function guardarGaleriaR2(env, items = []) {
 // =============================================================================
 async function leerBootstrapD1(env) {
   await prepararBaseD1(env.DB);
-  let negBatch, srvBatch, blgBatch, notBatch;
+  let negBatch, srvBatch, blgBatch, notBatch, galBatch;
   try {
-    [negBatch, srvBatch, blgBatch, notBatch] = await env.DB.batch([
+    [negBatch, srvBatch, blgBatch, notBatch, galBatch] = await env.DB.batch([
       env.DB.prepare(`SELECT * FROM negocio`),
       env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`),
       env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`),
-      env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`)
+      env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`),
+      env.DB.prepare(`SELECT * FROM galeria ORDER BY pin DESC, actualizado DESC`)
     ]);
   } catch (err) {
     if (String(err?.message || err).includes('no such table')) {
       await prepararBaseD1(env.DB, true);
+      [negBatch, srvBatch, blgBatch, notBatch, galBatch] = await env.DB.batch([
+        env.DB.prepare(`SELECT * FROM negocio`),
+        env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`),
+        env.DB.prepare(`SELECT * FROM blogs ORDER BY pin DESC, creado DESC`),
+        env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`),
+        env.DB.prepare(`SELECT * FROM galeria ORDER BY pin DESC, actualizado DESC`)
+      ]);
     }
   }
 
-  const galeriaAll = await leerGaleriaR2(env);
+  let galeriaAll = (galBatch?.results || []).map(filaGaleriaADto);
+  if (!galeriaAll.length) {
+    galeriaAll = await migrarGaleriaDesdeR2AD1(env);
+  }
   return {
     ok: true,
     negocio: armarNegocioDesdeFilas(negBatch?.results || []),
     servicios: armarServiciosDesdeFilas(srvBatch?.results || []),
     blogs: (blgBatch?.results || []).map(filaBlogAPost),
     noticias: armarNoticiasDesdeFilas(notBatch?.results || []),
-    galeria: (galeriaAll || []).filter((g) => g && g.estado !== 'eliminado'),
+    galeria: galeriaAll.filter((g) => g && g.estado !== 'archivado' && g.estado !== 'eliminado'),
     ts: Date.now()
   };
 }
@@ -374,8 +381,11 @@ async function handlePublicTabla(request, env, url, ctx, recurso) {
   const plano = url.searchParams.get('plano') === '1';
 
   const soloPrecios = recurso === 'servicios' && campos === 'precios';
+  const soloVersionNeg = recurso === 'negocio' && campos === 'version';
   const hasFilters = Boolean(lang || tipo || slug || url.searchParams.has('estado') || plano);
-  const cacheUrl = soloPrecios ? `${url.origin}/api/public/servicios?campos=precios` : `${url.origin}/api/public/${recurso}`;
+  const cacheUrl = soloPrecios
+    ? `${url.origin}/api/public/servicios?campos=precios`
+    : (soloVersionNeg ? `${url.origin}/api/public/negocio?campos=version` : `${url.origin}/api/public/${recurso}`);
   const cacheReq = (!freshParam && !hasFilters) ? new Request(cacheUrl, { method: 'GET' }) : null;
 
   return responderConEtagCache({
@@ -386,8 +396,17 @@ async function handlePublicTabla(request, env, url, ctx, recurso) {
     loadFn: async () => {
       await prepararBaseD1(env.DB);
       if (recurso === 'negocio') {
+        if (soloVersionNeg) {
+          const row = await env.DB.prepare(`SELECT MAX(actualizado) as version FROM negocio`).first().catch(() => null);
+          return { ok: true, campos: 'version', version: row?.version || '', ts: Date.now() };
+        }
         const { results = [] } = await env.DB.prepare(`SELECT * FROM negocio`).all();
         return { ok: true, negocio: armarNegocioDesdeFilas(results) };
+      }
+      if (recurso === 'galeria') {
+        const todas = await leerGaleriaD1(env);
+        const filtradas = todas.filter((g) => (estado === 'all' || (g.estado || 'publicado') === estado) && (!tipo || g.categoria === tipo));
+        return { ok: true, total: filtradas.length, galeria: filtradas };
       }
       if (recurso === 'noticias') {
         const { results = [] } = await env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`).all();
@@ -595,46 +614,6 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
   const gestor = await verificarGestorFirebase(request, projectId).catch(() => null);
   if (!gestor) return json({ ok: false, error: 'No autorizado' }, 401);
 
-  if (recurso === 'redeploy' && request.method === 'POST') {
-    const disparado = dispararRedeploySelectivo(env, ctx, 'redeploy', true);
-    return json({ ok: true, disparado });
-  }
-
-  if (recurso === 'galeria') {
-    if (request.method === 'GET') return json({ ok: true, items: await leerGaleriaR2(env) });
-    if (request.method === 'POST') {
-      const body = await request.json().catch(() => null);
-      if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
-      if (Array.isArray(body.items)) {
-        await guardarGaleriaR2(env, body.items);
-        await purgePublicCache(url.origin);
-        return json({ ok: true, total: body.items.length });
-      }
-      const actual = await leerGaleriaR2(env);
-      const item = body.datos || body;
-      const idx = actual.findIndex((x) => x.id === item.id);
-      if (idx >= 0) actual[idx] = { ...actual[idx], ...item };
-      else actual.unshift(item);
-      await guardarGaleriaR2(env, actual);
-      await purgePublicCache(url.origin);
-      return json({ ok: true, datos: item, total: actual.length });
-    }
-    if (request.method === 'DELETE') {
-      const id = String(url.searchParams.get('id') || '').trim();
-      if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
-      const actual = await leerGaleriaR2(env);
-      const target = actual.find((x) => x.id === id);
-      if (target?.url?.startsWith('/media/') && env.MEDIA) {
-        const key = cleanMediaKey(target.url.slice('/media/'.length));
-        if (key) await env.MEDIA.delete(key).catch(() => {});
-      }
-      await guardarGaleriaR2(env, actual.filter((x) => x.id !== id));
-      await purgePublicCache(url.origin);
-      return json({ ok: true, id });
-    }
-    return json({ ok: false, error: 'Method Not Allowed' }, 405);
-  }
-
   if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
   await prepararBaseD1(env.DB);
 
@@ -713,13 +692,16 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
       const { results } = await env.DB.prepare(`SELECT * FROM noticias ORDER BY pin DESC, actualizado DESC`).all();
       return json({ ok: true, items: armarNoticiasDesdeFilas(results || []) });
     }
+    if (recurso === 'galeria') {
+      return json({ ok: true, items: await leerGaleriaD1(env) });
+    }
   }
 
   if (request.method === 'POST') {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
-    const guardarLoteFn = { servicios: guardarServiciosLoteD1, blogs: guardarBlogsLoteD1, noticias: guardarNoticiasLoteD1 }[recurso];
-    const guardarFn = { negocio: guardarNegocioD1 }[recurso];
+    const guardarLoteFn = { servicios: guardarServiciosLoteD1, blogs: guardarBlogsLoteD1, noticias: guardarNoticiasLoteD1, galeria: guardarGaleriaLoteD1 }[recurso];
+    const guardarFn = { negocio: guardarNegocioD1, galeria: guardarGaleriaD1 }[recurso];
     if (!guardarLoteFn && !guardarFn) return json({ ok: false, error: 'Recurso no soportado' }, 400);
 
     const tz = request.cf?.timezone || '';
@@ -738,6 +720,14 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     if (recurso === 'servicios') await env.DB.prepare(`DELETE FROM servicios WHERE id = ? OR slug = ? OR servicioId = ? OR langId = ?`).bind(id, id, id, id).run();
     else if (recurso === 'noticias') await env.DB.prepare(`DELETE FROM noticias WHERE id = ?`).bind(id).run();
     else if (recurso === 'blogs') await env.DB.prepare(`DELETE FROM blogs WHERE id = ? OR postId = ?`).bind(id, id).run();
+    else if (recurso === 'galeria') {
+      const row = await env.DB.prepare(`SELECT id, url FROM galeria WHERE id = ? OR galeriaId = ? LIMIT 1`).bind(id, id).first().catch(() => null);
+      if (row?.url?.startsWith('/media/') && env.MEDIA) {
+        const key = cleanMediaKey(row.url.slice('/media/'.length));
+        if (key) await env.MEDIA.delete(key).catch(() => {});
+      }
+      await env.DB.prepare(`DELETE FROM galeria WHERE id = ? OR galeriaId = ?`).bind(id, id).run();
+    }
     await purgePublicCache(url.origin);
     return json({ ok: true, id });
   }
@@ -771,6 +761,11 @@ async function handleGestorSembrar(request, env, url) {
     const listaNt = Array.isArray(noticiasSemilla) ? noticiasSemilla : [];
     await guardarNoticiasLoteD1(env.DB, listaNt, gestor.uid);
     sembrados.noticias = listaNt.length;
+  }
+  if (target === 'todas' || target === 'galeria') {
+    const listaGal = Array.isArray(galeriaSemilla) ? galeriaSemilla : [];
+    await guardarGaleriaLoteD1(env.DB, listaGal, gestor.uid, tz);
+    sembrados.galeria = listaGal.length;
   }
   if (target === 'blogs') {
     const listaBl = Array.isArray(blogsSemilla) ? blogsSemilla : Object.values(blogsSemilla || {});
@@ -975,7 +970,7 @@ export default {
 
     if (path === '/api/ai') return handlePublicAi(request, env, url);
     if (path === '/api/public/psicologiawii') return handlePublicBootstrap(request, env, url, ctx);
-    if (path === '/api/public/servicios' || path === '/api/public/blogs' || path === '/api/public/noticias' || path === '/api/public/negocio') {
+    if (path === '/api/public/servicios' || path === '/api/public/blogs' || path === '/api/public/noticias' || path === '/api/public/negocio' || path === '/api/public/galeria') {
       return handlePublicTabla(request, env, url, ctx, path.slice('/api/public/'.length));
     }
     if (path === '/api/public/blogs/stats') return handlePublicBlogStats(request, env, url, ctx);

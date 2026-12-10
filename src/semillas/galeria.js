@@ -10,12 +10,12 @@ export const galeriaSemilla = [
     "pesoKb": 166.5,
     "dimensiones": "1200x800",
     "pin": true,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_sesion_escucha",
@@ -27,12 +27,12 @@ export const galeriaSemilla = [
     "pesoKb": 513.5,
     "dimensiones": "1200x800",
     "pin": true,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_consultorio_interior",
@@ -44,12 +44,12 @@ export const galeriaSemilla = [
     "pesoKb": 797.8,
     "dimensiones": "1200x800",
     "pin": true,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_recepcion_clinica",
@@ -61,12 +61,12 @@ export const galeriaSemilla = [
     "pesoKb": 864.5,
     "dimensiones": "1200x800",
     "pin": true,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_sala_espera",
@@ -78,12 +78,12 @@ export const galeriaSemilla = [
     "pesoKb": 875.4,
     "dimensiones": "1200x800",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_pasillo_clinica",
@@ -95,12 +95,12 @@ export const galeriaSemilla = [
     "pesoKb": 560.3,
     "dimensiones": "1200x800",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_terapeuta_evaluacion",
@@ -112,12 +112,12 @@ export const galeriaSemilla = [
     "pesoKb": 685.0,
     "dimensiones": "1200x800",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_sofia_retrato_1",
@@ -129,12 +129,12 @@ export const galeriaSemilla = [
     "pesoKb": 195.9,
     "dimensiones": "800x600",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_terapia_pareja_dialogo",
@@ -146,12 +146,12 @@ export const galeriaSemilla = [
     "pesoKb": 598.1,
     "dimensiones": "1200x800",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_terapia_pareja_reconciliacion",
@@ -163,12 +163,12 @@ export const galeriaSemilla = [
     "pesoKb": 672.8,
     "dimensiones": "1200x800",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_taller_vivencial_ponente",
@@ -180,12 +180,12 @@ export const galeriaSemilla = [
     "pesoKb": 703.3,
     "dimensiones": "1200x800",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_srv_individual",
@@ -197,12 +197,12 @@ export const galeriaSemilla = [
     "pesoKb": 48.2,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_srv_pareja",
@@ -214,12 +214,12 @@ export const galeriaSemilla = [
     "pesoKb": 64.2,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_srv_familiar",
@@ -231,12 +231,12 @@ export const galeriaSemilla = [
     "pesoKb": 72.8,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_srv_infantil",
@@ -248,12 +248,12 @@ export const galeriaSemilla = [
     "pesoKb": 64.6,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_srv_aprendizaje",
@@ -265,12 +265,12 @@ export const galeriaSemilla = [
     "pesoKb": 52.6,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_srv_evaluacion",
@@ -282,12 +282,12 @@ export const galeriaSemilla = [
     "pesoKb": 73.6,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_tlr_emocional",
@@ -299,12 +299,12 @@ export const galeriaSemilla = [
     "pesoKb": 92.3,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_tlr_amor_propio",
@@ -316,12 +316,12 @@ export const galeriaSemilla = [
     "pesoKb": 87.4,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_tlr_sociales",
@@ -333,12 +333,12 @@ export const galeriaSemilla = [
     "pesoKb": 80.7,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_tlr_oratoria",
@@ -350,12 +350,12 @@ export const galeriaSemilla = [
     "pesoKb": 75.4,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_tlr_vocacional",
@@ -367,12 +367,12 @@ export const galeriaSemilla = [
     "pesoKb": 66.3,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_tlr_artistica",
@@ -384,12 +384,12 @@ export const galeriaSemilla = [
     "pesoKb": 104.0,
     "dimensiones": "600x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   },
   {
     "id": "img_branding_logo",
@@ -401,12 +401,12 @@ export const galeriaSemilla = [
     "pesoKb": 220.4,
     "dimensiones": "400x400",
     "pin": false,
-    "estado": "activo",
-    "userId": "sistema",
-    "fecha": "2026/10/23",
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/10/23",
     "fechaSubida": "2026-10-23",
-    "creado": "2026-10-23T05:00:00.000Z",
-    "actualizado": "2026-10-23T05:00:00.000Z"
+    "creado": "2026-10-23T05:00:00Z",
+    "actualizado": "2026-10-23T05:00:00Z"
   }
 ];
 export default galeriaSemilla;

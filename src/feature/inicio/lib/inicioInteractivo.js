@@ -147,6 +147,92 @@ function initLanguageSwitcher() {
   });
 }
 
+const partirTituloHero = (tit = '') => {
+  const limpio = String(tit || '').trim();
+  if (!limpio) return null;
+  if (limpio.includes('ansiedad te sobrepasan?')) {
+    const [base] = limpio.split('ansiedad te sobrepasan?');
+    return { base, resaltado: 'ansiedad te sobrepasan?' };
+  }
+  const palabras = limpio.split(/\s+/);
+  if (palabras.length <= 3) return { base: limpio, resaltado: '' };
+  const corte = Math.max(1, palabras.length - 3);
+  return { base: `${palabras.slice(0, corte).join(' ')} `, resaltado: palabras.slice(corte).join(' ') };
+};
+
+export function reconciliarNegocioUI(datos = null) {
+  try {
+    const neg = datos && typeof datos === 'object' ? datos : getls('wi_negocio');
+    if (!neg || typeof neg !== 'object') return;
+    const lang = document.documentElement.lang?.slice(0, 2) || 'es';
+    const root = document.getElementById('wimain') || document.body;
+
+    const titHero = resolverTxt(neg.hero?.titulo, lang);
+    const subHero = resolverTxt(neg.hero?.subtitulo, lang);
+    const badgeHero = resolverTxt(neg.hero?.badge, lang);
+    const drvTit = resolverTxt(neg.hero?.driverTitulo, lang);
+    const drvDesc = resolverTxt(neg.hero?.driverDesc, lang);
+    const dir = neg.ubicacion?.direccion || '';
+    const tel = neg.contacto?.celular || neg.contacto?.telefono || '';
+    const telLimpio = String(tel).replace(/\D/g, '');
+    const waNum = String(neg.contacto?.whatsapp || '').replace(/\D/g, '');
+    const horario = resolverTxt(neg.contacto?.horario, lang);
+    const nomCorto = resolverTxt(neg.identidad?.nombreCorto || neg.identidad?.nombre, lang);
+    const espNom = neg.identidad?.especialista || '';
+    const espGrado = resolverTxt(neg.identidad?.grado, lang);
+    const met = neg.metricas || {};
+    const col = String(met.colegiatura || neg.identidad?.colegiatura || '').replace(/[^0-9]/g, '');
+
+    const sig = `${lang}|${neg.actualizado || ''}|${titHero}|${tel}|${waNum}|${dir}|${met.years || ''}|${met.pacientes || ''}`;
+    if (root?.dataset?.negSig === sig) return;
+
+    const setAll = (sel, val) => {
+      if (!val) return;
+      document.querySelectorAll(sel).forEach((el) => { el.textContent = String(val); });
+    };
+
+    const partes = partirTituloHero(titHero);
+    if (partes) {
+      setAll('[data-negocio-hero-base]', partes.base);
+      setAll('[data-negocio-hero-highlight]', partes.resaltado);
+    }
+    setAll('[data-negocio-hero-sub]', subHero);
+    setAll('[data-negocio-badge]', badgeHero);
+    setAll('[data-negocio-driver-titulo]', drvTit);
+    setAll('[data-negocio-driver-desc]', drvDesc);
+    setAll('[data-negocio-metrica-pacientes]', met.pacientes);
+    setAll('[data-negocio-colegiatura]', col);
+    setAll('[data-negocio-metrica-years]', met.years);
+    setAll('[data-negocio-metrica-confidencial]', met.confidencialidad);
+    setAll('[data-negocio-especialista-nombre]', espNom);
+    setAll('[data-negocio-especialista-enfoque]', espGrado);
+    setAll('[data-negocio-bio]', resolverTxt(neg.identidad?.bio, lang));
+    setAll('[data-negocio-nombre]', nomCorto);
+    setAll('[data-negocio-direccion]', dir);
+    setAll('[data-negocio-horario]', horario);
+    setAll('[data-negocio-tel-text]', tel);
+
+    if (telLimpio) {
+      document.querySelectorAll('[data-negocio-tel-link]').forEach((a) => a.setAttribute('href', `tel:${telLimpio}`));
+    }
+    if (waNum) {
+      document.querySelectorAll('[data-negocio-ws-link]').forEach((a) => {
+        const href = a.getAttribute('href') || '';
+        const qIdx = href.indexOf('?');
+        a.setAttribute('href', `https://wa.me/${waNum}${qIdx >= 0 ? href.slice(qIdx) : ''}`);
+      });
+    }
+    const rawImgHero = neg.hero?.imgHero || '';
+    if (rawImgHero && !/Psychologist_listening_in_therapy|psicologa-terapia|psicologa-sofia-reynaga/i.test(rawImgHero)) {
+      document.querySelectorAll('[data-negocio-foto-especialista]').forEach((img) => { img.src = rawImgHero; });
+    }
+    if (neg.identidad?.imagenSede) {
+      document.querySelectorAll('[data-negocio-avatar]').forEach((img) => { img.src = neg.identidad.imagenSede; });
+    }
+    if (root) root.dataset.negSig = sig;
+  } catch {}
+}
+
 export function reconciliarServiciosUI(lista = null) {
   try {
     let prods = lista;
@@ -261,6 +347,7 @@ function refrescarVista() {
   imgwii.ver();
   actualizarAuthUi();
   initLanguageSwitcher();
+  reconciliarNegocioUI();
   reconciliarServiciosUI();
   hidratarNoticiasDOM();
   if (document.getElementById('noticias')) refrescarStatsNoticias();
@@ -275,6 +362,7 @@ export function initInicioInteractivo() {
 
   window.sincronizarAuthHeader = () => actualizarAuthUi();
   window.addEventListener('wi-auth-cambio', () => actualizarAuthUi());
+  window.addEventListener('wi:negocio-actualizado', (e) => reconciliarNegocioUI(e.detail));
   window.addEventListener('wi:servicios-actualizado', (e) => reconciliarServiciosUI(e.detail));
   window.addEventListener('wi:noticias-actualizado', (e) => {
     if (Array.isArray(e.detail)) hidratarNoticiasDOM(e.detail);
@@ -284,6 +372,7 @@ export function initInicioInteractivo() {
   });
   window.addEventListener('storage', (e) => {
     if (e.key === 'wiSmile') actualizarAuthUi();
+    else if (e.key === 'wi_negocio') reconciliarNegocioUI();
     else if (e.key === 'wi_servicios') reconciliarServiciosUI();
     else if (e.key === 'wi_noticias') hidratarNoticiasDOM();
     else if (e.key === 'wi_blogs_data_v9') hidratarBlogInicio();
@@ -305,13 +394,12 @@ export function initInicioInteractivo() {
       );
 
       if (cacheCompleto) {
-        fetch('/api/public/servicios?campos=precios', {
-          cache: 'no-cache',
-          headers: { Accept: 'application/json' }
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((res) => {
-            if (!res?.ok || !Array.isArray(res.servicios) || !res.servicios.length) return;
+        Promise.allSettled([
+          fetch('/api/public/servicios?campos=precios', { cache: 'no-cache', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)),
+          fetch('/api/public/negocio?campos=version', { cache: 'no-cache', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null))
+        ]).then(([srvOut, negVerOut]) => {
+          const res = srvOut.status === 'fulfilled' ? srvOut.value : null;
+          if (res?.ok && Array.isArray(res.servicios) && res.servicios.length) {
             savels('wi_sync_bootstrap_ts', 1, 0.25);
             const porSlug = new Map(res.servicios.map((s) => [s.slug || s.id, s]));
             const merged = cacheSrv.map((prev) => {
@@ -320,8 +408,20 @@ export function initInicioInteractivo() {
             });
             savels('wi_servicios', merged, 24);
             reconciliarServiciosUI(merged);
-          })
-          .catch(() => {});
+          }
+          const ver = negVerOut.status === 'fulfilled' ? negVerOut.value?.version : '';
+          const negLocal = getls('wi_negocio');
+          if (ver && ver !== negLocal?.actualizado) {
+            fetch('/api/public/negocio?fresh=1', { cache: 'no-store', headers: { Accept: 'application/json' } })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((jn) => {
+                if (!jn?.ok || !jn.negocio) return;
+                savels('wi_negocio', jn.negocio, 24);
+                reconciliarNegocioUI(jn.negocio);
+              })
+              .catch(() => {});
+          }
+        }).catch(() => {});
         return;
       }
 
@@ -336,6 +436,7 @@ export function initInicioInteractivo() {
           savels('wi_sync_bootstrap_ts', 1, 0.25);
           if (d.negocio && typeof d.negocio === 'object') {
             savels('wi_negocio', d.negocio, 24);
+            reconciliarNegocioUI(d.negocio);
           }
           if (Array.isArray(d.servicios) && d.servicios.length) {
             savels('wi_servicios', d.servicios, 24);

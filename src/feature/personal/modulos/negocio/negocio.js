@@ -1,6 +1,6 @@
 // src/feature/personal/modulos/negocio/negocio.js
 // Controlador Frontend Autónomo del Módulo Ficha de Negocio & Especialista
-// 100% JS Nativo · Cero TypeScript · Local-First · Integración con @widev y Firestore
+// 100% JS Nativo · Cero TypeScript · Local-First · Integración con @widev y Cloudflare D1
 
 import { Notificacion } from '@widev/mensajes.js';
 import { wiSpin } from '@widev/spin.js';
@@ -10,11 +10,13 @@ import { wiSelect } from '@widev/wiselect.js';
 import { adrm } from '@widev/more.js';
 import { savels, getls, removels } from '@widev/storage.js';
 import { Saludar } from '@widev/saludo.js';
+import { ahoraUtc } from '@widev/fecha.js';
+import { linkweb } from '@wii';
 import {
   obtenerDatosNegocio,
   guardarDatosNegocio,
   calcularAnosTrayectoria,
-  sincronizarDesdeFirestore,
+  sincronizarNegocioD1,
   obtenerSemillaLocal,
   getUsuarioActivo
 } from './dataNegocio.js';
@@ -37,7 +39,7 @@ export function inicializarNegocio() {
     if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null') {
       return window.location.origin;
     }
-    return 'https://psicologiawii.web.app';
+    return linkweb.replace(/\/+$/, '');
   }
 
   function formatearUrlCompleta(url = '') {
@@ -180,7 +182,7 @@ export function inicializarNegocio() {
   const inputHeroImg = document.getElementById('ngInputHeroImg');
   const btnProbarHeroImg = document.getElementById('btnProbarHeroImg');
   const inputMetricaClientes = document.getElementById('ngInputMetricaClientes');
-  const inputMetricaBalanza = document.getElementById('ngInputMetricaBalanza');
+  const inputMetricaConfidencialidad = document.getElementById('ngInputMetricaConfidencialidad');
   const inputHeroTituloEn = document.getElementById('ngInputHeroTituloEn');
   const inputHeroDescEn = document.getElementById('ngInputHeroDescEn');
 
@@ -188,7 +190,7 @@ export function inicializarNegocio() {
   const ngHeroPreviewTituloEs = document.getElementById('ngHeroPreviewTituloEs');
   const ngHeroPreviewDescEs = document.getElementById('ngHeroPreviewDescEs');
   const ngHeroPreviewClientesEs = document.getElementById('ngHeroPreviewClientesEs');
-  const ngHeroPreviewBalanzaEs = document.getElementById('ngHeroPreviewBalanzaEs');
+  const ngHeroPreviewConfidencialidadEs = document.getElementById('ngHeroPreviewConfidencialidadEs');
   const ngHeroPreviewYearsEs = document.getElementById('ngHeroPreviewYearsEs');
   const ngHeroPreviewTituloEn = document.getElementById('ngHeroPreviewTituloEn');
   const ngHeroPreviewDescEn = document.getElementById('ngHeroPreviewDescEn');
@@ -431,12 +433,12 @@ export function inicializarNegocio() {
     const tit = inputHeroTituloEs?.value?.trim() || inputHeroTituloEs?.placeholder || semTit || '';
     const desc = inputHeroDescEs?.value?.trim() || inputHeroDescEs?.placeholder || semDesc || '';
     const clientes = inputMetricaClientes?.value?.trim() || inputMetricaClientes?.placeholder || '';
-    const balanza = inputMetricaBalanza?.value?.trim() || inputMetricaBalanza?.placeholder || '';
+    const confidencial = inputMetricaConfidencialidad?.value?.trim() || inputMetricaConfidencialidad?.placeholder || '';
 
     if (ngHeroPreviewTituloEs) ngHeroPreviewTituloEs.textContent = tit;
     if (ngHeroPreviewDescEs) ngHeroPreviewDescEs.textContent = desc;
     if (ngHeroPreviewClientesEs) ngHeroPreviewClientesEs.textContent = clientes;
-    if (ngHeroPreviewBalanzaEs) ngHeroPreviewBalanzaEs.textContent = balanza;
+    if (ngHeroPreviewConfidencialidadEs) ngHeroPreviewConfidencialidadEs.textContent = confidencial;
   }
 
   function sincronizarHeroEn() {
@@ -453,7 +455,7 @@ export function inicializarNegocio() {
   inputHeroTituloEs?.addEventListener('input', sincronizarHeroEs);
   inputHeroDescEs?.addEventListener('input', sincronizarHeroEs);
   inputMetricaClientes?.addEventListener('input', sincronizarHeroEs);
-  inputMetricaBalanza?.addEventListener('input', sincronizarHeroEs);
+  inputMetricaConfidencialidad?.addEventListener('input', sincronizarHeroEs);
 
   inputHeroTituloEn?.addEventListener('input', sincronizarHeroEn);
   inputHeroDescEn?.addEventListener('input', sincronizarHeroEn);
@@ -1284,8 +1286,8 @@ export function inicializarNegocio() {
     if (inputHeroDriverDescEn) inputHeroDriverDescEn.value = getTxt(cfg.hero?.driverDesc, 'en');
 
     // Métricas
-    if (inputMetricaClientes) inputMetricaClientes.value = cfg.metricas?.clientes || '';
-    if (inputMetricaBalanza) inputMetricaBalanza.value = cfg.metricas?.balanza || '';
+    if (inputMetricaClientes) inputMetricaClientes.value = cfg.metricas?.pacientes || cfg.metricas?.clientes || '';
+    if (inputMetricaConfidencialidad) inputMetricaConfidencialidad.value = cfg.metricas?.confidencialidad || '100%';
 
     // Canales de Atención Directa
     const paisVal = cfg.contacto?.pais || cfg.ubicacion?.pais || 'PE';
@@ -1458,9 +1460,8 @@ export function inicializarNegocio() {
     const ubic = actual.ubicacion || {};
 
     const userActivoId = obtenerUserIdActual();
-    const ahoraSec = Math.floor(Date.now() / 1000);
-    const timestampActual = { seconds: ahoraSec, nanoseconds: 0 };
-    const creadoPrevio = actual.creado || timestampActual;
+    const timestampActual = ahoraUtc();
+    const creadoPrevio = (typeof actual.creado === 'string' && actual.creado) || timestampActual;
 
     return {
       id: actual.id || 'principal',
@@ -1471,10 +1472,6 @@ export function inicializarNegocio() {
       moneda: actual.moneda || 'PEN',
       langPrincipal: actual.langPrincipal || 'es',
       langs: actual.langs || ['es', 'en'],
-      idiomaPrincipal: actual.langPrincipal || 'es',
-      idiomas: actual.langs || ['es', 'en'],
-      titulo: actual.titulo || (typeof idnt.nombre === 'object' ? idnt.nombre?.es : idnt.nombre) || '',
-      subtitulo: actual.subtitulo || (typeof idnt.cargo === 'object' ? idnt.cargo?.es : idnt.cargo) || '',
       hero: {
         ...(actual.hero || {}),
         titulo: {
@@ -1616,8 +1613,14 @@ export function inicializarNegocio() {
             en: 'Online Psychological Consultation (Google Meet & Teams)'
           },
           distrito: 'Online',
-          direccion: 'Sesión Virtual HD vía Google Meet o Microsoft Teams',
-          referencia: 'Enlace privado y confidencial enviado tras confirmación de cita',
+          direccion: {
+            es: 'Sesión Virtual HD vía Google Meet o Microsoft Teams',
+            en: 'HD Virtual Session via Google Meet or Microsoft Teams'
+          },
+          referencia: {
+            es: 'Enlace privado y confidencial enviado tras confirmación de cita',
+            en: 'Private & confidential link sent upon appointment confirmation'
+          },
           atencion: {
             es: ngSedeVirtualAtencionEs?.value?.trim() || (typeof actual.sedes?.[1]?.atencion === 'object' ? actual.sedes?.[1]?.atencion?.es : actual.sedes?.[1]?.atencion) || 'Horarios Flexibles (Lunes a Sábado de 8:00 a.m. a 9:00 p.m.)',
             en: ngSedeVirtualAtencionEn?.value?.trim() || (typeof actual.sedes?.[1]?.atencion === 'object' ? actual.sedes?.[1]?.atencion?.en : '') || 'Flexible Hours (Monday to Saturday 8:00 a.m. to 9:00 p.m.)'
@@ -1634,13 +1637,11 @@ export function inicializarNegocio() {
       zonas: recolectarZonasDOM(),
 
       metricas: {
-        clientes: inputMetricaClientes?.value?.trim() || actual.metricas?.clientes || '+450',
         pacientes: inputMetricaClientes?.value?.trim() || actual.metricas?.pacientes || '+450',
-        balanza: inputMetricaBalanza?.value?.trim() || actual.metricas?.balanza || '100%',
-        confidencialidad: inputMetricaBalanza?.value?.trim() || actual.metricas?.confidencialidad || '100%',
-        years: inputLanzamiento?.value ? `${calcularAnosTrayectoria(inputLanzamiento.value)}+` : (actual.metricas?.years || '+6 Años'),
-        colegiatura: actual.metricas?.colegiatura || actual.identidad?.colegiatura || 'C.Ps.P. 49425',
-        dias: actual.metricas?.dias || '365'
+        confidencialidad: inputMetricaConfidencialidad?.value?.trim() || actual.metricas?.confidencialidad || '100%',
+        satisfaccion: actual.metricas?.satisfaccion || '98%',
+        years: inputLanzamiento?.value ? `${calcularAnosTrayectoria(inputLanzamiento.value)}+` : (actual.metricas?.years || '6+'),
+        colegiatura: String(inputColegiatura?.value?.trim() || idnt.colegiatura || '49425').replace(/[^0-9]/g, '') || '49425'
       },
 
       redes: (() => {
@@ -1700,8 +1701,8 @@ export function inicializarNegocio() {
           en: kwEn.length > 0 ? kwEn : (actual.seo?.keywords?.en || [])
         },
         imagen: normalizarUrlParaGuardar(inputSeoImgEs?.value?.trim() || inputSeoImgEn?.value?.trim()) || actual.seo?.imagen || '/imgwii/psicologa-sofia-reynaga.webp',
-        imagenAlt: actual.seo?.imagenAlt || { es: idnt.nombre, en: idnt.nombreEn || idnt.nombre },
-        imagenCaption: actual.seo?.imagenCaption || { es: idnt.razonSocial, en: idnt.razonSocial },
+        imagenAlt: actual.seo?.imagenAlt || { es: idnt.nombre?.es || idnt.nombre, en: idnt.nombre?.en || idnt.nombre },
+        imagenCaption: actual.seo?.imagenCaption || { es: idnt.bio?.es || '', en: idnt.bio?.en || '' },
         descripcionNegocio: actual.seo?.descripcionNegocio || { es: idnt.bio, en: idnt.bioEn || idnt.bio },
         rangoPrecios: actual.seo?.rangoPrecios || 'S/ 55 - S/ 230',
         currenciesAccepted: actual.seo?.currenciesAccepted || actual.moneda || 'PEN',
@@ -1749,8 +1750,8 @@ export function inicializarNegocio() {
   const datosIniciales = obtenerDatosNegocio();
   cargarFormulario(datosIniciales);
 
-  // Sincronización en segundo plano con Firestore
-  sincronizarDesdeFirestore().then(fresco => {
+  // Sincronización en segundo plano con Cloudflare D1
+  sincronizarNegocioD1().then(fresco => {
     if (fresco) cargarFormulario(fresco);
   });
 }

@@ -1,7 +1,7 @@
 // src/feature/personal/modulos/negocio/dataNegocio.js
-// 🎯 Capa Canónica Local-First de Negocio: Firestore + Caché Local + Semilla src/semillas/negocio.js
-// Colección: 'negocio' · Documento: 'principal'
-// Integrado con @widev y Firebase SDK
+// 🎯 Capa Canónica Local-First de Negocio: Cloudflare D1 + Caché Local + Semilla src/semillas/negocio.js
+// Tabla: 'negocio' (24 columnas escalables)
+// Integrado con @widev y D1 Edge
 
 import { savels, getls } from '@widev/storage.js';
 import { formatearFechaParaInput, ahoraUtc } from '@widev/fecha.js';
@@ -68,18 +68,17 @@ export function guardarDatosNegocioLocal(config) {
 }
 
 /**
- * Guarda en caché local y sincroniza directamente con Firestore
+ * Guarda en caché local y sincroniza directamente con Cloudflare D1 + Smart Dock SEO
  */
 export function guardarDatosNegocio(input = {}) {
   const actual = obtenerDatosNegocio();
   const usuario = getUsuarioActivo();
 
-  // Parsear fecha de lanzamiento/fundación
   const fechaStr = input.identidad?.lanzamientoFecha || actual.identidad?.lanzamientoFecha || "";
   const yearsCalc = calcularAnosTrayectoria(fechaStr);
 
   const timestampActual = ahoraUtc();
-  const creadoPrevio = input.creado || actual.creado || timestampActual;
+  const creadoPrevio = (typeof input.creado === 'string' && input.creado) || (typeof actual.creado === 'string' && actual.creado) || timestampActual;
 
   const configActualizada = {
     ...actual,
@@ -91,10 +90,6 @@ export function guardarDatosNegocio(input = {}) {
     moneda: input.moneda || actual.moneda || 'PEN',
     langPrincipal: input.langPrincipal || actual.langPrincipal || 'es',
     langs: input.langs || actual.langs || ['es', 'en'],
-    idiomaPrincipal: input.langPrincipal || actual.langPrincipal || 'es',
-    idiomas: input.langs || actual.langs || ['es', 'en'],
-    titulo: input.titulo || actual.titulo || '',
-    subtitulo: input.subtitulo ?? actual.subtitulo ?? '',
     hero: {
       ...actual.hero,
       ...(input.hero || {})
@@ -123,7 +118,7 @@ export function guardarDatosNegocio(input = {}) {
       ...actual.metricas,
       ...(input.metricas || {}),
       colegiatura: String(input.identidad?.colegiatura || actual.identidad?.colegiatura || '49425').replace(/[^0-9]/g, '') || '49425',
-      years: yearsCalc ? `${yearsCalc}+` : (input.metricas?.years || actual.metricas?.years || '')
+      years: yearsCalc ? `${yearsCalc}+` : (input.metricas?.years || actual.metricas?.years || '6+')
     },
     redes: {
       ...actual.redes,
@@ -142,9 +137,14 @@ export function guardarDatosNegocio(input = {}) {
   if (configActualizada.contacto) {
     delete configActualizada.contacto.whatsappMensaje;
   }
+  if (configActualizada.metricas) {
+    delete configActualizada.metricas.balanza;
+    delete configActualizada.metricas.dias;
+  }
   if (configActualizada.identidad) {
     delete configActualizada.identidad.lanzamiento;
     delete configActualizada.identidad.subtitulo;
+    delete configActualizada.identidad.cargo;
   }
 
   // Normalización oficial y delegación universal a actualizarCentral (Vista 0ms + D1 0.5ms + Smart Dock SEO)
@@ -166,7 +166,7 @@ export function guardarDatosNegocio(input = {}) {
 }
 
 // Carga datos frescos desde D1 vía motor central y actualiza caché local
-export async function sincronizarDesdeFirestore() {
+export async function sincronizarNegocioD1() {
   try {
     const data = await leerD1('negocio');
     if (data && typeof data === 'object') {
@@ -202,4 +202,5 @@ export async function sincronizarDesdeFirestore() {
   return normalizarConfig(obtenerSemillaLocal());
 }
 
-export const consultarNegocioDesdeFirestore = sincronizarDesdeFirestore;
+export const sincronizarDesdeFirestore = sincronizarNegocioD1;
+export const consultarNegocioDesdeFirestore = sincronizarNegocioD1;

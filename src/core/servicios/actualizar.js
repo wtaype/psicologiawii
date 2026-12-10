@@ -202,8 +202,8 @@ export async function ejecutarDeploy(origen = 'manual') {
     if (!headers) throw new Error('Sesión expirada');
     const res = await fetch('/api/gestor/redeploy', { method: 'POST', headers, body: '{}' });
     const out = await res.json().catch(() => ({}));
-    if (!res.ok || !out?.ok) {
-      if (origen === 'manual') Notificacion(out?.error || 'Revisa DEPLOY_HOOK_URL en Cloudflare Runtime Variables.', 'warning');
+    if (!res.ok || !out?.ok || out?.sinHook) {
+      if (origen === 'manual') Notificacion(out?.error || 'Revisa DEPLOY_HOOK_URL en Cloudflare Runtime Variables.', 'warning', 4500);
       cancelarDeploy();
       return;
     }

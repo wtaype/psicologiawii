@@ -55,7 +55,7 @@ export const toIsoUtc = (val, fallback = ahoraUtc()) => {
 
 export const cleanUserId = (val = '') => {
   const s = String(val ?? '').trim();
-  return (s === 'admin' || s === 'admin_sofia') ? '' : s;
+  return (s === 'admin' || s === 'admin_sofia' || s === 'sistema') ? '' : s;
 };
 
 export const pickLang = (val, lang = 'es', fallback = '') => {
@@ -129,7 +129,7 @@ function esDdlTablaCompatible(def, ddlSql = '') {
   for (const col of Object.keys(def.columnas || {})) {
     if (!new RegExp(`(?:\\(|,)\\s*["'\`]?${col}["'\`]?\\s+`, 'i').test(ddlSql)) return false;
   }
-  const colsLegacy = ['tipo', 'contenido_html', 'precio_pen', 'tag_clase', 'user_id', 'activo'];
+  const colsLegacy = ['tipo', 'contenido_html', 'precio_pen', 'tag_clase', 'user_id', 'activo', 'heroBadge', 'sedeLimaNombre'];
   for (const legacy of colsLegacy) {
     if (!(legacy in (def.columnas || {})) && new RegExp(`(?:\\(|,)\\s*["'\`]?${legacy}["'\`]?\\s+`, 'i').test(ddlSql)) {
       return false;

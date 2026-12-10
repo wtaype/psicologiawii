@@ -2,8 +2,9 @@
 // src/feature/personal/modulos/negocio/Negocio.astro
 // Módulo: Ficha de Mi Negocio & Especialista
 // Rediseño Pro: Tabs Horizontales Compactos + Redes Dinámicas + SEO Prioritario + Métricas Reordenadas
-// 100% JS Nativo · Local-First · Sincronizado con Firestore · Cero Bloatware
+// 100% JS Nativo · Local-First · Sincronizado con Cloudflare D1 · Cero Bloatware
 
+import { linkweb } from '@wii';
 import { datosNegocio, configSemilla } from '@/negocio.js';
 
 interface Props {
@@ -38,7 +39,7 @@ const hor = raw.horarios || n.horarios || {
 };
 const dominioBase = (Astro.url?.origin && Astro.url.origin !== 'null' && !Astro.url.origin.includes('psicologiawii.com'))
   ? Astro.url.origin
-  : (import.meta.env.PUBLIC_SITE_URL || 'https://psicologiawii.web.app');
+  : (import.meta.env.PUBLIC_SITE_URL || linkweb.replace(/\/+$/, ''));
 
 const canonicalEs = dominioBase.replace(/\/$/, '');
 const canonicalEn = `${canonicalEs}/en`;
@@ -802,7 +803,7 @@ const zonas = Array.isArray(raw.zonas) && raw.zonas.length > 0 ? raw.zonas : (Ar
 
             <div class="ng-zona-preview-tip">
               <i class="fa-solid fa-circle-info"></i>
-              <span>Al presionar <strong>Guardar Cambios</strong>, la cobertura se actualiza en <strong>0 ms</strong> en la web y se sincroniza en Firestore.</span>
+              <span>Al presionar <strong>Guardar Cambios</strong>, la cobertura se actualiza en <strong>0 ms</strong> en la web (Fase 1) y queda lista para SEO <strong>view-source</strong> (Fase 2).</span>
             </div>
           </div>
         </div>
@@ -998,8 +999,8 @@ const zonas = Array.isArray(raw.zonas) && raw.zonas.length > 0 ? raw.zonas : (Ar
                     <input type="text" id="ngInputMetricaClientes" class="ng-input" placeholder="+450" value={met.pacientes || "+450"} />
                   </div>
                   <div class="ng-metric-col">
-                    <label class="ng-sublabel" for="ngInputMetricaBalanza">Confidencialidad</label>
-                    <input type="text" id="ngInputMetricaBalanza" class="ng-input" placeholder="100%" value={met.confidencialidad || "100%"} />
+                    <label class="ng-sublabel" for="ngInputMetricaConfidencialidad">Confidencialidad</label>
+                    <input type="text" id="ngInputMetricaConfidencialidad" class="ng-input" placeholder="100%" value={met.confidencialidad || "100%"} />
                   </div>
                   <div class="ng-metric-col">
                     <label class="ng-sublabel" for="ngInputLanzamiento">Fundación <span class="ng-badge-years" id="ngYearsText">{met.years || "6+ años"}</span></label>
@@ -1034,7 +1035,7 @@ const zonas = Array.isArray(raw.zonas) && raw.zonas.length > 0 ? raw.zonas : (Ar
                     <span>Pacientes Atendidos</span>
                   </div>
                   <div class="mockup-hero-stat">
-                    <strong id="ngHeroPreviewBalanzaEs" class="color-emerald">{met.confidencialidad || "100%"}</strong>
+                    <strong id="ngHeroPreviewConfidencialidadEs" class="color-emerald">{met.confidencialidad || "100%"}</strong>
                     <span>Confidencialidad</span>
                   </div>
                   <div class="mockup-hero-stat">

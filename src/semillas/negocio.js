@@ -111,8 +111,14 @@ export const negocioSemilla = {
       ciudad: 'Lima',
       pais: 'PE',
       modalidad: 'Virtual',
-      direccion: 'Sesión Virtual HD vía Google Meet o Microsoft Teams',
-      referencia: 'Enlace privado y confidencial enviado tras confirmación de cita',
+      direccion: {
+        es: 'Sesión Virtual HD vía Google Meet o Microsoft Teams',
+        en: 'HD Virtual Session via Google Meet or Microsoft Teams'
+      },
+      referencia: {
+        es: 'Enlace privado y confidencial enviado tras confirmación de cita',
+        en: 'Private & confidential link sent upon appointment confirmation'
+      },
       atencion: {
         es: 'Horarios Flexibles (Lunes a Sábado de 8:00 a.m. a 9:00 p.m.)',
         en: 'Flexible Hours (Monday to Saturday 8:00 a.m. to 9:00 p.m.)'
@@ -129,7 +135,7 @@ export const negocioSemilla = {
   metricas: {
     pacientes: '+450',
     colegiatura: '49425',
-    years: '+6 Años',
+    years: '6+',
     confidencialidad: '100%',
     satisfaccion: '98%'
   },

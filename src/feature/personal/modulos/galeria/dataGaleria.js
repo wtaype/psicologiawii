@@ -1,10 +1,11 @@
 // src/feature/personal/modulos/galeria/dataGaleria.js
 // Gestor Canónico de Medios y Fotos para el Módulo Galería
-// Sincronización Ultra Eficiente: Cloudflare R2 (/api/gestor/media) + D1 (/api/gestor/galeria)
-// Modelo Enriquecido por fila: creado, actualizado, fechaSubida (YYYY-MM-DD), pin, estado, userId
+// Sincronización Ultra Eficiente: Cloudflare D1 (/api/gestor/galeria) + R2 binarios (/media/*)
+// Modelo Enriquecido por fila: id, galeriaId, pin, estado, categoria, url, pesoKb, publicado, userId, creado, actualizado
 // 100% JS Nativo · Integrado con @widev
 
 import { getls, savels } from '@widev/storage.js';
+import { ahoraUtc, hoySlash, toIsoUtc } from '@widev/fecha.js';
 import { subirImagenR2 } from '@servicios/r2Storage.js';
 import { auth } from '@servicios/firebase.js';
 import { leerD1, actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
@@ -23,16 +24,23 @@ let _sincronizando = false;
 export function obtenerUsuarioActualId() {
   if (auth?.currentUser?.uid) return auth.currentUser.uid;
   const smile = getls('wiSmile') || {};
-  return smile.uid || smile.id || smile.usuario || '';
+  const uid = String(smile.uid || smile.id || smile.usuario || '').trim();
+  return (uid === 'sistema' || uid === 'admin' || uid === 'admin_sofia') ? '' : uid;
 }
 
 export function normalizarImagen(img = {}) {
-  const ahoraIso = new Date().toISOString();
-  const fechaHoy = ahoraIso.slice(0, 10);
-  const fechaSlash = fechaHoy.replace(/-/g, '/');
+  const ahoraIso = ahoraUtc();
+  const fechaSlash = hoySlash();
+  const estRaw = String(img.estado || '').trim().toLowerCase();
+  const estado = (estRaw === 'eliminado' || estRaw === 'archivado' || estRaw === 'inactivo') ? 'archivado' : 'publicado';
+  const uidRaw = String(img.userId ?? '').trim();
+  const userId = (uidRaw === 'sistema' || uidRaw === 'admin' || uidRaw === 'admin_sofia') ? '' : (img.userId !== undefined ? uidRaw : obtenerUsuarioActualId());
+  const pubRaw = img.publicado || img.fecha || (img.fechaSubida ? String(img.fechaSubida).replace(/-/g, '/') : fechaSlash);
+  const publicado = String(pubRaw).replace(/-/g, '/');
 
   return {
     id: img.id || `img_${Date.now()}`,
+    ...(img.galeriaId ? { galeriaId: String(img.galeriaId) } : {}),
     nombre: img.nombre || 'imagen.webp',
     titulo: img.titulo || 'Fotografía Oficial',
     alt: img.alt || (img.titulo ? `Fotografía de ${img.titulo}` : 'Fotografía Oficial'),
@@ -41,12 +49,13 @@ export function normalizarImagen(img = {}) {
     pesoKb: typeof img.pesoKb === 'number' ? img.pesoKb : 38,
     dimensiones: img.dimensiones || 'Optimizado WebP',
     pin: Boolean(img.pin),
-    estado: img.estado || 'activo',
-    userId: img.userId !== undefined ? img.userId : obtenerUsuarioActualId(),
-    fecha: img.fecha || (img.fechaSubida ? img.fechaSubida.replace(/-/g, '/') : fechaSlash),
-    fechaSubida: img.fechaSubida || fechaHoy,
-    creado: img.creado || ahoraIso,
-    actualizado: img.actualizado || ahoraIso
+    estado,
+    userId,
+    publicado,
+    fecha: publicado,
+    fechaSubida: img.fechaSubida || publicado.replace(/\//g, '-'),
+    creado: img.creado ? toIsoUtc(img.creado, ahoraIso) : ahoraIso,
+    actualizado: img.actualizado ? toIsoUtc(img.actualizado, ahoraIso) : ahoraIso
   };
 }
 
@@ -81,56 +90,50 @@ export function ordenarGaleria(arr = []) {
  * Retorna las imágenes al instante desde el almacenamiento local (0ms lag)
  * con soporte para pin, filtros y ordenación por último modificado.
  */
+const esVisible = (x) => x && x.estado !== 'archivado' && x.estado !== 'eliminado';
+
 export function obtenerImagenesGaleria(incluirEliminadas = false) {
   const guardadas = getls(STORAGE_KEY);
   if (guardadas && Array.isArray(guardadas) && guardadas.length > 0) {
-    const tieneFechasViejas = guardadas.some(img => img.fechaSubida && (img.fechaSubida.includes('Ene') || img.fechaSubida.includes('Feb')));
-    if (!tieneFechasViejas) {
-      // 🎯 Auto-actualización inteligente de semillas (pesos reales y URLs sin esperar Firestore)
-      let huboCambios = false;
-      const semillasMap = new Map(IMAGENES_SEMILLA.map(s => [s.id, s]));
-      const sincronizadas = guardadas.map(img => {
-        const semilla = semillasMap.get(img.id);
-        if (semilla) {
-          const urlDistinta = semilla.url !== img.url;
-          const pesoDistinto = semilla.pesoKb !== img.pesoKb;
-          if (urlDistinta || pesoDistinto) {
-            huboCambios = true;
-            return {
-              ...img,
-              url: semilla.url,
-              pesoKb: semilla.pesoKb,
-              dimensiones: semilla.dimensiones || img.dimensiones,
-              actualizado: semilla.actualizado || img.actualizado
-            };
-          }
-        }
-        return img;
-      });
-
-      if (huboCambios) {
-        savels(STORAGE_KEY, sincronizadas);
+    let huboCambios = false;
+    const semillasMap = new Map(IMAGENES_SEMILLA.map(s => [s.url || s.id, s]));
+    const sincronizadas = guardadas.map(img => {
+      const semilla = semillasMap.get(img.url) || semillasMap.get(img.id);
+      if (semilla && (semilla.url !== img.url || semilla.pesoKb !== img.pesoKb)) {
+        huboCambios = true;
+        return {
+          ...img,
+          url: semilla.url,
+          pesoKb: semilla.pesoKb,
+          dimensiones: semilla.dimensiones || img.dimensiones,
+          actualizado: semilla.actualizado || img.actualizado
+        };
       }
+      return img;
+    });
 
-      verificarSyncBackground();
-      const normalizadas = (huboCambios ? sincronizadas : guardadas).map(normalizarImagen);
-      const filtradas = incluirEliminadas ? normalizadas : normalizadas.filter(x => x.estado !== 'eliminado');
-      return ordenarGaleria(filtradas);
+    if (huboCambios) {
+      savels(STORAGE_KEY, sincronizadas);
     }
+
+    verificarSyncBackground();
+    const normalizadas = (huboCambios ? sincronizadas : guardadas).map(normalizarImagen);
+    const filtradas = incluirEliminadas ? normalizadas : normalizadas.filter(esVisible);
+    return ordenarGaleria(filtradas);
   }
 
-  // Primera carga o autorreparación: semilla local de octubre y sincronización con Firestore
+  // Primera carga: semilla local y sincronización con D1
   const inicial = IMAGENES_SEMILLA.map(normalizarImagen);
   savels(STORAGE_KEY, inicial);
   verificarSyncBackground(true);
-  const filtradas = incluirEliminadas ? inicial : inicial.filter(x => x.estado !== 'eliminado');
+  const filtradas = incluirEliminadas ? inicial : inicial.filter(esVisible);
   return ordenarGaleria(filtradas);
 }
 
 /**
  * Sincronización desde D1 (/api/gestor/galeria o /api/public/psicologiawii)
  */
-export async function sincronizarGaleriaConFirestore(forzar = false) {
+export async function sincronizarGaleriaD1(forzar = false) {
   if (_sincronizando) return obtenerImagenesGaleria();
 
   const ahora = Date.now();
@@ -146,13 +149,27 @@ export async function sincronizarGaleriaConFirestore(forzar = false) {
     const itemsRemotos = Array.isArray(rawRemotos) ? rawRemotos.map(normalizarImagen) : [];
 
     if (!itemsRemotos.length) {
+      const semillaInicial = IMAGENES_SEMILLA.map(normalizarImagen);
+      if (forzar && semillaInicial.length) {
+        await actualizarCentral({
+          modulo: 'galeria',
+          coleccion: COLECCION_GALERIA,
+          storageKey: STORAGE_KEY,
+          evento: 'wi:galeria:actualizada',
+          items: semillaInicial,
+          listaStorage: semillaInicial,
+          redeploy: false,
+          forzarWrite: true,
+          mensajeExito: ''
+        });
+      }
       return obtenerImagenesGaleria();
     }
 
     let huboCambios = false;
-    const semillasMap = new Map(IMAGENES_SEMILLA.map(s => [s.id, normalizarImagen(s)]));
+    const semillasMap = new Map(IMAGENES_SEMILLA.map(s => [s.url || s.id, normalizarImagen(s)]));
     const itemsFusionados = itemsRemotos.map(item => {
-      const semilla = semillasMap.get(item.id);
+      const semilla = semillasMap.get(item.url) || semillasMap.get(item.id);
       if (semilla && (semilla.url !== item.url || semilla.pesoKb !== item.pesoKb)) {
         huboCambios = true;
         return {
@@ -166,8 +183,8 @@ export async function sincronizarGaleriaConFirestore(forzar = false) {
       return item;
     });
 
-    const idsRemotos = new Set(itemsFusionados.map(i => i.id));
-    const semillasFaltantes = IMAGENES_SEMILLA.filter(s => !idsRemotos.has(s.id)).map(normalizarImagen);
+    const urlsRemotas = new Set(itemsFusionados.map(i => i.url || i.id));
+    const semillasFaltantes = IMAGENES_SEMILLA.filter(s => !urlsRemotas.has(s.url) && !urlsRemotas.has(s.id)).map(normalizarImagen);
     if (semillasFaltantes.length > 0) huboCambios = true;
 
     const consolidado = [...itemsFusionados, ...semillasFaltantes];
@@ -192,7 +209,7 @@ export async function sincronizarGaleriaConFirestore(forzar = false) {
       }
     }
 
-    return ordenarGaleria(consolidado.filter(x => x.estado !== 'eliminado'));
+    return ordenarGaleria(consolidado.filter(esVisible));
   } catch (err) {
     console.warn('[dataGaleria] Sincronización D1:', err?.message || err);
     return obtenerImagenesGaleria();
@@ -201,10 +218,12 @@ export async function sincronizarGaleriaConFirestore(forzar = false) {
   }
 }
 
+export const sincronizarGaleriaConFirestore = sincronizarGaleriaD1;
+
 function verificarSyncBackground(forzar = false) {
   if (typeof window === 'undefined') return;
   setTimeout(() => {
-    sincronizarGaleriaConFirestore(forzar).catch(() => {});
+    sincronizarGaleriaD1(forzar).catch(() => {});
   }, 200);
 }
 
@@ -226,7 +245,7 @@ async function persistirGaleriaCompleta(lista, itemIndividual = null) {
 }
 
 /**
- * Sube el archivo físico a Cloudflare R2 y actualiza el array consolidado en Firestore (1 Write atómico)
+ * Sube el archivo físico a Cloudflare R2 y registra la fila en Cloudflare D1
  */
 export async function procesarSubidaImagen(file, categoria = 'otros', titulo = '', alt = '', pin = false) {
   let urlPublica = '';
@@ -243,11 +262,10 @@ export async function procesarSubidaImagen(file, categoria = 'otros', titulo = '
     urlPublica = URL.createObjectURL(file);
   }
 
-  const ahoraIso = new Date().toISOString();
-  const fechaHoy = ahoraIso.slice(0, 10);
+  const ahoraIso = ahoraUtc();
 
   const nuevaImagen = normalizarImagen({
-    id: `img_${Date.now()}`,
+    id: crypto?.randomUUID ? crypto.randomUUID() : `img_${Date.now()}`,
     nombre: nombreArchivo,
     titulo: titulo || file.name.replace(/\.[^/.]+$/, ''),
     alt: alt || (titulo ? `Fotografía de ${titulo}` : 'Fotografía Oficial'),
@@ -256,9 +274,9 @@ export async function procesarSubidaImagen(file, categoria = 'otros', titulo = '
     pesoKb: Math.round(file.size / 1024) || 38,
     dimensiones: 'Optimizado WebP',
     pin: Boolean(pin),
-    estado: 'activo',
+    estado: 'publicado',
     userId: obtenerUsuarioActualId(),
-    fechaSubida: fechaHoy,
+    publicado: hoySlash(),
     creado: ahoraIso,
     actualizado: ahoraIso
   });
@@ -277,7 +295,7 @@ export async function actualizarImagenCompleta(id, cambios = {}) {
   const lista = (getls(STORAGE_KEY) || IMAGENES_SEMILLA).map(normalizarImagen);
   const idx = lista.findIndex(img => img.id === id);
   if (idx >= 0) {
-    const ahoraIso = new Date().toISOString();
+    const ahoraIso = ahoraUtc();
     lista[idx] = {
       ...lista[idx],
       ...cambios,
@@ -296,7 +314,7 @@ export async function alternarPinImagen(id) {
   const item = lista.find(img => img.id === id);
   if (item) {
     item.pin = !item.pin;
-    item.actualizado = new Date().toISOString();
+    item.actualizado = ahoraUtc();
     await persistirGaleriaCompleta(lista, item);
     return item;
   }
@@ -325,14 +343,14 @@ export async function eliminarImagenGaleria(id, borradoFisico = false) {
       redeploy: false,
       mensajeExito: ''
     });
-    return ordenarGaleria(nuevaLista.filter(x => x.estado !== 'eliminado'));
+    return ordenarGaleria(nuevaLista.filter(esVisible));
   } else {
     nuevaLista = lista.map(img => {
       if (img.id === id) {
         itemActualizado = {
           ...img,
-          estado: 'eliminado',
-          actualizado: new Date().toISOString()
+          estado: 'archivado',
+          actualizado: ahoraUtc()
         };
         return itemActualizado;
       }
@@ -341,5 +359,5 @@ export async function eliminarImagenGaleria(id, borradoFisico = false) {
   }
 
   await persistirGaleriaCompleta(nuevaLista, itemActualizado);
-  return ordenarGaleria(nuevaLista.filter(x => x.estado !== 'eliminado'));
+  return ordenarGaleria(nuevaLista.filter(esVisible));
 }

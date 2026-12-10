@@ -8,7 +8,7 @@ import { wiConfirmar } from '@widev/confirmar.js';
 import {
   obtenerImagenesGaleria,
   obtenerCategoriasDisponibles,
-  sincronizarGaleriaConFirestore,
+  sincronizarGaleriaD1,
   procesarSubidaImagen,
   actualizarImagenCompleta,
   eliminarImagenGaleria
@@ -487,7 +487,7 @@ export function inicializarModuloGaleria() {
     if (icon) icon.classList.add('fa-spin');
     btnSync.disabled = true;
     try {
-      await sincronizarGaleriaConFirestore(true);
+      await sincronizarGaleriaD1(true);
       sincronizarControlesCategorias();
       renderizarGrid();
       Notificacion('Galería sincronizada con Cloudflare R2 & D1.', 'success', 2500);

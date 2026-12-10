@@ -154,7 +154,7 @@ export function normalizarConfig(c = {}) {
     metricas: {
       pacientes: cfg.metricas?.pacientes || base.metricas?.pacientes || '+450',
       colegiatura: String(cfg.metricas?.colegiatura || cfg.identidad?.colegiatura || base.metricas?.colegiatura || '49425').replace(/[^0-9]/g, '') || '49425',
-      years: cfg.metricas?.years || base.metricas?.years || '+6 Años',
+      years: cfg.metricas?.years || base.metricas?.years || '6+',
       confidencialidad: cfg.metricas?.confidencialidad || base.metricas?.confidencialidad || '100%',
       satisfaccion: cfg.metricas?.satisfaccion || base.metricas?.satisfaccion || '98%'
     },
@@ -180,7 +180,23 @@ export function normalizarConfig(c = {}) {
       tiktok: 'https://tiktok.com/@psicologiaamerica',
       linkedin: 'https://linkedin.com/in/sofia-reynaga'
     },
-    sedes: Array.isArray(cfg.sedes) && cfg.sedes.length > 0 ? cfg.sedes : (base.sedes || []),
+    redesOrden: Array.isArray(cfg.redesOrden) && cfg.redesOrden.length > 0
+      ? cfg.redesOrden
+      : (Array.isArray(cfg.redes?.orden) ? cfg.redes.orden : []),
+    zonas: Array.isArray(cfg.zonas) ? cfg.zonas : [],
+    sedes: (Array.isArray(cfg.sedes) && cfg.sedes.length > 0 ? cfg.sedes : (base.sedes || [])).map((s, idx) => {
+      const baseSede = base.sedes?.[idx] || {};
+      return {
+        ...s,
+        nombre: toMap(s.nombre || baseSede.nombre, '', ''),
+        tag: toMap(s.tag || baseSede.tag, '', ''),
+        atencion: toMap(s.atencion || baseSede.atencion, '', ''),
+        ...(s.id === 'online' ? {
+          direccion: toMap(s.direccion || baseSede.direccion, 'Sesión Virtual HD vía Google Meet o Microsoft Teams', 'HD Virtual Session via Google Meet or Microsoft Teams'),
+          referencia: toMap(s.referencia || baseSede.referencia, 'Enlace privado y confidencial enviado tras confirmación de cita', 'Private & confidential link sent upon appointment confirmation')
+        } : {})
+      };
+    }),
     horarios: cfg.horarios || base.horarios || {
       semana: { abre: '08:00', cierra: '20:00' },
       sabado: { abre: '08:00', cierra: '20:00' }

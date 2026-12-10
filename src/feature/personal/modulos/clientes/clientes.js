@@ -47,15 +47,50 @@ export function inicializarModuloClientes() {
   let pacienteParaCita = null;
   let ultimoPacienteRegistrado = null;
 
-  // ── 0. NAVEGACIÓN ENTRE 5 TABS + BOTÓN ACTUALIZAR ──
+  // ── 0. SKELETONS + COMPOSER CITA + NAVEGACIÓN ENTRE 5 TABS ──
   const tabsBar = document.getElementById('clTabsBar');
+  const composerWrap = document.getElementById('ctComposerWrap');
   const tabPanels = {
     directorio: document.getElementById('clTabDirectorio'),
     citas: document.getElementById('clTabCitas'),
-    certificados: document.getElementById('clTabCertificados'),
     registrar: document.getElementById('clTabRegistrar'),
+    certificados: document.getElementById('clTabCertificados'),
     ajustes: document.getElementById('clTabAjustes')
   };
+
+  function toggleComposerCita(abrir = true) {
+    if (!composerWrap) return;
+    composerWrap.classList.toggle('is-collapsed', !abrir);
+  }
+
+  function renderSkeletonTabla(tbody, cols = 6, rows = 4) {
+    if (!tbody) return;
+    tbody.innerHTML = Array.from({ length: rows }, () => `
+      <tr>
+        <td>
+          <div class="cl-user-cell">
+            <span class="cl-sk-block cl-sk-avatar"></span>
+            <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+              <span class="cl-sk-block cl-sk-line md"></span>
+              <span class="cl-sk-block cl-sk-line sm"></span>
+            </div>
+          </div>
+        </td>
+        ${Array.from({ length: cols - 2 }, () => `<td><span class="cl-sk-block cl-sk-line md"></span></td>`).join('')}
+        <td style="text-align:right;"><span class="cl-sk-block cl-sk-pill"></span></td>
+      </tr>
+    `).join('');
+  }
+
+  function mostrarSkeletonsCarga() {
+    ['clKpiTotal', 'clKpiMype', 'clKpiIndependientes', 'clKpiFacturacion', 'ctKpiPendientes', 'ctKpiHoy', 'ctKpiConfirmadas', 'ctKpiTotal']
+      .forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '<span class="cl-sk-block cl-sk-pill" style="height:22px; width:46px;"></span>';
+      });
+    renderSkeletonTabla(document.getElementById('clTableBody'), 6, 4);
+    renderSkeletonTabla(document.getElementById('ctTableBody'), 7, 4);
+  }
 
   let _ultimaSincFocus = Date.now();
 
@@ -101,6 +136,7 @@ export function inicializarModuloClientes() {
     const icon = btnActualizar.querySelector('i');
     if (icon) icon.classList.add('fa-spin');
     btnActualizar.disabled = true;
+    mostrarSkeletonsCarga();
     try {
       await sincronizarClientesDesdeFirestore(true);
       actualizarKpis();
@@ -108,12 +144,139 @@ export function inicializarModuloClientes() {
       renderizarTablaCitas();
       actualizarPreviewSiguienteSmileId();
       cargarFormulariosAjustesYPlantillas();
+      cargarSolicitudesWebD1();
       Notificacion('Datos actualizados desde la base en vivo.', 'success', 2200);
     } finally {
       if (icon) icon.classList.remove('fa-spin');
       btnActualizar.disabled = false;
     }
   });
+
+  // ── 0.1 OMNIBOX GLOBAL TIPO SALESFORCE + CTAs RÁPIDOS ──
+  const omniSearch = document.getElementById('clOmniSearch');
+  const omniClear = document.getElementById('clOmniClear');
+  const omniList = document.getElementById('clOmniList');
+
+  function renderOmniDropdown(term = '') {
+    if (!omniList) return;
+    const q = term.toLowerCase().trim();
+    const todos = obtenerClientes();
+    const matches = q
+      ? todos.filter((c) =>
+          `${c.nombre} ${c.apellidos || ''}`.toLowerCase().includes(q) ||
+          (c.smileId || '').includes(q) ||
+          (c.usuario || '').toLowerCase().includes(q) ||
+          (c.email || '').toLowerCase().includes(q) ||
+          (c.celular || '').includes(q)
+        )
+      : todos.slice(0, 6);
+
+    if (!matches.length) {
+      omniList.innerHTML = `
+        <div class="cl-omni-item">
+          <span style="color:var(--tx2); font-size:12.5px;">Sin coincidencias para "<strong>${term}</strong>"</span>
+          <button type="button" class="cl-omni-btn cita" id="clOmniQuickReg"><i class="fa-solid fa-user-plus"></i> Registrar "${term}"</button>
+        </div>`;
+      document.getElementById('clOmniQuickReg')?.addEventListener('click', () => {
+        omniList.classList.remove('open');
+        cambiarTabPrincipal('registrar');
+        const nomEl = document.getElementById('regTabNombre');
+        if (nomEl && !nomEl.value && term) nomEl.value = term;
+        nomEl?.focus();
+      });
+    } else {
+      omniList.innerHTML = matches.slice(0, 8).map((c) => `
+        <div class="cl-omni-item" data-uid="${c.uid}">
+          <div class="cl-omni-left">
+            <div class="cl-omni-avatar">
+              ${c.avatar ? `<img src="${c.avatar}" alt="${c.nombre}" onerror="this.remove()" />` : (c.iniciales || (c.nombre || 'P').charAt(0).toUpperCase())}
+            </div>
+            <div class="cl-omni-meta">
+              <strong>${c.nombre} ${c.apellidos || ''} <span class="cl-smile-pill">${c.smileId || c.uid.slice(0, 8)}</span></strong>
+              <span>${c.email || 'Sin correo'} · ${c.celular || 'S/N'} · @${c.usuario || '-'}</span>
+            </div>
+          </div>
+          <div class="cl-omni-actions">
+            <button type="button" class="cl-omni-btn cl-omni-ficha" data-uid="${c.uid}"><i class="fa-solid fa-id-card"></i> Ficha</button>
+            <button type="button" class="cl-omni-btn cita cl-omni-cita" data-uid="${c.uid}"><i class="fa-solid fa-paper-plane"></i> Enviar Cita</button>
+          </div>
+        </div>
+      `).join('');
+
+      const buscarPac = (uid) => obtenerClientes().find((x) => x.uid === uid);
+      omniList.querySelectorAll('.cl-omni-ficha').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const p = buscarPac(btn.getAttribute('data-uid'));
+          if (!p) return;
+          clienteSeleccionadoId = p.id;
+          cambiarTabPrincipal('directorio');
+          renderizarTabla();
+          omniList.classList.remove('open');
+        });
+      });
+      omniList.querySelectorAll('.cl-omni-cita').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const p = buscarPac(btn.getAttribute('data-uid'));
+          if (!p) return;
+          setModoDestinatario('registrado');
+          seleccionarPacienteParaCita(p);
+          cambiarTabPrincipal('citas');
+          toggleComposerCita(true);
+          omniList.classList.remove('open');
+        });
+      });
+      omniList.querySelectorAll('.cl-omni-item[data-uid]').forEach((row) => {
+        row.addEventListener('click', () => {
+          const p = buscarPac(row.getAttribute('data-uid'));
+          if (!p) return;
+          clienteSeleccionadoId = p.id;
+          cambiarTabPrincipal('directorio');
+          renderizarTabla();
+          omniList.classList.remove('open');
+        });
+      });
+    }
+    omniList.classList.add('open');
+  }
+
+  omniSearch?.addEventListener('focus', () => renderOmniDropdown(omniSearch.value));
+  omniSearch?.addEventListener('input', () => {
+    if (omniClear) omniClear.style.display = omniSearch.value ? 'inline-flex' : 'none';
+    renderOmniDropdown(omniSearch.value);
+  });
+  omniClear?.addEventListener('click', () => {
+    if (omniSearch) omniSearch.value = '';
+    omniClear.style.display = 'none';
+    renderOmniDropdown('');
+    omniSearch?.focus();
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#clOmniWrap')) omniList?.classList.remove('open');
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && panel?.classList.contains('active')) {
+      e.preventDefault();
+      omniSearch?.focus();
+    }
+  });
+
+  document.getElementById('clQuickNuevoBtn')?.addEventListener('click', () => {
+    cambiarTabPrincipal('registrar');
+    setTimeout(() => document.getElementById('regTabNombre')?.focus(), 40);
+  });
+  document.getElementById('clQuickCitaBtn')?.addEventListener('click', () => {
+    cambiarTabPrincipal('citas');
+    toggleComposerCita(true);
+    setTimeout(() => document.getElementById('ctPacienteSearch')?.focus(), 40);
+  });
+  document.getElementById('ctBtnToggleComposer')?.addEventListener('click', () => {
+    const cerrado = composerWrap?.classList.contains('is-collapsed');
+    toggleComposerCita(Boolean(cerrado));
+    if (cerrado) setTimeout(() => document.getElementById('ctPacienteSearch')?.focus(), 40);
+  });
+  document.getElementById('ctBtnCerrarComposer')?.addEventListener('click', () => toggleComposerCita(false));
 
   function generarLinkPortal(uid, email) {
     const base = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
@@ -253,7 +416,7 @@ export function inicializarModuloClientes() {
               ${avatarHtml}
               <div class="cl-user-meta">
                 <span class="cl-user-name">${c.nombre} ${c.apellidos || ''}</span>
-                <span class="cl-user-doc"><i class="fa-solid fa-id-badge" style="font-size:10px; color:var(--mco);"></i> ${c.smileId || c.uid.slice(0, 8)} · ${c.motivoConsulta}</span>
+                <span class="cl-user-doc"><span class="cl-smile-pill"><i class="fa-solid fa-id-badge"></i> ${c.smileId || c.uid.slice(0, 8)}</span> ${c.motivoConsulta}</span>
               </div>
             </div>
           </td>
@@ -265,9 +428,12 @@ export function inicializarModuloClientes() {
           <td style="text-align:center;">
             <span class="cl-status-tag ${c.estado === 'activo' ? 'al_dia' : 'pendiente'}">${c.estado}</span>
           </td>
-          <td style="text-align:right; font-weight:700;">S/ ${honorario}</td>
+          <td class="cl-tarifa-cell">S/ ${honorario}</td>
           <td>
             <div class="cl-row-actions">
+              <button type="button" class="cl-action-btn cita cl-btn-row-cita" data-id="${c.id}" title="Programar y Enviar Cita">
+                <i class="fa-solid fa-calendar-plus"></i>
+              </button>
               <button type="button" class="cl-action-btn ws cl-btn-row-ws" data-id="${c.id}" title="WhatsApp">
                 <i class="fa-brands fa-whatsapp"></i>
               </button>
@@ -292,6 +458,18 @@ export function inicializarModuloClientes() {
         row.classList.add('selected');
         const c = obtenerClientes().find(x => x.id === id);
         if (c) renderizarFichaCrm(c);
+      });
+    });
+
+    tableBody.querySelectorAll('.cl-btn-row-cita').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const c = obtenerClientes().find(x => x.id === btn.getAttribute('data-id'));
+        if (!c) return;
+        setModoDestinatario('registrado');
+        seleccionarPacienteParaCita(c);
+        cambiarTabPrincipal('citas');
+        toggleComposerCita(true);
       });
     });
 
@@ -329,10 +507,18 @@ export function inicializarModuloClientes() {
     const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
     const img = document.getElementById('clCrmAvatarImg');
     const ltr = document.getElementById('clCrmAvatarLetter');
-    if (c.avatar && img && ltr) {
-      img.src = c.avatar;
-      img.style.display = 'block';
-      ltr.style.display = 'none';
+    const ini = c.iniciales || (c.nombre || 'P').trim().charAt(0).toUpperCase();
+    if (ltr) ltr.textContent = ini;
+    if (img && ltr) {
+      if (c.avatar) {
+        img.onerror = () => { img.style.display = 'none'; ltr.style.display = 'flex'; };
+        img.src = c.avatar;
+        img.style.display = 'block';
+        ltr.style.display = 'none';
+      } else {
+        img.style.display = 'none';
+        ltr.style.display = 'flex';
+      }
     }
     setTxt('clCrmNombre', `${c.nombre} ${c.apellidos || ''}`.trim());
     setTxt('clCrmDoc', `SmileID: ${c.smileId || '-'} · ${c.email || 'Sin correo'}`);
@@ -364,13 +550,15 @@ export function inicializarModuloClientes() {
     if (c) abrirWhatsAppCliente(c);
   });
 
-  document.getElementById('btnCrmCopyLink')?.addEventListener('click', async () => {
+  const copiarLinkAcceso = async () => {
     const c = obtenerClientes().find(x => x.id === clienteSeleccionadoId);
     if (!c) return;
     const link = generarLinkPortal(c.uid, c.email);
     await navigator.clipboard?.writeText(`Portal: ${link}\nCorreo: ${c.email}\nClave inicial: ${c.celular}`).catch(() => {});
     Notificacion('Link dinámico UID y credenciales copiados.', 'success', 2500);
-  });
+  };
+  document.getElementById('btnCrmCopyLink')?.addEventListener('click', copiarLinkAcceso);
+  document.getElementById('btnCrmCopyLinkMini')?.addEventListener('click', copiarLinkAcceso);
 
   document.getElementById('btnCrmAgendarRapido')?.addEventListener('click', () => {
     const c = obtenerClientes().find(x => x.id === clienteSeleccionadoId);
@@ -378,6 +566,7 @@ export function inicializarModuloClientes() {
     setModoDestinatario('registrado');
     seleccionarPacienteParaCita(c);
     cambiarTabPrincipal('citas');
+    toggleComposerCita(true);
   });
 
   document.getElementById('btnCrmCertRapido')?.addEventListener('click', () => {
@@ -827,6 +1016,7 @@ export function inicializarModuloClientes() {
         <td>
           <div class="ct-row-actions">
             ${c.estado === 'pendiente' ? `<button type="button" class="ct-btn-action ct-act-confirmar" title="Confirmar y Enviar Correo"><i class="fa-solid fa-check"></i></button>` : ''}
+            ${c.estado === 'confirmada' ? `<button type="button" class="ct-btn-action ct-act-atender" title="Marcar Atendida"><i class="fa-solid fa-user-check"></i></button>` : ''}
             <button type="button" class="ct-btn-action ws ct-act-ws" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
             <button type="button" class="ct-btn-action cert ct-act-cert" title="Emitir Certificado"><i class="fa-solid fa-certificate"></i></button>
             <button type="button" class="ct-btn-action ct-act-del" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
@@ -885,6 +1075,15 @@ export function inicializarModuloClientes() {
             2500
           );
         }
+      });
+    });
+
+    ctTableBody.querySelectorAll('.ct-act-atender').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const tr = btn.closest('tr');
+        await cambiarEstadoCitaCliente(tr?.dataset.uid, tr?.dataset.cid, 'atendida');
+        renderizarTablaCitas();
+        Notificacion('Cita marcada como atendida.', 'success', 2000);
       });
     });
 
@@ -1189,6 +1388,7 @@ export function inicializarModuloClientes() {
     setModoDestinatario('registrado');
     seleccionarPacienteParaCita(ultimoPacienteRegistrado);
     cambiarTabPrincipal('citas');
+    toggleComposerCita(true);
   });
 
   // ════════════════════════════════════════════════════════════════════
@@ -1311,6 +1511,7 @@ export function inicializarModuloClientes() {
           if (!s) return;
           const invBtn = document.querySelector('#ctModoToggle [data-modo="invitado"]');
           invBtn?.click();
+          toggleComposerCita(true);
           const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
           setV('ctInvNombre', s.nombre);
           setV('ctInvEmail', s.email);
@@ -1409,10 +1610,15 @@ export function inicializarModuloClientes() {
 
   document.getElementById('ctBtnRefrescarSol')?.addEventListener('click', cargarSolicitudesWebD1);
 
-  // ── INICIALIZACIÓN ──
-  actualizarKpis();
-  renderizarTabla();
-  renderizarTablaCitas();
+  // ── INICIALIZACIÓN (CON SKELETONS SI AÚN NO HAY CACHÉ LOCAL) ──
+  const tieneCache = Boolean(typeof localStorage !== 'undefined' && localStorage.getItem('wi_clientes_crm'));
+  if (tieneCache) {
+    actualizarKpis();
+    renderizarTabla();
+    renderizarTablaCitas();
+  } else {
+    mostrarSkeletonsCarga();
+  }
   actualizarVistaPreviaCert();
   actualizarPreviewSiguienteSmileId();
   cargarFormulariosAjustesYPlantillas();

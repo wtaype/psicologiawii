@@ -23,7 +23,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
 
 <section class={`ps-panel ${esActivo ? 'active' : ''}`} id="panel-clientes" data-clientes-init="false">
 
-  <!-- BARRA SUPERIOR: 5 TABS + BOTONES ACTUALIZAR & WEB PACIENTES -->
+  <!-- BARRA SUPERIOR: 5 TABS REORDENADOS POR PRIORIDAD + ACTUALIZAR & WEB PACIENTES -->
   <div class="cl-top-bar">
     <div class="cl-tabs-bar" id="clTabsBar">
       <button type="button" class="cl-tab-btn is-active" data-cl-tab="directorio">
@@ -32,11 +32,11 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       <button type="button" class="cl-tab-btn" data-cl-tab="citas">
         <i class="fa-solid fa-calendar-check"></i> Citas & Agenda Web
       </button>
-      <button type="button" class="cl-tab-btn" data-cl-tab="certificados">
-        <i class="fa-solid fa-certificate"></i> Certificados Clínicos
-      </button>
       <button type="button" class="cl-tab-btn" data-cl-tab="registrar">
         <i class="fa-solid fa-user-plus"></i> Registrar Paciente
+      </button>
+      <button type="button" class="cl-tab-btn" data-cl-tab="certificados">
+        <i class="fa-solid fa-certificate"></i> Certificados Clínicos
       </button>
       <button type="button" class="cl-tab-btn" data-cl-tab="ajustes">
         <i class="fa-solid fa-sliders"></i> Ajustes & Plantillas
@@ -50,6 +50,35 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       <a href="/cliente" target="_blank" rel="noopener" class="cl-btn-outline" id="btnWebPacientes" title="Abrir Portal del Paciente">
         <i class="fa-solid fa-globe"></i> Web Pacientes
       </a>
+    </div>
+  </div>
+
+  <!-- OMNIBOX GLOBAL TIPO SALESFORCE: BUSCAR PACIENTE + ENVIAR CITA + REGISTRAR -->
+  <div class="cl-omnibox-bar">
+    <div class="cl-omni-wrap" id="clOmniWrap">
+      <div class="cl-omni-input-box">
+        <i class="fa-solid fa-magnifying-glass cl-omni-icon"></i>
+        <input
+          type="text"
+          id="clOmniSearch"
+          class="cl-omni-input"
+          placeholder="Buscar paciente por SmileID (70000011), nombre, celular o correo... (Ctrl+K)"
+          autocomplete="off"
+        />
+        <button type="button" id="clOmniClear" class="cl-omni-clear" title="Limpiar búsqueda" style="display:none;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="cl-omni-list" id="clOmniList"></div>
+    </div>
+
+    <div class="cl-omni-quick-actions">
+      <button type="button" class="cl-quick-cta cl-quick-cta--primary" id="clQuickNuevoBtn">
+        <i class="fa-solid fa-user-plus"></i> Nuevo Paciente
+      </button>
+      <button type="button" class="cl-quick-cta cl-quick-cta--accent" id="clQuickCitaBtn">
+        <i class="fa-solid fa-paper-plane"></i> Enviar Cita por Correo
+      </button>
     </div>
   </div>
 
@@ -112,7 +141,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
 
           <div class="cl-search-box">
             <i class="fa-solid fa-magnifying-glass cl-search-icon"></i>
-            <input type="text" id="clSearchInput" class="cl-search-input" placeholder="Buscar por nombre, correo o SmileID..." autocomplete="off" />
+            <input type="text" id="clSearchInput" class="cl-search-input" placeholder="Filtrar lista (nombre, correo, SmileID)..." autocomplete="off" />
           </div>
         </div>
 
@@ -183,27 +212,34 @@ const hoyIso = new Date().toISOString().slice(0, 10);
           </div>
 
           <div class="cl-crm-address-box">
-            <div class="cl-crm-address-title"><span id="clCrmDireccion">-</span></div>
+            <div class="cl-crm-address-title">
+              <span id="clCrmDireccion" class="cl-crm-link-ellipsis">-</span>
+              <button type="button" class="cl-crm-mini-copy" id="btnCrmCopyLinkMini" title="Copiar acceso rápido">
+                <i class="fa-solid fa-copy"></i>
+              </button>
+            </div>
             <div class="cl-crm-address-sub" id="clCrmContacto">Consultante: -</div>
             <div class="cl-crm-address-sub" id="clCrmObservaciones" style="font-style: italic; margin-top:4px;"></div>
           </div>
 
           <div class="cl-crm-actions">
-            <button type="button" class="cl-crm-btn" id="btnCrmAgendarRapido" style="background: var(--mco, #2563eb); color:#fff;">
-              <i class="fa-solid fa-calendar-plus"></i> Programar Cita
-            </button>
-            <button type="button" class="cl-crm-btn" id="btnCrmCertRapido" style="background: rgba(124,58,237,0.14); color:#a78bfa; border:1px solid rgba(124,58,237,0.35);">
-              <i class="fa-solid fa-certificate"></i> Emitir Certificado
+            <button type="button" class="cl-crm-btn cl-crm-btn--primary" id="btnCrmAgendarRapido">
+              <i class="fa-solid fa-paper-plane"></i> Programar y Enviar Cita
             </button>
             <button type="button" class="cl-crm-btn cl-crm-btn-ws" id="btnCrmWs">
               <i class="fa-brands fa-whatsapp"></i> WhatsApp Directo
             </button>
-            <button type="button" class="cl-crm-btn" id="btnCrmCopyLink" style="background: var(--mbg); color:var(--mco); border:1px solid var(--brd);">
+            <button type="button" class="cl-crm-btn cl-crm-btn--soft" id="btnCrmCopyLink">
               <i class="fa-solid fa-copy"></i> Copiar Link Acceso (UID)
             </button>
-            <button type="button" class="cl-crm-btn cl-crm-btn-sunat" id="btnCrmSunat">
-              <i class="fa-solid fa-receipt"></i> Recibo por Honorarios
-            </button>
+            <div class="cl-crm-actions-pair">
+              <button type="button" class="cl-crm-btn cl-crm-btn-sunat" id="btnCrmSunat">
+                <i class="fa-solid fa-receipt"></i> Honorarios
+              </button>
+              <button type="button" class="cl-crm-btn cl-crm-btn--muted" id="btnCrmCertRapido">
+                <i class="fa-solid fa-certificate"></i> Certificado
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -211,16 +247,36 @@ const hoyIso = new Date().toISOString().slice(0, 10);
   </div>
 
   <!-- ══════════════════════════════════════════════════════════════════ -->
-  <!-- TAB 2: CITAS & AGENDA WEB PRO (CON REGISTRO | SIN REGISTRO)        -->
+  <!-- TAB 2: CITAS & AGENDA WEB (AGENDA-FIRST + COMPOSER DESPLEGABLE)    -->
   <!-- ══════════════════════════════════════════════════════════════════ -->
   <div class="cl-tab-panel" id="clTabCitas">
     <div class="ct-panel">
 
+      <!-- BARRA AGENDA-FIRST -->
+      <div class="ct-head-strip">
+        <div>
+          <h3 style="margin:0; font-size:1.05rem; font-weight:800; color:var(--tx);">
+            <i class="fa-solid fa-calendar-check" style="color:var(--mco);"></i> Agenda Clínica & Envíos por Correo
+          </h3>
+          <p style="margin:2px 0 0; font-size:0.8rem; color:var(--tx2);">Gestiona citas activas, aprueba solicitudes web y envía confirmaciones en 1 clic.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="ps-btn ps-btn-primary" id="ctBtnToggleComposer">
+            <i class="fa-solid fa-plus"></i> <span>Programar & Enviar Cita</span>
+          </button>
+          <button type="button" class="cl-btn-outline" id="ctBtnIrNuevoPaciente">
+            <i class="fa-solid fa-user-plus"></i> Nuevo Paciente
+          </button>
+        </div>
+      </div>
+
+      <!-- COMPOSER DESPLEGABLE (CON REGISTRO | SIN REGISTRO) -->
+      <div class="ct-composer-wrap is-collapsed" id="ctComposerWrap">
       <div class="ct-composer-card">
         <div class="ct-composer-head">
-          <h3><i class="fa-solid fa-calendar-plus" style="color:var(--mco, #2563eb);"></i> Programar Cita & Confirmación Oficial</h3>
-          <button type="button" class="cl-btn-outline" id="ctBtnIrNuevoPaciente" style="padding:6px 12px; font-size:12px;">
-            <i class="fa-solid fa-user-plus"></i> Ir a Registrar Paciente
+          <h3><i class="fa-solid fa-paper-plane" style="color:var(--mco, #2563eb);"></i> Programar Cita & Enviar Confirmación por Correo</h3>
+          <button type="button" class="cl-btn-outline" id="ctBtnCerrarComposer" style="padding:5px 10px; font-size:12px;">
+            <i class="fa-solid fa-chevron-up"></i> Ocultar Formulario
           </button>
         </div>
 
@@ -377,6 +433,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
             </div>
           </form>
         </div>
+      </div>
       </div>
 
       <!-- BANDEJA EN VIVO DE SOLICITUDES WEB /citas (D1) -->
