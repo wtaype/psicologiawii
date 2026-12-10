@@ -32,5 +32,6 @@
   "aria_banner": "Consentimiento de cookies y privacidad",
   "aria_mas_info": "Más información sobre la política de cookies y privacidad",
   "aria_aceptar": "Aceptar cookies y continuar",
-  "aria_rechazar": "Rechazar cookies opcionales"
+  "aria_rechazar": "Rechazar cookies opcionales",
+  "btn_reset": "Restablecer Preferencias de Cookies"
 }

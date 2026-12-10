@@ -16,6 +16,12 @@
   "info_ansiedad": "Enfoque TCC: Herramientas prácticas para calmar tu mente y regular tus emociones.",
   "info_pareja": "Terapia Vincular: Diálogo guiado para resolver crisis y sanar la relación.",
   "info_apoyo": "Escucha Activa: Espacio confidencial y cálido para ordenar lo que sientes.",
+  "enfoque_ansiedad": "Enfoque TCC",
+  "enfoque_pareja": "Terapia Vincular",
+  "enfoque_apoyo": "Escucha Activa",
+  "confidencial_badge": "100% Confidencial",
+  "disponible_hoy": "Disponible Hoy",
+  "wsp_btn_titulo": "Agendar Consulta por WhatsApp",
   "precio_desde": "Desde",
   "driver_card_titulo": "Primera Consulta y Evaluación",
   "driver_card_desc": "Sesión individual de 50 min presencial u online"

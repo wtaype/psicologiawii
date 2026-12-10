@@ -1,8 +1,8 @@
 ---
 // src/feature/acercas/secciones/06-contacto/Contacto.astro
-// Sección 06: Central de Contacto, Formulario Directo y Sede Surquillo (Datos Canónicos de negocio.js)
+// Sección 06: Central de Contacto, Formulario Directo y Sede Villa El Salvador (Datos Canónicos de negocio.js)
 import { datosNegocio } from '@/negocio.js';
-import { getFeatureLang } from '@idioma';
+import { getFeatureLang, resolverTextoLang } from '@idioma';
 import AcercasHeader from '../../componentes/AcercasHeader.astro';
 import AcercasNav from '../../componentes/AcercasNav.astro';
 const localesPadre = import.meta.glob('../../idioma/*.json', { eager: true, import: 'default' });
@@ -21,14 +21,12 @@ const t = getFeatureLang(locales, idioma, localesPadre);
 const telLimpio = datosNegocio.telefonoLimpio;
 const telMostrado = datosNegocio.telefonoMostrado || datosNegocio.telefono;
 const wsNumero = datosNegocio.whatsapp;
-const wsMensaje = datosNegocio.whatsappMensaje || (idioma === 'en'
-  ? `Hello ${datosNegocio.nombre}, I would like to schedule a psychological consultation.`
-  : `Hola ${datosNegocio.nombre}, deseo agendar una consulta psicológica.`);
+const wsMensaje = datosNegocio.whatsappMensaje || (t.ws_msg || '').replace('{nombre}', datosNegocio.nombre);
 const wsLink = `https://wa.me/${wsNumero}?text=${encodeURIComponent(wsMensaje)}`;
 
 const mapsUrl = datosNegocio.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(datosNegocio.direccionSede + ' ' + datosNegocio.distritoSede)}`;
 const wazeUrl = `https://waze.com/ul?q=${encodeURIComponent(datosNegocio.direccionSede + ' ' + datosNegocio.distritoSede)}`;
-const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.horario;
+const horarioTexto = resolverTextoLang(datosNegocio.raw?.contacto?.horario, idioma) || datosNegocio.horario;
 const workerUrl = import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com';
 ---
 

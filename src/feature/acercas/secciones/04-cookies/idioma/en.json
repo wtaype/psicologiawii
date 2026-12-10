@@ -32,5 +32,6 @@
   "aria_banner": "Cookies and privacy consent",
   "aria_mas_info": "More information about cookies and privacy policy",
   "aria_aceptar": "Accept cookies and continue",
-  "aria_rechazar": "Decline optional cookies"
+  "aria_rechazar": "Decline optional cookies",
+  "btn_reset": "Reset Cookie Preferences"
 }

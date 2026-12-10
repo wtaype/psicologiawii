@@ -1,0 +1,76 @@
+---
+// src/feature/acercas/AcercasPage.astro
+// 📄 Contenedor Único Multilingüe para Institucionales, Legales, Contacto y 404 (estilo tourswii-web)
+import Principal from '@core/layouts/Principal.astro';
+import Acerca from './secciones/01-acerca/Acerca.astro';
+import Terminos from './secciones/02-terminos/Terminos.astro';
+import Privacidad from './secciones/03-privacidad/Privacidad.astro';
+import Cookies from './secciones/04-cookies/Cookies.astro';
+import LibroReclamaciones from './secciones/05-libro-reclamaciones/LibroReclamaciones.astro';
+import Contacto from './secciones/06-contacto/Contacto.astro';
+import Feedback from './secciones/08-feedback/Feedback.astro';
+import NotFound from './secciones/09-404/NotFound.astro';
+
+import { datosNegocio } from '@/negocio.js';
+import { LISTA_IDIOMAS, buildRuta, getFeatureLang, type Idioma } from '@idioma';
+
+export const MODULOS_ACERCAS = [
+  'acerca',
+  'terminos',
+  'privacidad',
+  'cookies',
+  'libro-reclamaciones',
+  'contacto',
+  'feedback',
+  '404'
+] as const;
+
+const SECCIONES: Record<string, { comp: any; carpeta: string; titKey: string; descKey: string }> = {
+  acerca:                { comp: Acerca,             carpeta: '01-acerca',              titKey: 'acerca_titulo',   descKey: 'acerca_desc' },
+  terminos:              { comp: Terminos,           carpeta: '02-terminos',            titKey: 'terminos_titulo', descKey: 'terminos_desc' },
+  privacidad:            { comp: Privacidad,         carpeta: '03-privacidad',          titKey: 'privacidad_titulo', descKey: 'privacidad_desc' },
+  cookies:               { comp: Cookies,            carpeta: '04-cookies',             titKey: 'cookies_titulo',  descKey: 'cookies_desc' },
+  'libro-reclamaciones': { comp: LibroReclamaciones, carpeta: '05-libro-reclamaciones', titKey: 'libro_titulo',    descKey: 'libro_desc' },
+  contacto:              { comp: Contacto,           carpeta: '06-contacto',            titKey: 'contacto_titulo', descKey: 'contacto_desc' },
+  feedback:              { comp: Feedback,           carpeta: '08-feedback',            titKey: 'feedback_titulo', descKey: 'feedback_desc' },
+  '404':                 { comp: NotFound,           carpeta: '09-404',                 titKey: 'meta_titulo',     descKey: 'meta_desc' }
+};
+
+const seccionesGlob = import.meta.glob<Record<string, any>>('./secciones/*/idioma/*.json', {
+  eager: true,
+  import: 'default'
+});
+
+interface Props {
+  idioma?: Idioma;
+  modulo: string;
+  ruta?: string;
+}
+
+const { idioma = 'es', modulo, ruta } = Astro.props;
+const cfg = SECCIONES[modulo] || SECCIONES.acerca;
+const SeccionActiva = cfg.comp;
+const rutaActual = ruta || buildRuta(`/${modulo}`, idioma);
+const nombreNegocio = datosNegocio.nombre || 'Consultorio Psicológico América';
+
+const localesModulo: Record<string, any> = {};
+for (const [k, v] of Object.entries(seccionesGlob)) {
+  if (k.includes(`/${cfg.carpeta}/idioma/`)) localesModulo[k] = v;
+}
+const tSec = getFeatureLang<Record<string, any>>(localesModulo, idioma);
+const rawTit = String(tSec?.[cfg.titKey] || modulo);
+const finalTitle = rawTit.includes(nombreNegocio) || modulo === '404' ? rawTit : `${rawTit} · ${nombreNegocio}`;
+const finalDesc = tSec?.[cfg.descKey] ? String(tSec[cfg.descKey]) : undefined;
+const rutasIdioma = Object.fromEntries(LISTA_IDIOMAS.map((l) => [l.code, buildRuta(`/${modulo}`, l.code)]));
+---
+
+<Principal
+  idioma={idioma}
+  ruta={rutaActual}
+  rutasIdioma={rutasIdioma}
+  noindex={modulo === '404'}
+  title={finalTitle}
+  description={finalDesc}
+>
+  <SeccionActiva idioma={idioma} />
+</Principal>

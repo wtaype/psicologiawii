@@ -47,7 +47,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
           const pick = (v: any) => typeof v === 'object' && v !== null ? (v[idioma] || v.es || '') : (v || '');
           const nombre = pick(p.nombre);
           const duracion = pick(p.duracion) || '4 Sesiones';
-          const enfoque = p.enfoque || 'Vivencial & Participativo';
+          const enfoque = pick(p.enfoque) || t.enfoque_default || 'Vivencial & Participativo';
           const modalidad = pick(p.modalidad) || 'Grupal Presencial';
           const descripcion = pick(p.descripcion);
           const publico = pick(p.publico) || 'Jóvenes';
@@ -163,7 +163,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
                   <div class="taller-price-col-right">
                     <span class="taller-delivery-caption">{t.delivery_label}</span>
-                    <span class="taller-delivery-badge">{modalidad.includes('Online') || modalidad.includes('Virtual') ? 'Presencial / Online' : 'Presencial'}</span>
+                    <span class="taller-delivery-badge">{modalidad.includes('Online') || modalidad.includes('Virtual') ? t.formato_hibrido : t.formato_presencial}</span>
                   </div>
                 </div>
 

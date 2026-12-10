@@ -1,34 +1,27 @@
 // src/core/widev/saludo.js
-// Saludar: Saludos inteligentes localizados en español e inglés (Desacoplado)
-// Mapea por defecto a español para máxima velocidad y compatibilidad en otros proyectos.
-
+// Saludar: Saludos inteligentes localizados (N-idiomas con fallback automático a español)
 import { langwii } from './langwii.js';
 import { getls } from './storage.js';
 
-/**
- * Obtiene el saludo correspondiente al momento del día (Buenos días, Buenas tardes, Buenas noches)
- * Soporta localización en inglés ('en') e indica español ('es') por defecto.
- */
+const SALUDOS = {
+  es: ['Buenos días', 'Buenas tardes', 'Buenas noches'],
+  en: ['Good morning', 'Good afternoon', 'Good evening'],
+  pt: ['Bom dia', 'Boa tarde', 'Boa noite'],
+  fr: ['Bonjour', 'Bon après-midi', 'Bonsoir']
+};
+
 export const Saludar = (nombre = '', lang = '') => {
   const hrs = new Date().getHours();
-  const isEn = lang && langwii ? langwii.esEn(lang) : false;
-  
-  const saludo = hrs < 12
-    ? (isEn ? 'Good morning'   : 'Buenos días')
-    : hrs < 18
-      ? (isEn ? 'Good afternoon' : 'Buenas tardes')
-      : (isEn ? 'Good evening'   : 'Buenas noches');
-      
+  const code = langwii.get(lang);
+  const tr = SALUDOS[code] || SALUDOS.es;
+  const idx = hrs < 12 ? 0 : hrs < 18 ? 1 : 2;
+  const saludo = tr[idx];
   return nombre ? `${saludo}, ${nombre}` : `${saludo},`;
 };
 
-/**
- * saludoSmile: obtiene el primer nombre del perfil wiSmile y saluda según la hora e idioma (por defecto español)
- */
 export const saludoSmile = (lang = '') => {
   const perfil = getls('wiSmile');
   const nombreCompleto = perfil ? (perfil.nombre || '') : '';
   const primerNombre = nombreCompleto.trim().split(/\s+/)[0] || 'Campeón';
-  const activeLang = lang || (langwii ? langwii.get() : 'es');
-  return Saludar(primerNombre, activeLang);
+  return Saludar(primerNombre, lang || langwii.get());
 };

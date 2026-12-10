@@ -20,9 +20,9 @@ const t = getFeatureLang(locales, idioma, localesPadre);
 
 const emailLegal = datosNegocio.email;
 const emailSubject = encodeURIComponent(
-  idioma === 'en'
-    ? `Request for ARCO Rights Exercise - ${datosNegocio.nombre}`
-    : `Solicitud de Ejercicio de Derechos ARCO - ${datosNegocio.nombre}`
+  (t.arco_asunto || '').replace('{nombre}', datosNegocio.nombre)
+
+
 );
 const mailtoArco = `mailto:${emailLegal}?subject=${emailSubject}`;
 ---
@@ -99,19 +99,19 @@ const mailtoArco = `mailto:${emailLegal}?subject=${emailSubject}`;
         <div class="arco-chips-grid">
           <div class="arco-chip">
             <span class="arco-chip-letter">A</span>
-            <span class="arco-chip-label">{idioma === 'en' ? 'Access' : 'Acceso'}</span>
+            <span class="arco-chip-label">{t.arco_a}</span>
           </div>
           <div class="arco-chip">
             <span class="arco-chip-letter">R</span>
-            <span class="arco-chip-label">{idioma === 'en' ? 'Rectification' : 'Rectificación'}</span>
+            <span class="arco-chip-label">{t.arco_r}</span>
           </div>
           <div class="arco-chip">
             <span class="arco-chip-letter">C</span>
-            <span class="arco-chip-label">{idioma === 'en' ? 'Cancellation' : 'Cancelación'}</span>
+            <span class="arco-chip-label">{t.arco_c}</span>
           </div>
           <div class="arco-chip">
             <span class="arco-chip-letter">O</span>
-            <span class="arco-chip-label">{idioma === 'en' ? 'Opposition' : 'Oposición'}</span>
+            <span class="arco-chip-label">{t.arco_o}</span>
           </div>
         </div>
 

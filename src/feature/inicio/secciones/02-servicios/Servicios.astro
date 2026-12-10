@@ -47,7 +47,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
           const pick = (v: any) => typeof v === 'object' && v !== null ? (v[idioma] || v.es || '') : (v || '');
           const nombre = pick(p.nombre);
           const duracion = pick(p.duracion) || '45 - 60 min';
-          const enfoque = p.enfoque || 'Cognitivo Conductual';
+          const enfoque = pick(p.enfoque) || t.enfoque_default || 'Cognitivo Conductual';
           const modalidad = pick(p.modalidad) || 'Presencial y Online';
           const descripcion = pick(p.descripcion);
           const publico = pick(p.publico) || 'Público General';
@@ -76,8 +76,8 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
           const wsLink = `https://wa.me/${whatsappNumero}?text=${encodeURIComponent(wsText)}`;
 
           const captionPrecio = esDiagnostico 
-            ? (idioma === 'en' ? 'Full Evaluation' : 'Batería Completa')
-            : (idioma === 'en' ? 'Per Session' : 'Por Sesión');
+            ? t.bateria_completa
+            : t.por_sesion;
 
           return (
             <article 
@@ -165,7 +165,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
                   <div class="card-price-col-right">
                     <span class="card-delivery-caption">{t.delivery_label}</span>
-                    <span class="card-delivery-badge">{modalidad.includes('Online') || modalidad.includes('Virtual') ? 'Presencial / Online' : 'Presencial'}</span>
+                    <span class="card-delivery-badge">{modalidad.includes('Online') || modalidad.includes('Virtual') ? t.formato_hibrido : t.formato_presencial}</span>
                   </div>
                 </div>
 

@@ -21,7 +21,7 @@ const { esActivo = false } = Astro.props;
         Equipo de Trabajo & Colaboradores
       </h1>
       <p class="ps-section-sub">
-        Gestión de administradores, técnicos de despacho, colaboradores y soporte de operaciones.
+        Gestión de especialistas clínicos, psicólogos, terapeutas y soporte de atención al paciente.
       </p>
     </div>
     <div class="ps-header-actions">
@@ -106,13 +106,13 @@ const { esActivo = false } = Astro.props;
         <div class="cl-modal-row">
           <div class="sn-form-group">
             <label class="sn-label" for="peModalCargo">Cargo / Función</label>
-            <input type="text" id="peModalCargo" class="sn-input" placeholder="Ej: Administrador, Operador, Asistente" autocomplete="off" />
+            <input type="text" id="peModalCargo" class="sn-input" placeholder="Ej: Psicólogo Clínico, Asistente, Terapeuta" autocomplete="off" />
           </div>
           <div class="sn-form-group">
             <label class="sn-label" for="peModalRol">Rol de Sistema *</label>
             <select id="peModalRol" class="sn-input">
-              <option value="personal">Personal (Operaciones / Atención)</option>
-              <option value="gestor">Gestor (Administración / Finanzas)</option>
+              <option value="personal">Personal (Especialista / Atención)</option>
+              <option value="gestor">Gestor (Dirección Clínica / Administración)</option>
             </select>
           </div>
         </div>
@@ -202,13 +202,13 @@ const { esActivo = false } = Astro.props;
         <div class="cl-modal-row">
           <div class="sn-form-group">
             <label class="sn-label" for="peEditCargo">Cargo / Función</label>
-            <input type="text" id="peEditCargo" class="sn-input" placeholder="Técnico Despachador" autocomplete="off" />
+            <input type="text" id="peEditCargo" class="sn-input" placeholder="Psicólogo Clínico" autocomplete="off" />
           </div>
           <div class="sn-form-group">
             <label class="sn-label" for="peEditRol">Rol de Sistema *</label>
             <select id="peEditRol" class="sn-input">
-              <option value="personal">Personal (Técnico / Operaciones)</option>
-              <option value="gestor">Gestor (Administración / Operaciones)</option>
+              <option value="personal">Personal (Especialista / Atención)</option>
+              <option value="gestor">Gestor (Dirección Clínica / Administración)</option>
             </select>
           </div>
         </div>

@@ -16,8 +16,10 @@ import { inicializarModalProducto, abrirModalProducto } from './modales/modalPro
 const esc = (v = '') =>
   String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const calcSearchText = (p) =>
-  `${p.nombre?.es || ''} ${p.nombre?.en || ''} ${p.enfoque || ''} ${p.servicioId || ''} ${p.id || ''}`.toLowerCase();
+const calcSearchText = (p) => {
+  const enf = typeof p.enfoque === 'object' ? `${p.enfoque?.es || ''} ${p.enfoque?.en || ''}` : (p.enfoque || '');
+  return `${p.nombre?.es || ''} ${p.nombre?.en || ''} ${enf} ${p.servicioId || ''} ${p.id || ''}`.toLowerCase();
+};
 
 export function inicializarProductos() {
   const panel = document.getElementById('panel-productos');

@@ -22,5 +22,6 @@
   "clausula_9_tit": "9. Ethical Accompaniment & Referral",
   "clausula_9_desc": "When specialized medical or psychiatric consultation is recommended, coordinated referrals are discussed with the patient in full transparency.",
   "clausula_10_tit": "10. Governing Law & Jurisdiction",
-  "clausula_10_desc": "All clinical practices are governed by the General Health Law No. 26842, the Mental Health Law No. 30947, and the deontological regulations of the College of Psychologists of Peru."
+  "clausula_10_desc": "All clinical practices are governed by the General Health Law No. 26842, the Mental Health Law No. 30947, and the deontological regulations of the College of Psychologists of Peru.",
+  "ws_msg": "Hello {nombre}, I have a question regarding terms of service."
 }

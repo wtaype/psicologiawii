@@ -9,11 +9,31 @@
 # Cache-Control inmutable para iconos de FontAwesome
 /fontawesome/*
   Cache-Control: public, max-age=31536000, immutable
-  
+
+# Cache-Control óptimo para imágenes clínicas en /imgwii/*
+/imgwii/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
 # Cache-Control para assets estáticos y placeholder SVG
 /img.svg
   Cache-Control: public, max-age=31536000, immutable
 /favicon.ico
   Cache-Control: public, max-age=86400
+
+# Rastreo SEO: robots.txt y sitemaps siempre frescos
 /robots.txt
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=3600
+/sitemap-index.xml
+  Cache-Control: public, max-age=3600
+/sitemap*.xml
+  Cache-Control: public, max-age=3600
+
+# Bloquear indexación HTTP de portales privados y login
+/personal/*
+  X-Robots-Tag: noindex, nofollow
+/cliente/*
+  X-Robots-Tag: noindex, nofollow
+/login/*
+  X-Robots-Tag: noindex, nofollow
+/en/login/*
+  X-Robots-Tag: noindex, nofollow

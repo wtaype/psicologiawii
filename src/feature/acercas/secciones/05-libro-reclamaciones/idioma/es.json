@@ -36,5 +36,9 @@
   "exito_codigo": "Código Hoja de Reclamación:",
   "exito_plazo": "Conforme a la Ley N° 31435, nos comprometemos a brindarte respuesta formal en un plazo máximo de 15 días hábiles.",
   "btn_imprimir": "Imprimir / Guardar en PDF",
-  "btn_nuevo": "Registrar Otra Reclamación"
+  "btn_nuevo": "Registrar Otra Reclamación",
+  "tipo_servicio_lbl": "Servicio",
+  "tipo_producto_lbl": "Producto",
+  "tipo_reclamo_lbl": "Reclamo",
+  "tipo_queja_lbl": "Queja"
 }

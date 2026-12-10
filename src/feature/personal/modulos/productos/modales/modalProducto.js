@@ -95,12 +95,14 @@ export function inicializarModalProducto() {
 
     const durEs = getEl('prFormDuracionEs')?.value.trim() || '45 - 60 min';
     const durEn = getEl('prFormDuracionEn')?.value.trim() || previo?.duracion?.en || (durEs.includes('min') ? durEs.replace('min', 'mins') : durEs);
-    const modEs = getEl('prFormValvulaEs')?.value.trim() || 'Presencial y Online';
-    const modEn = getEl('prFormValvulaEn')?.value.trim() || (modEs === 'Presencial y Online' ? 'In-Person & Online' : modEs);
+    const modEs = getEl('prFormModalidadEs')?.value.trim() || 'Presencial y Online';
+    const modEn = getEl('prFormModalidadEn')?.value.trim() || (modEs === 'Presencial y Online' ? 'In-Person & Online' : modEs);
     const pubEs = getEl('prFormPublicoEs')?.value.trim() || 'Adolescentes y Adultos';
     const pubEn = getEl('prFormPublicoEn')?.value.trim() || 'Teens and Adults';
     const badgeEs = getEl('prFormBadgeTexto')?.value.trim() || 'Más Solicitado';
     const badgeEn = getEl('prFormBadgeTextoEn')?.value.trim() || (badgeEs === 'Más Solicitado' ? 'Most Requested' : badgeEs);
+    const enfEs = getEl('prFormEnfoque')?.value.trim() || previo?.enfoque?.es || 'Cognitivo Conductual / ACT';
+    const enfEn = getEl('prFormEnfoqueEn')?.value.trim() || previo?.enfoque?.en || (enfEs === 'Cognitivo Conductual / ACT' ? 'Cognitive Behavioral / ACT' : enfEs);
 
     const parseLines = (v = '') => v.split('\n').map((s) => s.trim()).filter(Boolean);
     const garEs = parseLines(getEl('prFormGarantiasEs')?.value || '');
@@ -117,7 +119,7 @@ export function inicializarModalProducto() {
       pin: getEl('prFormPin')?.value === '1',
       estado: getEl('prFormEstado')?.value === 'borrador' ? 'borrador' : 'publicado',
       precioPEN,
-      enfoque: getEl('prFormEnfoque')?.value.trim() || previo?.enfoque || 'Cognitivo Conductual / ACT',
+      enfoque: { ...(typeof previo?.enfoque === 'object' && previo.enfoque ? previo.enfoque : {}), es: enfEs, en: enfEn },
       imagen: normalizarUrlParaGuardar(inputImagen?.value || '/imgwii/servicios/psicoterapia-individual.webp'),
       badgeIcon: (inputBadgeIcon?.value || '').trim() || 'fa-solid fa-star',
       tagClase: getEl('prFormTagClase')?.value || 'badge-serenidad',
@@ -177,7 +179,7 @@ export function abrirModalProducto(producto = null) {
     setVal('prFormDuracionEs', producto.duracion?.es || '45 - 60 min');
     setVal('prFormDuracionEn', producto.duracion?.en || '45 - 60 mins');
     setVal('prFormCategoria', producto.tipo === 'taller' ? 'taller' : 'psicologia');
-    setVal('prFormEnfoque', producto.enfoque || 'Cognitivo Conductual / ACT');
+    setVal('prFormEnfoque', typeof producto.enfoque === 'object' ? (producto.enfoque?.es || 'Cognitivo Conductual / ACT') : (producto.enfoque || 'Cognitivo Conductual / ACT'));
     setVal('prFormBadgeIcon', producto.badgeIcon || 'fa-solid fa-star');
     if (previewBadgeIcon) previewBadgeIcon.innerHTML = `<i class="${producto.badgeIcon || 'fa-solid fa-star'}"></i>`;
     setVal('prFormBadgeTexto', producto.badge?.es || 'Más Solicitado');
@@ -188,15 +190,16 @@ export function abrirModalProducto(producto = null) {
 
     setVal('prFormNombreEs', nombreEs);
     setVal('prFormDescEs', producto.descripcion?.es || '');
-    setVal('prFormValvulaEs', producto.modalidad?.es || 'Presencial y Online');
+    setVal('prFormModalidadEs', producto.modalidad?.es || 'Presencial y Online');
     setVal('prFormPublicoEs', producto.publico?.es || 'Adolescentes y Adultos');
     setVal('prFormGarantiasEs', (producto.garantias?.es || []).join('\n'));
 
     setVal('prFormNombreEn', producto.nombre?.en || '');
     setVal('prFormDescEn', producto.descripcion?.en || '');
-    setVal('prFormValvulaEn', producto.modalidad?.en || 'In-Person & Online');
+    setVal('prFormModalidadEn', producto.modalidad?.en || 'In-Person & Online');
     setVal('prFormPublicoEn', producto.publico?.en || 'Teens and Adults');
     setVal('prFormBadgeTextoEn', producto.badge?.en || 'Most Requested');
+    setVal('prFormEnfoqueEn', typeof producto.enfoque === 'object' ? (producto.enfoque?.en || '') : '');
     setVal('prFormGarantiasEn', (producto.garantias?.en || []).join('\n'));
   } else {
     if (tituloEl) tituloEl.innerHTML = `<i class="fa-solid fa-plus"></i> Registrar Nuevo Servicio en Catálogo`;
@@ -217,13 +220,14 @@ export function abrirModalProducto(producto = null) {
     setVal('prFormPin', '0');
     setVal('prFormImagen', resolverUrlCompleta('/imgwii/servicios/psicoterapia-individual.webp'));
 
-    setVal('prFormValvulaEs', 'Presencial y Online');
+    setVal('prFormModalidadEs', 'Presencial y Online');
     setVal('prFormPublicoEs', 'Adolescentes y Adultos');
     setVal('prFormGarantiasEs', 'Espacio seguro y 100% confidencial\nHerramientas prácticas para tu vida diaria\nAcompañamiento cálido basado en evidencia científica');
 
-    setVal('prFormValvulaEn', 'In-Person & Online');
+    setVal('prFormModalidadEn', 'In-Person & Online');
     setVal('prFormPublicoEn', 'Teens and Adults');
     setVal('prFormBadgeTextoEn', 'Most Requested');
+    setVal('prFormEnfoqueEn', 'Cognitive Behavioral / ACT');
     setVal('prFormGarantiasEn', 'Safe and 100% confidential space\nPractical tools for daily life\nCompassionate evidence-based care');
   }
 

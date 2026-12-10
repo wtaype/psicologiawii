@@ -31,5 +31,6 @@
   "btn_nuevo": "Enviar Otro Mensaje",
   "distritos_titulo": "Cobertura Presencial y Atención Virtual Google Meet",
   "mensaje_rapido_tit": "¿Deseas coordinar tu primera sesión terapéutica?",
-  "mensaje_rapido_desc": "Escríbenos directamente por WhatsApp o visítanos en nuestro consultorio en Villa El Salvador."
+  "mensaje_rapido_desc": "Escríbenos directamente por WhatsApp o visítanos en nuestro consultorio en Villa El Salvador.",
+  "ws_msg": "Hola {nombre}, deseo agendar una consulta psicológica."
 }

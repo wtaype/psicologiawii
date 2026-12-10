@@ -22,9 +22,9 @@ const telLimpio = datosNegocio.telefonoLimpio;
 const telMostrado = datosNegocio.telefonoMostrado || datosNegocio.telefono;
 const wsNumero = datosNegocio.whatsapp;
 const wsLink = `https://wa.me/${wsNumero}?text=${encodeURIComponent(
-  idioma === 'en'
-    ? `Hello ${datosNegocio.nombre}, I have a question regarding terms of service.`
-    : `Hola ${datosNegocio.nombre}, tengo una consulta sobre los términos del servicio.`
+  (t.ws_msg || '').replace('{nombre}', datosNegocio.nombre)
+
+
 )}`;
 
 const clausulas = [

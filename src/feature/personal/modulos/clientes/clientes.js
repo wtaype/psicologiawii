@@ -975,19 +975,38 @@ export function inicializarModuloClientes() {
 
   setupBuscadorPaciente('cePacienteSearch', 'ceAcList', autocompletarCertificadoConPaciente);
 
+  const CERT_I18N = {
+    es: {
+      phPaciente: '[Nombre Completo del Paciente]',
+      defDiag: 'F41.1 Trastorno de Ansiedad Generalizada',
+      defFund: 'El/la paciente presenta sintomatología vinculada a episodios de ansiedad y desregulación emocional, siendo fundamental la compañía de su ejemplar de apoyo emocional.',
+      titMascota: 'Certificado Clínico de Animal de Apoyo Emocional (ESA)',
+      titAptitud: 'Certificado de Aptitud Psicológica y Salud Mental',
+      certifica: (nom, doc) => `La que suscribe, <strong>Lic. Sofia Reynaga Pachas</strong> (C.Ps.P. 49425), certifica que <strong>${nom}</strong> (${doc}) se encuentra bajo acompañamiento psicológico.`,
+      lblDiag: 'Diagnóstico Clínico:',
+      lblMascota: 'Ejemplar de Apoyo:'
+    },
+    en: {
+      phPaciente: '[Patient Full Name]',
+      defDiag: 'F41.1 Generalized Anxiety Disorder',
+      defFund: 'The patient exhibits clinical indicators of anxiety and stress dysregulation. The companionship of their emotional support animal is therapeutically essential.',
+      titMascota: 'Emotional Support Animal (ESA) Clinical Certificate',
+      titAptitud: 'Clinical Psychological Aptitude Certificate',
+      certifica: (nom, doc) => `I, <strong>Lic. Sofia Reynaga Pachas</strong> (C.Ps.P. 49425), hereby certify that <strong>${nom}</strong> (${doc}) is under active psychological evaluation.`,
+      lblDiag: 'Diagnosis:',
+      lblMascota: 'Support Animal:'
+    }
+  };
+
   function actualizarVistaPreviaCert() {
-    const esEn = selCertIdioma?.value === 'en';
+    const lc = CERT_I18N[selCertIdioma?.value] || CERT_I18N.es;
     const esMascota = selCertTipo?.value === 'apoyo_emocional_mascota';
     if (wrapMascota) wrapMascota.style.display = esMascota ? 'block' : 'none';
 
-    const pacNom = inpCertNom?.value?.trim() || (esEn ? '[Patient Full Name]' : '[Nombre Completo del Paciente]');
+    const pacNom = inpCertNom?.value?.trim() || lc.phPaciente;
     const pacDoc = `${selCertDocTipo?.value || 'DNI'} ${inpCertDocNum?.value?.trim() || '-------'}`;
-    const diag = inpDiag?.value?.trim() || (esEn ? 'F41.1 Generalized Anxiety Disorder' : 'F41.1 Trastorno de Ansiedad Generalizada');
-    const fund = txtFundam?.value?.trim() || (
-      esEn
-        ? 'The patient exhibits clinical indicators of anxiety and stress dysregulation. The companionship of their emotional support animal is therapeutically essential.'
-        : 'El/la paciente presenta sintomatología vinculada a episodios de ansiedad y desregulación emocional, siendo fundamental la compañía de su ejemplar de apoyo emocional.'
-    );
+    const diag = inpDiag?.value?.trim() || lc.defDiag;
+    const fund = txtFundam?.value?.trim() || lc.defFund;
 
     const prevTitulo = document.getElementById('cePrevTitulo');
     const prevBody = document.getElementById('cePrevBody');
@@ -995,18 +1014,13 @@ export function inicializarModuloClientes() {
     const prevMascTxt = document.getElementById('cePrevMascotaTexto');
 
     if (prevTitulo) {
-      prevTitulo.textContent = esMascota
-        ? (esEn ? 'Emotional Support Animal (ESA) Clinical Certificate' : 'Certificado Clínico de Animal de Apoyo Emocional (ESA)')
-        : (esEn ? 'Clinical Psychological Aptitude Certificate' : 'Certificado de Aptitud Psicológica y Salud Mental');
+      prevTitulo.textContent = esMascota ? lc.titMascota : lc.titAptitud;
     }
 
     if (prevBody) {
       prevBody.innerHTML = `
-        <p>${esEn
-          ? `I, <strong>Lic. Sofia Reynaga Pachas</strong> (C.Ps.P. 49425), hereby certify that <strong>${pacNom}</strong> (${pacDoc}) is under active psychological evaluation.`
-          : `La que suscribe, <strong>Lic. Sofia Reynaga Pachas</strong> (C.Ps.P. 49425), certifica que <strong>${pacNom}</strong> (${pacDoc}) se encuentra bajo acompañamiento psicológico.`
-        }</p>
-        <p><strong>${esEn ? 'Diagnosis:' : 'Diagnóstico Clínico:'}</strong> ${diag}</p>
+        <p>${lc.certifica(pacNom, pacDoc)}</p>
+        <p><strong>${lc.lblDiag}</strong> ${diag}</p>
         <p>${fund}</p>
       `;
     }
@@ -1014,7 +1028,7 @@ export function inicializarModuloClientes() {
     if (prevMascBox && prevMascTxt) {
       if (esMascota) {
         prevMascBox.style.display = 'block';
-        prevMascTxt.innerHTML = `<strong>${esEn ? 'Support Animal:' : 'Ejemplar de Apoyo:'}</strong> ${inpMascotaNom?.value || '[Nombre]'} · ${selMascotaEsp?.value || 'Canino'} · ${inpMascotaRaza?.value || '[Raza]'} (${inpMascotaEdad?.value || '-'})`;
+        prevMascTxt.innerHTML = `<strong>${lc.lblMascota}</strong> ${inpMascotaNom?.value || '[Nombre]'} · ${selMascotaEsp?.value || 'Canino'} · ${inpMascotaRaza?.value || '[Raza]'} (${inpMascotaEdad?.value || '-'})`;
       } else {
         prevMascBox.style.display = 'none';
       }

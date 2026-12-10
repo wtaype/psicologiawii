@@ -1,61 +1,40 @@
 ---
 // src/pages/[...ruta].astro
-// ⭐ Enrutador Único Multilingüe (Estilo tourswii-web / dev-seowii)
-// Reemplaza decenas de archivos sueltos en src/pages/ con 1 sola fuente de verdad.
-
+// ⭐ Enrutador Único Multilingüe (Estilo tourswii-web · unifica Inicio, Auth, Redes, Blogs, Noticias, Citas y Acercas/404)
 import Principal from '@core/layouts/Principal.astro';
 import InicioPage from '@feature/inicio/inicioPage.astro';
 import LoginPage from '@auth/LoginPage.astro';
 import RedesPage from '@redes/RedesPage.astro';
+import AcercasPage, { MODULOS_ACERCAS } from '@feature/acercas/AcercasPage.astro';
 import CatalogoNoticias from '@feature/noticias/secciones/CatalogoNoticias.astro';
 import BlogCatalog from '@feature/blogs/components/BlogCatalog.astro';
 import PostPage from '@feature/blogs/components/PostPage.astro';
 import PostSidebar from '@feature/blogs/components/PostSidebar.astro';
-
-import Acerca from '@feature/acercas/secciones/01-acerca/Acerca.astro';
-import Terminos from '@feature/acercas/secciones/02-terminos/Terminos.astro';
-import Privacidad from '@feature/acercas/secciones/03-privacidad/Privacidad.astro';
-import Cookies from '@feature/acercas/secciones/04-cookies/Cookies.astro';
-import LibroReclamaciones from '@feature/acercas/secciones/05-libro-reclamaciones/LibroReclamaciones.astro';
-import Contacto from '@feature/acercas/secciones/06-contacto/Contacto.astro';
-import Feedback from '@feature/acercas/secciones/08-feedback/Feedback.astro';
-import NotFound from '@feature/acercas/secciones/09-404/NotFound.astro';
 import CitasPage from '@feature/citas/CitasPage.astro';
 
 import { consultarBlogsFirestoreFresco, datosNegocio } from '@/negocio.js';
-import { IDIOMAS, buildRuta, DEFAULT_LANG, type Idioma } from '@idioma';
+import { IDIOMAS, DEFAULT_LANG, buildRuta, getCoreLang, type Idioma } from '@idioma';
 
 export async function getStaticPaths() {
   const idiomasList = Object.keys(IDIOMAS) as Idioma[];
 
-  // 1. Módulos Estáticos Generales (ES y EN)
   const modulosFijos = [
     { id: 'inicio', href: '/' },
     { id: 'login', href: '/login' },
     { id: 'redes', href: '/redes' },
     { id: 'noticias', href: '/noticias' },
-    { id: 'acerca', href: '/acerca' },
-    { id: 'terminos', href: '/terminos' },
-    { id: 'privacidad', href: '/privacidad' },
-    { id: 'cookies', href: '/cookies' },
-    { id: 'libro-reclamaciones', href: '/libro-reclamaciones' },
-    { id: 'contacto', href: '/contacto' },
-    { id: 'feedback', href: '/feedback' },
     { id: 'citas', href: '/citas' },
     { id: 'blog', href: '/blog' },
-    { id: '404', href: '/404' }
+    ...MODULOS_ACERCAS.map((id) => ({ id, href: `/${id}` }))
   ];
 
   const pathsFijos = modulosFijos.flatMap(({ id, href }) =>
-    idiomasList
-      .filter((code) => !(id === '404' && code === DEFAULT_LANG))
-      .map((code) => ({
-        params: { ruta: buildRuta(href, code).replace(/^\/|\/$/g, '') || undefined },
-        props: { idioma: code, modulo: id, postProps: null }
-      }))
+    idiomasList.map((code) => ({
+      params: { ruta: buildRuta(href, code).replace(/^\/|\/$/g, '') || undefined },
+      props: { idioma: code, modulo: id, postProps: null }
+    }))
   );
 
-  // 2. Artículos del Blog Clínico (ES y EN)
   const blogsData = await consultarBlogsFirestoreFresco();
   const allPosts = (blogsData || []).filter((p: any) => p?.estado === 'publicado' && p?.slug);
 
@@ -64,28 +43,25 @@ export async function getStaticPaths() {
     return postsLang.map((post: any, index: number) => {
       const related = postsLang.filter((p: any) => p.categoria === post.categoria && p.slug !== post.slug).slice(0, 5);
       const latest = postsLang.filter((p: any) => p.slug !== post.slug).slice(0, 5);
+      const matchPartner = (langCode: string, strictNotCurrent = false) =>
+        allPosts.find((p: any) => {
+          const pLang = p.lang || DEFAULT_LANG;
+          if (strictNotCurrent ? pLang === code : pLang !== langCode) return false;
+          return (
+            (post.langId && p.langId && p.langId === post.langId) ||
+            (post.langId && p.id === post.langId) ||
+            (p.langId && p.langId === post.id)
+          );
+        });
 
-      const partner = allPosts.find((p: any) =>
-        (p.lang || DEFAULT_LANG) !== code &&
-        ((post.langId && p.langId && p.langId === post.langId) ||
-         (post.langId && p.id === post.langId) ||
-         (p.langId && p.langId === post.id))
+      const partner = matchPartner(code, true);
+      const rutasIdioma = Object.fromEntries(
+        idiomasList.map((langTarget) => {
+          if (langTarget === code) return [langTarget, buildRuta(`/${post.slug}`, langTarget)];
+          const match = matchPartner(langTarget);
+          return [langTarget, match ? buildRuta(`/${match.slug}`, langTarget) : buildRuta('/blog', langTarget)];
+        })
       );
-
-      const rutasIdioma: Record<string, string> = {};
-      idiomasList.forEach((langTarget) => {
-        if (langTarget === code) {
-          rutasIdioma[langTarget] = buildRuta(`/${post.slug}`, langTarget);
-          return;
-        }
-        const match = allPosts.find((p: any) =>
-          (p.lang || DEFAULT_LANG) === langTarget &&
-          ((post.langId && p.langId && p.langId === post.langId) ||
-           (post.langId && p.id === post.langId) ||
-           (post.langId && p.langId === post.id))
-        );
-        rutasIdioma[langTarget] = match ? buildRuta(`/${match.slug}`, langTarget) : buildRuta('/blog', langTarget);
-      });
 
       return {
         params: { ruta: buildRuta(`/${post.slug}`, code).replace(/^\/|\/$/g, '') },
@@ -98,7 +74,7 @@ export async function getStaticPaths() {
             latest,
             prevPost: postsLang[index + 1] || null,
             nextPost: postsLang[index - 1] || null,
-            translationSlug: partner ? partner.slug : null,
+            translationSlug: partner?.slug || null,
             partnerLang: partner ? (partner.lang || DEFAULT_LANG) : null,
             rutasIdioma
           }
@@ -110,55 +86,25 @@ export async function getStaticPaths() {
   return [...pathsFijos, ...pathsBlogs];
 }
 
-const { idioma = 'es', modulo = 'inicio', postProps = null } = Astro.props as {
+const { idioma = DEFAULT_LANG, modulo = 'inicio', postProps = null } = Astro.props as {
   idioma: Idioma;
   modulo: string;
   postProps: any;
 };
 
-const esEn = idioma === 'en';
+const esAcerca = (MODULOS_ACERCAS as readonly string[]).includes(modulo);
 const nombreNegocio = datosNegocio.nombre || 'Consultorio Psicológico América';
+const tRutas = getCoreLang(idioma).rutas_seo || {};
+const rutaBase = modulo === 'post' && postProps?.post ? `/${postProps.post.slug}` : (modulo === 'inicio' ? '/' : `/${modulo}`);
+const rutaActual = buildRuta(rutaBase, idioma);
 
-// Datos para catálogo de blog si aplica
 let blogCatalogPosts: any[] = [];
 if (modulo === 'blog') {
   const blogsData = await consultarBlogsFirestoreFresco();
   blogCatalogPosts = (blogsData || []).filter((p: any) => (p.lang || DEFAULT_LANG) === idioma && p.estado === 'publicado');
 }
 
-// SEO & Metadatos para rutas envueltas en Principal
-const rutaMap: Record<string, string> = {
-  noticias: '/noticias',
-  acerca: '/acerca',
-  terminos: '/terminos',
-  privacidad: '/privacidad',
-  cookies: '/cookies',
-  'libro-reclamaciones': '/libro-reclamaciones',
-  contacto: '/contacto',
-  feedback: '/feedback',
-  citas: '/citas',
-  blog: '/blog',
-  '404': '/404'
-};
-
-const titlesMap: Record<string, string> = {
-  noticias: esEn ? `Clinic News & Announcements · ${nombreNegocio}` : `Noticias y Novedades · ${nombreNegocio}`,
-  acerca: esEn ? `About Us · ${nombreNegocio}` : `Nosotros · ${nombreNegocio} | Trayectoria y Garantía`,
-  terminos: esEn ? `Terms of Service · ${nombreNegocio}` : `Términos y Condiciones · ${nombreNegocio}`,
-  privacidad: esEn ? `Privacy Policy · ${nombreNegocio}` : `Política de Privacidad · ${nombreNegocio}`,
-  cookies: esEn ? `Cookie Policy · ${nombreNegocio}` : `Política de Cookies · ${nombreNegocio}`,
-  'libro-reclamaciones': esEn ? `Complaints Book · ${nombreNegocio}` : `Libro de Reclamaciones · ${nombreNegocio}`,
-  contacto: esEn ? `Contact & Office · ${nombreNegocio}` : `Contacto y Sede · ${nombreNegocio}`,
-  feedback: esEn ? `Feedback & Reviews · ${nombreNegocio}` : `Opiniones y Feedback · ${nombreNegocio}`,
-  citas: esEn ? `Schedule Appointment · ${nombreNegocio}` : `Agendar Cita · ${nombreNegocio}`,
-  blog: esEn ? `Mental Health Blog · ${nombreNegocio}` : `Guías Clínicas & Blog · ${nombreNegocio}`,
-  '404': esEn ? `Page Not Found (404) · ${nombreNegocio}` : `Página no encontrada (404) · ${nombreNegocio}`
-};
-
-const rutaBase = rutaMap[modulo] || '/';
-const rutaActual = modulo === 'post' && postProps?.post
-  ? buildRuta(`/${postProps.post.slug}`, idioma)
-  : buildRuta(rutaBase, idioma);
+const modSeo = tRutas[modulo] || {};
 ---
 
 {modulo === 'inicio' ? (
@@ -167,13 +113,15 @@ const rutaActual = modulo === 'post' && postProps?.post
   <LoginPage idioma={idioma} />
 ) : modulo === 'redes' ? (
   <RedesPage idioma={idioma} />
+) : esAcerca ? (
+  <AcercasPage idioma={idioma} modulo={modulo} ruta={rutaActual} />
 ) : modulo === 'post' && postProps?.post ? (
   <Principal
     idioma={idioma}
     ruta={rutaActual}
     rutasIdioma={postProps.rutasIdioma}
     title={`${postProps.post.titulo} · ${nombreNegocio}`}
-    description={postProps.post.descripcion || datosNegocio.slogan}
+    description={postProps.post.descripcion}
     keywords={Array.isArray(postProps.post.keywords) ? postProps.post.keywords.join(', ') : (postProps.post.keywords || '')}
     image={postProps.post.imagenTop || postProps.post.imagen || '/imgwii/servicios/psicoterapia-pareja.webp'}
     type="article"
@@ -194,20 +142,12 @@ const rutaActual = modulo === 'post' && postProps?.post
   <Principal
     idioma={idioma}
     ruta={rutaActual}
-    rutasIdioma={modulo === 'blog' ? { es: '/blog', en: '/en/blog' } : modulo === '404' ? { es: '/404', en: '/en/404' } : undefined}
-    noindex={modulo === '404'}
-    title={titlesMap[modulo] || nombreNegocio}
+    rutasIdioma={modulo === 'blog' ? Object.fromEntries(Object.keys(IDIOMAS).map((c) => [c, buildRuta('/blog', c)])) : undefined}
+    title={modSeo.titulo ? `${modSeo.titulo} · ${nombreNegocio}` : nombreNegocio}
+    description={modSeo.desc}
   >
     {modulo === 'noticias' && <CatalogoNoticias idioma={idioma} />}
     {modulo === 'blog' && <BlogCatalog posts={blogCatalogPosts} idioma={idioma} />}
-    {modulo === 'acerca' && <Acerca idioma={idioma} />}
-    {modulo === 'terminos' && <Terminos idioma={idioma} />}
-    {modulo === 'privacidad' && <Privacidad idioma={idioma} />}
-    {modulo === 'cookies' && <Cookies idioma={idioma} />}
-    {modulo === 'libro-reclamaciones' && <LibroReclamaciones idioma={idioma} />}
-    {modulo === 'contacto' && <Contacto idioma={idioma} />}
-    {modulo === 'feedback' && <Feedback idioma={idioma} />}
-    {modulo === '404' && <NotFound idioma={idioma} />}
     {modulo === 'citas' && <CitasPage idioma={idioma} />}
   </Principal>
 )}

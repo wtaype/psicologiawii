@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /personal/
+Disallow: /cliente/
+Disallow: /api/
 
-Sitemap: https://solgassurquillo.com/sitemap.xml
-Sitemap: https://solgassurquillo.com/sitemap-index.xml
+Sitemap: https://consultorioamerica.com/sitemap-index.xml
+Sitemap: https://consultorioamerica.com/sitemap.xml

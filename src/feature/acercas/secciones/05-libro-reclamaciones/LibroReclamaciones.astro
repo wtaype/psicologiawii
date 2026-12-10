@@ -163,14 +163,14 @@ const t = getFeatureLang(locales, idioma, localesPadre);
                 <label class="reclamos-radio-tile">
                   <input type="radio" name="tipoBien" value="Servicio" checked />
                   <div class="reclamos-radio-content">
-                    <strong>{idioma === 'en' ? 'Service' : 'Servicio'}</strong>
+                    <strong>{t.tipo_servicio_lbl}</strong>
                     <span>{t.bien_servicio}</span>
                   </div>
                 </label>
                 <label class="reclamos-radio-tile">
                   <input type="radio" name="tipoBien" value="Producto" />
                   <div class="reclamos-radio-content">
-                    <strong>{idioma === 'en' ? 'Product' : 'Producto'}</strong>
+                    <strong>{t.tipo_producto_lbl}</strong>
                     <span>{t.bien_producto}</span>
                   </div>
                 </label>
@@ -203,14 +203,14 @@ const t = getFeatureLang(locales, idioma, localesPadre);
                 <label class="reclamos-radio-tile">
                   <input type="radio" name="tipoReclamacion" value="Reclamo" checked />
                   <div class="reclamos-radio-content">
-                    <strong>{idioma === 'en' ? 'Claim (Product/Service)' : 'Reclamo'}</strong>
+                    <strong>{t.tipo_reclamo_lbl}</strong>
                     <span>{t.tipo_reclamo_opt}</span>
                   </div>
                 </label>
                 <label class="reclamos-radio-tile">
                   <input type="radio" name="tipoReclamacion" value="Queja" />
                   <div class="reclamos-radio-content">
-                    <strong>{idioma === 'en' ? 'Complaint (Customer Service)' : 'Queja'}</strong>
+                    <strong>{t.tipo_queja_lbl}</strong>
                     <span>{t.tipo_queja_opt}</span>
                   </div>
                 </label>

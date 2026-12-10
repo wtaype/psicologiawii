@@ -36,5 +36,9 @@
   "exito_codigo": "Claim Sheet ID:",
   "exito_plazo": "Pursuant to Law N° 31435, we commit to delivering a formal response within a maximum of 15 business days.",
   "btn_imprimir": "Print / Save as PDF",
-  "btn_nuevo": "File Another Claim"
+  "btn_nuevo": "File Another Claim",
+  "tipo_servicio_lbl": "Service",
+  "tipo_producto_lbl": "Product",
+  "tipo_reclamo_lbl": "Claim (Product/Service)",
+  "tipo_queja_lbl": "Complaint (Customer Service)"
 }

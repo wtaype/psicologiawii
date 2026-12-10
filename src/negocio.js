@@ -278,7 +278,7 @@ export function normalizarProductoFirestore(docRaw = {}) {
     nombre: toMapField(item.nombre, 'nombreEn'),
     descripcion: toMapField(item.descripcion, 'descripcionEn'),
     duracion: toMapField(item.duracion, 'duracionEn', '50 min', '50 mins'),
-    enfoque: item.enfoque || '',
+    enfoque: toMapField(item.enfoque, 'enfoqueEn', 'Cognitivo Conductual / ACT', 'Cognitive Behavioral / ACT'),
     publico: toMapField(item.publico, 'publicoEn', 'Adolescentes y Adultos', 'Teens and Adults'),
     modalidad: toMapField(item.modalidad, 'modalidadEn', 'Presencial y Online', 'In-Person & Online'),
     badge: toMapField(item.badge, 'badgeEn'),
@@ -630,7 +630,9 @@ export const datosNegocio = {
     return typeof m === 'object' && m !== null ? (m.en || '') : (this.raw.contacto?.whatsappMensajeEn || this.whatsappMensaje);
   },
   getWhatsappMensaje(idioma = 'es') {
-    return idioma === 'en' ? this.whatsappMensajeEn : this.whatsappMensaje;
+    const m = this.raw.contacto?.whatsappMensaje;
+    if (typeof m === 'object' && m !== null) return m[idioma] || m.es || '';
+    return idioma !== 'es' && this.whatsappMensajeEn ? this.whatsappMensajeEn : this.whatsappMensaje;
   },
   get email() { return this.raw.contacto?.email || this.raw.contacto?.correo || 'reynaga.psychologist@gmail.com'; },
   get correo() { return this.email; },
@@ -649,7 +651,9 @@ export const datosNegocio = {
   get horarioEn() { return typeof this.raw.contacto?.horario === 'object' ? (this.raw.contacto?.horario?.en || '') : ''; },
   get horarios() { return this.raw.horarios || { semana: { abre: '08:00', cierra: '20:00' }, sabado: { abre: '08:00', cierra: '20:00' } }; },
   getHorario(idioma = 'es') {
-    return idioma === 'en' ? this.horarioEn : this.horario;
+    const h = this.raw.contacto?.horario;
+    if (typeof h === 'object' && h !== null) return h[idioma] || h.es || '';
+    return idioma !== 'es' && this.horarioEn ? this.horarioEn : this.horario;
   },
   get metricas() { return this.raw.metricas || { years: '6+', pacientes: '+450', confidencialidad: '100%', satisfaccion: '98%' }; },
   get hero() { return this.raw.hero || {}; },

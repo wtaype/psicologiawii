@@ -27,10 +27,23 @@
     "sticky_test": "I feel sad",
     "sticky_pedir": "WhatsApp",
     "ir_tienda_publica": "Go to Home",
-    "inicio_titulo": "América Psychology Clinic"
+    "inicio_titulo": "América Psychology Clinic",
+    "agendar_titulo": "Schedule Appointment",
+    "idioma_titulo": "Change language",
+    "ws_orientacion": "Hello Lic. Sofia, I would like guidance on which psychological service is most suitable for my case."
   },
   "footer": {
     "bio": "América Psychology Clinic. Professional clinical care with scientific rigor and human warmth. Specialized in individual, couples, and family therapy, ADHD/ASD screening, and personal development workshops.",
+    "institucional_titulo": "Institutional Pages",
+    "enlaces": {
+      "acerca": "About Us",
+      "terminos": "Terms of Service",
+      "privacidad": "Privacy Policy",
+      "cookies": "Cookies Policy",
+      "contacto": "Contact & Hub",
+      "redes": "Official Networks",
+      "feedback": "Service Feedback"
+    },
     "cobertura_titulo": "Our Clinical Offices",
     "pagos_titulo": "Payment Methods & Hours",
     "pagos_desc": "We accept the following payment methods for sessions and packages:",
@@ -41,10 +54,170 @@
     "pago_efectivo": "CASH",
     "reclamos_titulo": "Complaints Book",
     "reclamos_desc": "In accordance with INDECOPI Consumer Protection and Defense Code regulations.",
+    "reclamos_abrir": "Open Virtual Complaints Book",
+    "reclamos_conforme": "Virtual Book 100% Compliant",
     "derechos": "All rights reserved.",
     "desarrollo": "High performance development by",
     "delivery_central": "Appointments Desk:",
+    "llamar_central": "Call Clinic",
     "volver_arriba": "Back to top"
+  },
+  "whatsapp": {
+    "accesos_rapidos": "Quick actions",
+    "volver_arriba": "Back to top",
+    "consultar_wsp": "Chat on WhatsApp",
+    "ws_consulta": "Hello Lic. Sofia, I would like guidance on scheduling a psychological session."
+  },
+  "breadcrumbs": {
+    "inicio": "Home",
+    "blog": "Clinical Blog",
+    "noticias": "News & Campaigns",
+    "citas": "Schedule Appointment",
+    "categoria": "Category"
+  },
+  "rutas_seo": {
+    "noticias": {
+      "titulo": "Clinic News & Announcements",
+      "desc": "Mental health campaigns, experiential workshops, and clinical announcements at America Psychological Clinic.",
+      "keywords": "psychology news, mental health workshops Lima, America Psychological Clinic"
+    },
+    "blog": {
+      "titulo": "Clinical Blog & Wellness Guides",
+      "desc": "Evidence-based clinical psychology articles on anxiety, couples therapy, parenting, and emotional well-being.",
+      "keywords": "clinical psychology blog, anxiety guides, couples therapy, mental health"
+    },
+    "citas": {
+      "titulo": "Schedule Psychological Appointment",
+      "desc": "Schedule your confidential in-person psychology consultation in Lima or online via Google Meet in seconds.",
+      "keywords": "book psychologist appointment, online therapy Google Meet, Lima psychologist"
+    },
+    "redes": {
+      "titulo": "Official Social Media & Direct Links",
+      "desc": "Connect with America Psychological Clinic on WhatsApp, Instagram, YouTube, TikTok and book your session.",
+      "keywords": "America Psychological Clinic links, psychologist WhatsApp, social media"
+    },
+    "acerca": {
+      "titulo": "About Us & Clinical Specialist",
+      "desc": "Meet Lic. Sofia Reynaga Pachas (C.Ps.P. 49425), USP training, and our evidence-based psychological care approach.",
+      "keywords": "Lic. Sofia Reynaga Pachas, licensed psychologist Lima, CPsP 49425"
+    },
+    "contacto": {
+      "titulo": "Contact, Locations & Hours",
+      "desc": "Find our clinic locations in Lima, check opening hours, and reach our psychological care desk directly.",
+      "keywords": "contact psychologist Lima, clinic hours, Villa El Salvador clinic"
+    },
+    "feedback": {
+      "titulo": "Patient Feedback & Experience",
+      "desc": "Share your experience and help us continue delivering warm, evidence-based psychological care.",
+      "keywords": "psychology patient feedback, clinic reviews"
+    },
+    "terminos": {
+      "titulo": "Terms & Conditions of Care",
+      "desc": "Booking, rescheduling, and service guidelines for in-person and online psychological consultations.",
+      "keywords": "psychological service terms, appointment policy"
+    },
+    "privacidad": {
+      "titulo": "Privacy & Confidentiality Policy",
+      "desc": "Learn how we safeguard your personal data and clinical confidentiality under professional standards.",
+      "keywords": "clinical confidentiality, patient privacy policy"
+    },
+    "cookies": {
+      "titulo": "Cookie & Preferences Policy",
+      "desc": "Transparent information on local technical preferences for language, theme, and secure sessions.",
+      "keywords": "cookie policy, website preferences"
+    },
+    "libro-reclamaciones": {
+      "titulo": "Virtual Complaints Book",
+      "desc": "Official INDECOPI-compliant channel to submit formal inquiries or service feedback.",
+      "keywords": "virtual complaints book, patient support channel"
+    }
+  },
+  "citas": {
+    "consulta_default": "Psychological Consultation (First Session)",
+    "hoy": "Today",
+    "manana": "Tomorrow",
+    "pasado": "In 2 days",
+    "sab_prefijo": "Sat",
+    "dom_prefijo": "Sun",
+    "disponible": "Available",
+    "bio_default": "Clinical psychologist licensed by C.Ps.P. 49425. A safe, warm and confidential space to listen and guide you.",
+    "badge": "Confidential Online & In-Person",
+    "titulo": "Schedule Your Appointment",
+    "subtitulo": "Choose your consultation type, pick your date and send your details directly.",
+    "sec1": "1. Consultation & Date",
+    "lblServicio": "Service / Consultation Type *",
+    "searchSrv": "Search service...",
+    "lblModalidad": "Modality *",
+    "modMeet": "Virtual · Google Meet",
+    "modMeetSub": "Confidential video call",
+    "modPresencial": "In-Person · Lima",
+    "lblFecha": "Appointment Date *",
+    "lblHora": "Available Time *",
+    "sec2": "2. Your Contact Details",
+    "authMsg": "Active patient session detected — saved directly to your /cliente portal.",
+    "lblNombre": "Full Name *",
+    "lblEmail": "Email Address *",
+    "lblTel": "Phone / WhatsApp *",
+    "lblMensaje": "Message or Brief Reason (optional)",
+    "phNombre": "e.g. Carla Mendoza",
+    "phEmail": "you@example.com",
+    "phTel": "+51 999 888 777",
+    "phMensaje": "Tell us briefly what you want to work on...",
+    "btnEnviar": "Confirm & Send Request",
+    "sending": "Sending request...",
+    "progTitle": "Your Booking Progress",
+    "step1": "Service & Modality",
+    "step2": "Date & Time",
+    "step3": "Contact Details",
+    "step4": "Confirmation",
+    "pend": "Pending",
+    "readySend": "Ready to submit",
+    "confirmed": "Confirmed!",
+    "trustEsp": "Care with {especialista} · C.Ps.P. {colegiatura}",
+    "trustPriv": "100% private clinical confidentiality.",
+    "espTag": "Who will accompany you",
+    "espChips": ["Psychological Consultation", "Anxiety & Stress", "Couples Therapy", "Child & Teen", "ADHD / ASD Screening"],
+    "okTitle": "Appointment Request Sent!",
+    "okDesc": "We received your schedule request and notified the clinic. You will receive confirmation shortly.",
+    "btnWs": "Notify on WhatsApp",
+    "btnPrint": "Print",
+    "btnNew": "Schedule another"
+  },
+  "redes": {
+    "titulo_prefix": "Official Social Media & Direct Links",
+    "titulo_sufijo_default": "Official Channels · {nombre} | Links",
+    "desc_tpl": "Verified channels and direct links for {nombre}.",
+    "copiar": "Copy link",
+    "copiado": "Link copied to clipboard!",
+    "oficial": "OFFICIAL",
+    "footer_promo": "Personalized & Professional Support",
+    "terminos": "Terms",
+    "privacidad": "Privacy",
+    "inicio": "Home",
+    "enlaces_aria": "Official links",
+    "canal_oficial": "Official channel",
+    "ws_default": "Hello! I am reaching out from your official link page.",
+    "subtitulos": {
+      "whatsapp": "Direct assistance & inquiries",
+      "linkedin": "Professional career & profile",
+      "web": "Official corporate portal",
+      "facebook": "Official page & community",
+      "instagram": "Stories, photos & updates",
+      "tiktok": "Short videos & insights",
+      "youtube": "Content channel & tutorials",
+      "twitter": "Announcements & updates"
+    },
+    "badges": {
+      "Directo": "Direct",
+      "Profesional": "Career",
+      "Portal Web": "Web Portal",
+      "Página": "Page",
+      "Social": "Social",
+      "Videos": "Videos",
+      "Canal": "Channel",
+      "Noticias": "News",
+      "Oficial": "Official"
+    }
   },
   "sistema": {
     "cargando": "Loading...",

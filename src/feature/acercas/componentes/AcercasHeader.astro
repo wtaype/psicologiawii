@@ -2,6 +2,8 @@
 // src/feature/acercas/componentes/AcercasHeader.astro
 // Cabecera institucional transversal con badge, título Outfit y metadatos
 import { datosNegocio } from '@/negocio.js';
+import { getFeatureLang } from '@idioma';
+const localesPadre = import.meta.glob('../idioma/*.json', { eager: true, import: 'default' });
 
 interface Props {
   badge?: string;
@@ -21,8 +23,9 @@ const {
   idioma = 'es'
 } = Astro.props;
 
-const labelActualizado = idioma === 'en' ? 'Last updated:' : 'Vigencia oficial:';
-const sedeDistrito = (datosNegocio.distritoSede || 'Miraflores').toUpperCase();
+const tComun = getFeatureLang(localesPadre, idioma)?.comun || {};
+const labelActualizado = tComun.actualizado || 'Última actualización:';
+const sedeDistrito = (datosNegocio.distritoSede || 'Villa El Salvador').toUpperCase();
 ---
 
 <header class="acercas-header">

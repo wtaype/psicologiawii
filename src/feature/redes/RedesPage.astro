@@ -8,6 +8,7 @@ import RedesHero from './componentes/RedesHero.astro';
 import RedesLista from './componentes/RedesLista.astro';
 import RedesFooter from './componentes/RedesFooter.astro';
 import { datosNegocio } from '@/negocio.js';
+import { getCoreLang, resolverTextoLang } from '@idioma';
 
 interface Props {
   idioma?: string;
@@ -16,17 +17,13 @@ interface Props {
 }
 
 const { idioma = 'es', negocioOverride = null, redesOverride = null } = Astro.props;
-const esEn = idioma === 'en';
+const tRedes = getCoreLang(idioma).redes;
 
 const negocioActivo = negocioOverride || datosNegocio;
 const redes = redesOverride || negocioActivo.redes || {};
-const titulo = esEn
-  ? `Official Social Media & Direct Links · ${negocioActivo.nombre}`
-  : `Redes Oficiales y Enlaces Directos · ${negocioActivo.nombre}`;
-
-const descripcion = esEn
-  ? `Verified channels and direct links for ${negocioActivo.nombre}.`
-  : `Canales verificados y enlaces oficiales de ${negocioActivo.nombre}. ${negocioActivo.subtitulo || negocioActivo.bio || ''}`;
+const titulo = `${tRedes.titulo_prefix} · ${negocioActivo.nombre}`;
+const extraDesc = negocioActivo.subtitulo || resolverTextoLang(negocioActivo.raw?.identidad?.bio, idioma) || negocioActivo.bio || '';
+const descripcion = `${String(tRedes.desc_tpl || '').replace('{nombre}', negocioActivo.nombre)}${extraDesc ? ` ${extraDesc}` : ''}`;
 
 const handleUsuario = redes.instagramUser 
   ? `@${redes.instagramUser.replace(/^@/, '')}`
@@ -36,9 +33,7 @@ const handleUsuario = redes.instagramUser
           ? `@${redes.youtubeUser.replace(/^@/, '')}`
           : (negocioActivo.nombreCorto ? `@${negocioActivo.nombreCorto.toLowerCase().replace(/\s+/g, '')}` : '')));
 
-const bioTexto = esEn
-  ? (negocioActivo.raw?.identidad?.bio?.en || negocioActivo.subtitulo || negocioActivo.bio || '')
-  : (negocioActivo.subtitulo || negocioActivo.bio || '');
+const bioTexto = resolverTextoLang(negocioActivo.raw?.identidad?.bio, idioma) || negocioActivo.subtitulo || negocioActivo.bio || '';
 
 const avatarImg = negocioActivo.fotoEspecialista || negocioActivo.identidad?.imagenSede || negocioActivo.hero?.imagen || negocioActivo.logo || '/imgwii/hero.webp';
 ---
@@ -48,9 +43,9 @@ const avatarImg = negocioActivo.fotoEspecialista || negocioActivo.identidad?.ima
     <div class="redes-card">
       <!-- 1. TopBar con Botón Copiar URL y Badge Oficial -->
       <RedesTopBar 
-        btnCopiarLabel={esEn ? 'Copy link' : 'Copiar enlace'}
-        toastMensaje={esEn ? 'Link copied to clipboard!' : '¡Enlace copiado al portapapeles!'}
-        badgeLabel={esEn ? 'OFFICIAL' : 'OFICIAL'}
+        btnCopiarLabel={tRedes.copiar}
+        toastMensaje={tRedes.copiado}
+        badgeLabel={tRedes.oficial}
       />
 
       <!-- 2. Hero con Avatar, Handle @ y Bio dinámicos -->

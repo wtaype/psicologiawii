@@ -55,7 +55,7 @@ export const wiDate = (tm) => ({
 
 // ── Fecha de hoy localizada ("domingo, 13 de abril de 2026" / "Sunday, April 13, 2026") ──
 export const fechaHoy = (lang = '') => {
-  const locale = langwii.esEn(lang) ? 'en-US' : 'es-PE';
+  const locale = langwii.localeOf(lang);
   return new Date().toLocaleDateString(locale, {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
   });
@@ -72,7 +72,7 @@ export const formatearFechaParaInput = (ts) => {
 export const formatearFechaHora = (ts, lang = '') => {
   const d = toDate(ts);
   if (!d) return '—';
-  const locale = langwii.esEn(lang) ? 'en-US' : 'es-PE';
+  const locale = langwii.localeOf(lang);
   return d.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
        + ' ' + d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 };

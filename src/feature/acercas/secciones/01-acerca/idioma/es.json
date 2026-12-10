@@ -22,5 +22,9 @@
   "valor_1": "Empatía Auténtica",
   "valor_2": "Rigor Científico",
   "valor_3": "Confidencialidad Absoluta",
-  "valor_4": "Vocación de Servicio"
+  "valor_4": "Vocación de Servicio",
+  "ws_msg": "Hola {nombre}, deseo solicitar información sobre sus servicios de atención psicológica y consultas clínicas.",
+  "stat_anos_label": "Años de Experiencia",
+  "stat_pacientes_label": "Pacientes Atendidos",
+  "stat_etica_label": "Confidencialidad y Ética"
 }

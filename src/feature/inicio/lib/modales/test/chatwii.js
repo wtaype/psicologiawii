@@ -1,18 +1,13 @@
 // src/feature/inicio/lib/modales/test/chatwii.js
 // 🎯 ChatWii: Asistente Clínico Inteligente con Gemini Smart Cascade y Fallback Empático Inmediato
 
+import { getIdiomaMeta } from '@idioma';
 import { consultarGemini } from '@servicios/gemini.js';
 import { generarDevolucionEmpatica, obtenerPlantillaDerivacion } from './plantillas.js';
 import { datosNegocio } from '@/negocio.js';
 
-/**
- * Genera la respuesta empática en vivo (Preview) cuando el paciente elige una emoción o escribe en el textarea
- * @param {Object} datos - { emocionId, emocionTexto, desahogo, tiempo }
- * @param {string} [lang='es'] - Idioma ('es' o 'en')
- * @returns {Promise<string>} Mensaje empático
- */
 export async function solicitarDevolucionChatWii(datos = {}, lang = 'es') {
-  const esEn = lang === 'en';
+  const idiomaNombre = getIdiomaMeta(lang).nombre || 'Español';
   const fallback = generarDevolucionEmpatica(datos, lang);
 
   // Si no hay desahogo escrito y solo hay emoción, el fallback es instantáneo y perfecto
@@ -30,7 +25,7 @@ export async function solicitarDevolucionChatWii(datos = {}, lang = 'es') {
 - Estado actual: ${datos.emocionTexto || datos.emocionId}
 - Desahogo libre: "${datos.desahogo.trim()}"
 - Tiempo de evolución: ${datos.tiempo || 'Reciente'}
-Idioma requerido: ${esEn ? 'English' : 'Spanish'}.
+Idioma requerido: ${idiomaNombre}.
 
 REGLAS OBLIGATORIAS DE ESTRUCTURA EN DOS PÁRRAFOS:
 1. PÁRRAFO 1 (Comprensión + Concepto):

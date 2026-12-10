@@ -2,7 +2,7 @@
 // src/core/componentes/Footer.astro
 // 10. FOOTER INSTITUCIONAL UX/UI - Consultorio Psicológico América
 import { datosNegocio } from '@/negocio.js';
-import { getI18n, buildRuta, type Idioma } from '../idioma/idioma';
+import { getCoreLang, buildRuta, resolverTextoLang, type Idioma } from '../idioma/idioma';
 import CookiesBanner from '@feature/acercas/secciones/04-cookies/componentes/CookiesBanner.astro';
 
 interface Props {
@@ -10,8 +10,9 @@ interface Props {
 }
 
 const { idioma = 'es' } = Astro.props;
-const t = getI18n(idioma).footer;
-const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.horario;
+const t = getCoreLang(idioma).footer;
+const horarioTexto = resolverTextoLang(datosNegocio.raw?.contacto?.horario, idioma) || datosNegocio.horario;
+const FOOTER_LINKS = ['acerca', 'terminos', 'privacidad', 'cookies', 'contacto', 'redes', 'feedback'] as const;
 ---
 
 <footer class="footer-main">
@@ -40,7 +41,7 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
         </p>
         <div class="footer-delivery-box">
           <span class="footer-delivery-label">{t.delivery_central}</span>
-          <a href={`tel:${datosNegocio.telefonoLimpio}`} class="footer-delivery-btn" title="Llamar a Central" data-negocio-tel-link>
+          <a href={`tel:${datosNegocio.telefonoLimpio}`} class="footer-delivery-btn" title={t.llamar_central} data-negocio-tel-link>
             <i class="fa-solid fa-phone-volume"></i> <span data-negocio-tel-text>{datosNegocio.telefonoMostrado}</span>
           </a>
         </div>
@@ -49,37 +50,15 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
       <!-- Columna 2: Páginas Institucionales y Legales -->
       <div class="footer-col-distritos">
         <h4 class="footer-col-title">
-          <i class="fa-solid fa-landmark-flag color-primary"></i> {idioma === 'en' ? 'Institutional Pages' : 'Páginas Oficiales'}
+          <i class="fa-solid fa-landmark-flag color-primary"></i> {t.institucional_titulo}
         </h4>
         <ul class="footer-nav-list">
-          <li>
-            <i class="fa-solid fa-chevron-right"></i> 
-            <a href={buildRuta('/acerca', idioma)}>{idioma === 'en' ? 'About Us' : 'Nosotros'}</a>
-          </li>
-          <li>
-            <i class="fa-solid fa-chevron-right"></i> 
-            <a href={buildRuta('/terminos', idioma)}>{idioma === 'en' ? 'Terms of Service' : 'Términos del Servicio'}</a>
-          </li>
-          <li>
-            <i class="fa-solid fa-chevron-right"></i> 
-            <a href={buildRuta('/privacidad', idioma)}>{idioma === 'en' ? 'Privacy Policy' : 'Política de Privacidad'}</a>
-          </li>
-          <li>
-            <i class="fa-solid fa-chevron-right"></i> 
-            <a href={buildRuta('/cookies', idioma)}>{idioma === 'en' ? 'Cookies Policy' : 'Política de Cookies'}</a>
-          </li>
-          <li>
-            <i class="fa-solid fa-chevron-right"></i> 
-            <a href={buildRuta('/contacto', idioma)}>{idioma === 'en' ? 'Contact & Hub' : 'Contacto y Sede'}</a>
-          </li>
-          <li>
-            <i class="fa-solid fa-chevron-right"></i> 
-            <a href={buildRuta('/redes', idioma)}>{idioma === 'en' ? 'Official Networks' : 'Canales y Redes'}</a>
-          </li>
-          <li>
-            <i class="fa-solid fa-chevron-right"></i> 
-            <a href={buildRuta('/feedback', idioma)}>{idioma === 'en' ? 'Service Feedback' : 'Feedback y Sugerencias'}</a>
-          </li>
+          {FOOTER_LINKS.map((key) => (
+            <li>
+              <i class="fa-solid fa-chevron-right"></i>
+              <a href={buildRuta(`/${key}`, idioma)}>{t.enlaces?.[key]}</a>
+            </li>
+          ))}
         </ul>
       </div>
 
@@ -116,7 +95,7 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
         <a 
           href={buildRuta('/libro-reclamaciones', idioma)} 
           class="footer-claims-card"
-          title={idioma === 'en' ? 'Open Virtual Complaints Book' : 'Abrir Libro de Reclamaciones Virtual'}
+          title={t.reclamos_abrir}
         >
           <img 
             src="/imgwii/Libro-de-reclamaciones.webp" 
@@ -126,7 +105,7 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
             class="footer-claims-img"
           />
           <span class="footer-claims-tag">
-            <i class="fa-solid fa-shield-check"></i> {idioma === 'en' ? 'Virtual Book 100% Compliant' : 'Libro Virtual 100% Conforme'}
+            <i class="fa-solid fa-shield-check"></i> {t.reclamos_conforme}
           </span>
         </a>
       </div>
@@ -139,7 +118,7 @@ const horarioTexto = idioma === 'en' ? datosNegocio.horarioEn : datosNegocio.hor
         © {new Date().getFullYear()} {datosNegocio.nombre}. {t.derechos} {datosNegocio.razonSocial}.
       </div>
       <div>
-        <a href="#hero" class="footer-back-top-link" title="Volver al inicio">
+        <a href="#hero" class="footer-back-top-link" title={t.volver_arriba}>
           <i class="fa-solid fa-arrow-up"></i> <span>{t.volver_arriba}</span>
         </a>
       </div>

@@ -16,6 +16,12 @@
   "info_ansiedad": "CBT Approach: Practical tools to calm your mind and regulate your emotions.",
   "info_pareja": "Relationship Therapy: Guided dialogue to resolve crises and heal your bond.",
   "info_apoyo": "Active Listening: Warm, confidential space to unpack and organize feelings.",
+  "enfoque_ansiedad": "CBT Approach",
+  "enfoque_pareja": "Couples Therapy",
+  "enfoque_apoyo": "Active Listening",
+  "confidencial_badge": "100% Confidential",
+  "disponible_hoy": "Available Today",
+  "wsp_btn_titulo": "Book Appointment via WhatsApp",
   "precio_desde": "From",
   "driver_card_titulo": "Initial Consultation & Assessment",
   "driver_card_desc": "50-min individual session in-person or online"

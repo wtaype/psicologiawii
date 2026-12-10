@@ -3,9 +3,17 @@
 
 import { linkweb } from '@wii';
 import { datosNegocio } from '@/negocio.js';
-import { resolverRutaIdioma } from '@idioma';
-import faqEs from '@feature/inicio/secciones/09-faq/idioma/es.json';
-import faqEn from '@feature/inicio/secciones/09-faq/idioma/en.json';
+import {
+  LISTA_IDIOMAS,
+  DEFAULT_LANG,
+  limpiarPrefijoIdioma,
+  resolverRutaIdioma,
+  getIdiomaMeta,
+  buildRuta,
+  getCoreLang,
+  getFeatureLang
+} from '@idioma';
+const faqLocales = import.meta.glob('@feature/inicio/secciones/09-faq/idioma/*.json', { eager: true, import: 'default' });
 
 const getOriginBase = () => (
   typeof window !== 'undefined' && window.location?.origin
@@ -78,25 +86,43 @@ export const SEO_INICIO = {
 
 export const seo = { inicio: SEO_INICIO };
 
-export function getMeta(ruta = '/', idioma = 'es') {
-  const clave = ruta === '/' || ruta === '/en' ? 'inicio' : ruta.replace(/^\/(en\/)?/, '');
-  const data = seo[clave] ? seo[clave][idioma] : seo.inicio[idioma];
+export function getMeta(ruta = '/', idioma = DEFAULT_LANG) {
+  const rutaLimpia = limpiarPrefijoIdioma(ruta).replace(/^\/+|\/+$/g, '');
+  const clave = !rutaLimpia ? 'inicio' : rutaLimpia;
+  const baseInicio = seo.inicio[idioma] || seo.inicio[DEFAULT_LANG];
+  const coreRuta = getCoreLang(idioma)?.rutas_seo?.[clave];
+  const data = seo[clave]?.[idioma] || (coreRuta ? {
+    title: `${coreRuta.titulo} · ${datosNegocio.nombre}`,
+    description: coreRuta.desc || baseInicio.description,
+    keywords: coreRuta.keywords || baseInicio.keywords
+  } : baseInicio);
+
   const urlBase = getOriginBase();
   const canonical = `${urlBase}${ruta}`;
   const title = data.title || datosNegocio.nombre;
   const description = data.description || datosNegocio.bio;
-  const keywords = Array.isArray(data.keywords) && data.keywords.length > 0 ? data.keywords.join(', ') : '';
+  const keywords = Array.isArray(data.keywords)
+    ? data.keywords.join(', ')
+    : (typeof data.keywords === 'string' && data.keywords ? data.keywords : (Array.isArray(baseInicio.keywords) ? baseInicio.keywords.join(', ') : ''));
   const imgCanonical = resolverImagenUrl(SEO_IMAGEN.url, urlBase);
 
   const rawAlt = (typeof datosNegocio.seo?.imagen === 'object' && datosNegocio.seo?.imagen?.alt)
     ? datosNegocio.seo.imagen.alt
     : (datosNegocio.seo?.imagenAlt || SEO_IMAGEN.alt);
   const ogImageAlt = (typeof rawAlt === 'object' && rawAlt !== null)
-    ? (rawAlt[idioma] || rawAlt.es || rawAlt.en || datosNegocio.nombre)
+    ? (rawAlt[idioma] || rawAlt[DEFAULT_LANG] || Object.values(rawAlt)[0] || datosNegocio.nombre)
     : String(rawAlt || datosNegocio.nombre);
 
-  const rutaEs = resolverRutaIdioma(ruta, 'es');
-  const rutaEn = resolverRutaIdioma(ruta, 'en');
+  const idiomaMeta = getIdiomaMeta(idioma);
+  const otroIdioma = LISTA_IDIOMAS.find((x) => x.code !== idioma) || idiomaMeta;
+  const alternates = LISTA_IDIOMAS.map((item) => ({
+    code: item.code,
+    hreflang: item.code,
+    ogLocale: item.ogLocale,
+    href: `${urlBase}${resolverRutaIdioma(ruta, item.code)}`
+  }));
+  const hreflangMap = Object.fromEntries(alternates.map((a) => [a.code, a.href]));
+  hreflangMap.default = hreflangMap[DEFAULT_LANG] || canonical;
 
   return {
     title,
@@ -116,29 +142,26 @@ export function getMeta(ruta = '/', idioma = 'es') {
     twitterDescription: description,
     twitterImage: imgCanonical,
     idioma,
-    alternateHref: idioma === 'es' ? `${urlBase}${rutaEn}` : `${urlBase}${rutaEs}`,
-    alternateLang: idioma === 'es' ? 'en' : 'es',
+    alternateHref: `${urlBase}${resolverRutaIdioma(ruta, otroIdioma.code)}`,
+    alternateLang: otroIdioma.code,
     ogType: 'website',
     siteName: datosNegocio.nombre,
     telefono: datosNegocio.telefonoMostrado,
-    locale: idioma === 'es' ? 'es_PE' : 'en_US',
-    localeAlternate: idioma === 'es' ? 'en_US' : 'es_PE',
-    hreflang: {
-      es: `${urlBase}${rutaEs}`,
-      en: `${urlBase}${rutaEn}`,
-      default: `${urlBase}${rutaEs}`
-    }
+    locale: idiomaMeta.ogLocale,
+    localeAlternate: otroIdioma.ogLocale,
+    alternates,
+    hreflang: hreflangMap
   };
 }
 
-export function getJsonLd(ruta = '/', idioma = 'es') {
+export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG) {
   const urlBase = getOriginBase();
-  const isEn = idioma === 'en';
-  const esHome = ruta === '/' || ruta === '/en';
+  const idiomaMeta = getIdiomaMeta(idioma);
+  const esHome = ruta === '/' || ruta === buildRuta('/', idioma);
+  const metaActual = getMeta(ruta, idioma);
   const canonical = `${urlBase}${ruta}`;
-  const data = seo.inicio[idioma] || SEO_INICIO.es;
-  const title = data.title || datosNegocio.nombre;
-  const description = data.description || datosNegocio.bio;
+  const title = metaActual.title || datosNegocio.nombre;
+  const description = metaActual.description || datosNegocio.bio;
   const schemaData = datosNegocio.seo?.schema || {};
 
   const preciosServicios = (datosNegocio.servicios || []).map((s) => Number(s.precioPEN ?? s.precio ?? 0)).filter((p) => !isNaN(p) && p > 0);
@@ -151,7 +174,7 @@ export function getJsonLd(ruta = '/', idioma = 'es') {
   const clinicDesc = schemaData.descripcionCorta?.[idioma] || datosNegocio.bio || description;
   const sameAs = Object.values(datosNegocio.redes || {}).filter((u) => typeof u === 'string' && u.startsWith('http'));
 
-  const faqLocale = isEn ? faqEn : faqEs;
+  const faqLocale = getFeatureLang(faqLocales, idioma);
   const faqItems = esHome && Array.isArray(faqLocale?.faqs) ? faqLocale.faqs : [];
 
   return {
@@ -163,7 +186,7 @@ export function getJsonLd(ruta = '/', idioma = 'es') {
         url: canonical,
         name: title,
         description,
-        inLanguage: isEn ? 'en-US' : 'es-PE',
+        inLanguage: idiomaMeta.htmlLang,
         isPartOf: { '@type': 'WebSite', '@id': `${urlBase}/#website`, url: urlBase, name: datosNegocio.nombre },
         primaryImageOfPage: {
           '@type': 'ImageObject',
@@ -182,7 +205,7 @@ export function getJsonLd(ruta = '/', idioma = 'es') {
         jobTitle: datosNegocio.getTitulo(idioma),
         description: clinicDesc,
         image: resolverImagenUrl(SEO_IMAGEN.url, urlBase),
-        url: `${urlBase}${isEn ? '/en/acerca' : '/acerca'}`,
+        url: `${urlBase}${buildRuta('/acerca', idioma)}`,
         identifier: `C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
         alumniOf: { '@type': 'CollegeOrUniversity', name: 'Universidade de São Paulo (USP)' },
         worksFor: { '@id': `${urlBase}/#clinic` }
@@ -200,6 +223,7 @@ export function getJsonLd(ruta = '/', idioma = 'es') {
         paymentAccepted: (datosNegocio.mediosPago || []).map((m) => m.nombre),
         currenciesAccepted: datosNegocio.moneda || 'PEN',
         medicalSpecialty: schemaData.especialidades || ['Psychology', 'Psychotherapy'],
+        availableLanguage: LISTA_IDIOMAS.map((x) => x.nombre),
         sameAs,
         address: {
           '@type': 'PostalAddress',

@@ -22,5 +22,9 @@
   "valor_1": "Authentic Empathy",
   "valor_2": "Scientific Rigor",
   "valor_3": "Absolute Confidentiality",
-  "valor_4": "Compassionate Care"
+  "valor_4": "Compassionate Care",
+  "ws_msg": "Hello {nombre}, I would like to learn more about your psychological therapy and consultation services.",
+  "stat_anos_label": "Years of Clinical Practice",
+  "stat_pacientes_label": "Supported Patients",
+  "stat_etica_label": "Ethical Confidentiality"
 }

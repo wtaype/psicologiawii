@@ -95,7 +95,7 @@ export function normalizarProducto(p = {}) {
     nombre: nombreMap,
     descripcion: toMap(prod.descripcion, 'descripcionEn', '', '', prod),
     duracion: toMap(prod.duracion, 'duracionEn', '45 - 60 min', '45 - 60 mins', prod),
-    enfoque: String(prod.enfoque || 'Cognitivo Conductual / ACT'),
+    enfoque: toMap(prod.enfoque, 'enfoqueEn', 'Cognitivo Conductual / ACT', 'Cognitive Behavioral / ACT', prod),
     publico: toMap(prod.publico, 'publicoEn', 'Adolescentes y Adultos', 'Teens and Adults', prod),
     modalidad: toMap(prod.modalidad, 'modalidadEn', 'Presencial y Online', 'In-Person & Online', prod),
     badge: toMap(prod.badge, 'badgeEn', prod.pin ? 'Más Solicitado' : 'Servicio', prod.pin ? 'Most Requested' : 'Service', prod),
@@ -113,16 +113,17 @@ export function normalizarProducto(p = {}) {
 export function aplanarProducto(prod, idioma = 'es') {
   if (!prod) return null;
   const p = normalizarProducto(prod);
-  const lang = idioma === 'en' ? 'en' : 'es';
+  const lang = String(idioma || 'es').toLowerCase();
   return {
     ...p,
-    nombre: p.nombre[lang] || p.nombre.es || '',
-    descripcion: p.descripcion[lang] || p.descripcion.es || '',
-    duracion: p.duracion[lang] || p.duracion.es || '',
-    publico: p.publico[lang] || p.publico.es || '',
-    modalidad: p.modalidad[lang] || p.modalidad.es || '',
-    badge: p.badge[lang] || p.badge.es || '',
-    garantias: p.garantias[lang]?.length ? p.garantias[lang] : p.garantias.es
+    nombre: p.nombre?.[lang] || p.nombre.es || '',
+    descripcion: p.descripcion?.[lang] || p.descripcion.es || '',
+    duracion: p.duracion?.[lang] || p.duracion.es || '',
+    enfoque: p.enfoque?.[lang] || p.enfoque.es || '',
+    publico: p.publico?.[lang] || p.publico.es || '',
+    modalidad: p.modalidad?.[lang] || p.modalidad.es || '',
+    badge: p.badge?.[lang] || p.badge.es || '',
+    garantias: p.garantias?.[lang]?.length ? p.garantias[lang] : p.garantias.es
   };
 }
 

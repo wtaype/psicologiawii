@@ -17,10 +17,8 @@ function esRegistroPlaceholder(p) {
   if (!p) return true;
   const id = String(p.id || p.uid || '');
   const email = String(p.email || '').toLowerCase();
-  const nom = String(p.nombre || p.nombreCompleto || '').toLowerCase();
   if (id.startsWith('per-') || id === 'per_01' || id === 'per_02') return true;
   if (email.includes('consultorioamerica.com') && email.includes('test-placeholder')) return true;
-  if (nom.includes('administrador solgas') || nom.includes('técnico despachador') || nom.includes('repartidor')) return true;
   return false;
 }
 

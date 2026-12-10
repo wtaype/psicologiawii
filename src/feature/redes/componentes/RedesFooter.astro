@@ -2,6 +2,7 @@
 // src/feature/redes/componentes/RedesFooter.astro
 // Pie de la tarjeta de redes con pill de atención y enlaces mínimos legales (0ms)
 import { configurarSistema } from '@/negocio.js';
+import { getCoreLang, buildRuta } from '@idioma';
 
 interface Props {
   idioma?: string;
@@ -12,32 +13,32 @@ interface Props {
 
 const { 
   idioma = 'es',
-  rutaTerminos = (idioma === 'en' ? (configurarSistema?.rutas?.terminos ? `/en${configurarSistema.rutas.terminos}` : '/en/terminos') : (configurarSistema?.rutas?.terminos || '/terminos')),
-  rutaPrivacidad = (idioma === 'en' ? (configurarSistema?.rutas?.privacidad ? `/en${configurarSistema.rutas.privacidad}` : '/en/privacidad') : (configurarSistema?.rutas?.privacidad || '/privacidad')),
-  rutaInicio = (idioma === 'en' ? '/en' : (configurarSistema?.rutas?.inicio || '/'))
+  rutaTerminos = buildRuta(configurarSistema?.rutas?.terminos || '/terminos', idioma),
+  rutaPrivacidad = buildRuta(configurarSistema?.rutas?.privacidad || '/privacidad', idioma),
+  rutaInicio = buildRuta('/', idioma)
 } = Astro.props;
-const esEn = idioma === 'en';
+const t = getCoreLang(idioma).redes;
 ---
 
 <footer class="redes-footer">
   <!-- Pill Promocional Discreto -->
   <div class="redes-pill-promo">
     <span class="promo-emoji">✨</span>
-    <span>{esEn ? 'Personalized & Professional Support' : 'Atención Personalizada y Puntual'}</span>
+    <span>{t.footer_promo}</span>
   </div>
 
   <!-- Enlaces Legales Mínimos -->
   <ul class="redes-links-legales">
     <li>
-      <a href={rutaTerminos}>{esEn ? 'Terms' : 'Términos'}</a>
+      <a href={rutaTerminos}>{t.terminos}</a>
     </li>
     <li class="redes-separador" aria-hidden="true">•</li>
     <li>
-      <a href={rutaPrivacidad}>{esEn ? 'Privacy' : 'Privacidad'}</a>
+      <a href={rutaPrivacidad}>{t.privacidad}</a>
     </li>
     <li class="redes-separador" aria-hidden="true">•</li>
     <li>
-      <a href={rutaInicio}>{esEn ? 'Home' : 'Inicio'}</a>
+      <a href={rutaInicio}>{t.inicio}</a>
     </li>
   </ul>
 </footer>

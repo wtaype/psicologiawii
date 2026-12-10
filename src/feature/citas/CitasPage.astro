@@ -2,6 +2,7 @@
 // src/feature/citas/CitasPage.astro
 // Flujo directo /citas en 2 columnas (.conwii 85vw), wiSelect premium, chips Sáb/Dom y ficha de especialista
 import { datosNegocio } from '@/negocio.js';
+import { getCoreLang, resolverTextoLang } from '@idioma';
 import citasCss from './citas.css?inline';
 
 interface Props {
@@ -9,19 +10,19 @@ interface Props {
 }
 
 const { idioma = 'es' } = Astro.props;
-const esEn = idioma === 'en';
+const tCitas = getCoreLang(idioma).citas;
 
 const serviciosDB = (datosNegocio.productos || []).filter((p: any) => p && (p.estado ? p.estado === 'publicado' : p.activo !== false));
 const consultaDefault = {
   id: 'consulta-psicologica',
-  nombre: esEn ? 'Psychological Consultation (First Session)' : 'Consulta de Psicología'
+  nombre: tCitas.consulta_default
 };
 
 const opcionesServicio = [
   consultaDefault,
   ...serviciosDB.map((srv: any) => ({
     id: srv.slug || srv.id,
-    nombre: typeof srv.nombre === 'object' ? (srv.nombre?.[idioma] || srv.nombre?.es || '') : (esEn ? (srv.nombreEn || srv.nombre) : srv.nombre)
+    nombre: resolverTextoLang(srv.nombre, idioma) || srv.nombreEn || srv.nombre || ''
   }))
 ];
 
@@ -52,13 +53,13 @@ const domIso = formatIso(domDate);
 const fmtDiaNum = (d: Date) => String(d.getDate()).padStart(2, '0');
 
 const quickDatesRaw = [
-  { iso: hoyIso, label: esEn ? 'Today' : 'Hoy', wk: false },
-  { iso: mananaIso, label: esEn ? 'Tomorrow' : 'Mañana', wk: false },
+  { iso: hoyIso, label: tCitas.hoy, wk: false },
+  { iso: mananaIso, label: tCitas.manana, wk: false },
   ...(pasadoIso !== sabIso && pasadoIso !== domIso
-    ? [{ iso: pasadoIso, label: esEn ? 'In 2 days' : 'Pasado', wk: false }]
+    ? [{ iso: pasadoIso, label: tCitas.pasado, wk: false }]
     : []),
-  { iso: sabIso, label: esEn ? `Sat ${fmtDiaNum(sabDate)}` : `Sábado ${fmtDiaNum(sabDate)}`, wk: true },
-  { iso: domIso, label: esEn ? `Sun ${fmtDiaNum(domDate)}` : `Domingo ${fmtDiaNum(domDate)}`, wk: true }
+  { iso: sabIso, label: `${tCitas.sab_prefijo} ${fmtDiaNum(sabDate)}`, wk: true },
+  { iso: domIso, label: `${tCitas.dom_prefijo} ${fmtDiaNum(domDate)}`, wk: true }
 ];
 const seenDates = new Set<string>();
 const quickDates = quickDatesRaw.filter(q => {
@@ -70,103 +71,16 @@ const quickDates = quickDatesRaw.filter(q => {
 const correoWorkerUrl = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com').trim().replace(/\/+$/, '');
 const wsNumero = datosNegocio.whatsappLimpio || '51960332958';
 const fotoPsicologa = datosNegocio.imgHero || '/imgwii/hero.webp';
-const bioPsicologa = esEn
-  ? (datosNegocio.raw?.identidad?.bio?.en || 'Clinical psychologist licensed by C.Ps.P. 49425. A safe, warm and confidential space to listen and guide you.')
-  : (datosNegocio.bio || 'Psicóloga clínica y colegiada por el Colegio de Psicólogos del Perú (C.Ps.P. 49425). Un espacio seguro, cercano y confidencial para acompañarte.');
+const bioPsicologa = resolverTextoLang(datosNegocio.raw?.identidad?.bio, idioma, tCitas.bio_default) || tCitas.bio_default;
 
 const horariosBloques = ['09:00', '10:30', '12:00', '15:00', '16:30', '18:00', '19:30', '20:30'];
 
-const t = esEn
-  ? {
-      badge: 'Confidential Online & In-Person',
-      titulo: 'Schedule Your Appointment',
-      subtitulo: 'Choose your consultation type, pick your date and send your details directly.',
-      sec1: '1. Consultation & Date',
-      lblServicio: 'Service / Consultation Type *',
-      searchSrv: 'Search service...',
-      lblModalidad: 'Modality *',
-      modMeet: 'Virtual · Google Meet',
-      modMeetSub: 'Confidential video call',
-      modPresencial: 'In-Person · Lima',
-      modPresencialSub: datosNegocio.distritoSede || 'Villa El Salvador',
-      lblFecha: 'Appointment Date *',
-      lblHora: 'Available Time *',
-      sec2: '2. Your Contact Details',
-      authMsg: 'Active patient session detected — saved directly to your /cliente portal.',
-      lblNombre: 'Full Name *',
-      lblEmail: 'Email Address *',
-      lblTel: 'Phone / WhatsApp *',
-      lblMensaje: 'Message or Brief Reason (optional)',
-      phNombre: 'e.g. Carla Mendoza',
-      phEmail: 'you@example.com',
-      phTel: '+51 999 888 777',
-      phMensaje: 'Tell us briefly what you want to work on...',
-      btnEnviar: 'Confirm & Send Request',
-      sending: 'Sending request...',
-      progTitle: 'Your Booking Progress',
-      step1: 'Service & Modality',
-      step2: 'Date & Time',
-      step3: 'Contact Details',
-      step4: 'Confirmation',
-      pend: 'Pending',
-      readySend: 'Ready to submit',
-      confirmed: 'Confirmed!',
-      trustEsp: `Care with ${datosNegocio.especialista} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
-      trustPriv: '100% private clinical confidentiality.',
-      espTag: 'Who will accompany you',
-      espRole: `${datosNegocio.getTitulo(idioma)} · ${datosNegocio.getGrado(idioma)} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
-      espChips: ['Psychological Consultation', 'Anxiety & Stress', 'Couples Therapy', 'Child & Teen', 'ADHD / ASD Screening'],
-      okTitle: 'Appointment Request Sent!',
-      okDesc: 'We received your schedule request and notified the clinic. You will receive confirmation shortly.',
-      btnWs: 'Notify on WhatsApp',
-      btnPrint: 'Print',
-      btnNew: 'Schedule another'
-    }
-  : {
-      badge: 'Atención Virtual y Presencial',
-      titulo: 'Agenda tu Cita',
-      subtitulo: 'Selecciona el tipo de atención, fecha disponible y envía tus datos en segundos.',
-      sec1: '1. Tipo de Atención y Horario',
-      lblServicio: 'Servicio / Especialidad *',
-      searchSrv: 'Buscar consulta o taller...',
-      lblModalidad: 'Modalidad *',
-      modMeet: 'Virtual · Google Meet',
-      modMeetSub: 'Sesión online confidencial',
-      modPresencial: 'Presencial · Lima',
-      modPresencialSub: datosNegocio.distritoSede || 'Villa El Salvador',
-      lblFecha: 'Fecha de Cita *',
-      lblHora: 'Horario Disponible *',
-      sec2: '2. Tus Datos y Mensaje',
-      authMsg: 'Sesión activa de paciente — tu cita también se guardará directo en /cliente.',
-      lblNombre: 'Nombre Completo *',
-      lblEmail: 'Correo Electrónico *',
-      lblTel: 'Teléfono / WhatsApp *',
-      lblMensaje: 'Mensaje o motivo breve (opcional)',
-      phNombre: 'Ej. Carlos Mendoza Quispe',
-      phEmail: 'correo@ejemplo.com',
-      phTel: '960332958',
-      phMensaje: 'Cuéntanos brevemente tu motivo de consulta...',
-      btnEnviar: 'Confirmar y Enviar Cita',
-      sending: 'Enviando solicitud...',
-      progTitle: 'Avance de tu Cita',
-      step1: 'Servicio y Modalidad',
-      step2: 'Fecha y Hora',
-      step3: 'Tus Datos',
-      step4: 'Confirmación',
-      pend: 'Por completar',
-      readySend: 'Listo para enviar',
-      confirmed: '¡Confirmada!',
-      trustEsp: `Atención con ${datosNegocio.especialista} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
-      trustPriv: 'Confidencialidad clínica y ética profesional.',
-      espTag: 'Tu especialista asignada',
-      espRole: `${datosNegocio.getTitulo(idioma)} · ${datosNegocio.getGrado(idioma)} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`,
-      espChips: ['Consulta de Psicología', 'Ansiedad y Estrés', 'Terapia de Pareja', 'Infantil y Adolescentes', 'Descarte TDAH / TEA'],
-      okTitle: '¡Solicitud de Cita Enviada!',
-      okDesc: 'Registramos tu fecha y avisamos al consultorio por correo. Muy pronto te confirmaremos tu enlace de atención.',
-      btnWs: 'Avisar por WhatsApp',
-      btnPrint: 'Imprimir',
-      btnNew: 'Agendar otra cita'
-    };
+const t = {
+  ...tCitas,
+  modPresencialSub: datosNegocio.distritoSede || 'Villa El Salvador',
+  trustEsp: String(tCitas.trustEsp || '').replace('{especialista}', datosNegocio.especialista).replace('{colegiatura}', datosNegocio.colegiaturaCodigo),
+  espRole: `${datosNegocio.getTitulo(idioma)} · ${datosNegocio.getGrado(idioma)} · C.Ps.P. ${datosNegocio.colegiaturaCodigo}`
+};
 ---
 
 <style is:global set:html={citasCss}></style>
@@ -338,7 +252,7 @@ const t = esEn
           <div class="citas-esp-photo-wrap">
             <img src={fotoPsicologa} alt={datosNegocio.especialista} width="92" height="92" class="citas-esp-photo" />
             <span class="citas-esp-online">
-              <i class="fa-solid fa-circle" style="font-size:5px;"></i> {esEn ? 'Available' : 'Disponible'}
+              <i class="fa-solid fa-circle" style="font-size:5px;"></i> {t.disponible}
             </span>
           </div>
           <div>

@@ -73,12 +73,12 @@ export function inicializarModuloPersonal() {
 
   // ── Sugerencias Inteligentes con @widev (wiSugerencias) ──
   const CARGOS_SUGERIDOS = [
-    'Administrador General',
-    'Técnico Despachador',
-    'Conductor Express',
-    'Supervisor de Operaciones',
-    'Atención al Cliente y Ventas',
-    'Soporte Técnico y Logística'
+    'Director Clínico',
+    'Psicólogo Clínico',
+    'Psicoterapeuta Familiar',
+    'Terapeuta Infantil y Lenguaje',
+    'Coordinador de Citas',
+    'Asistente de Consultorio'
   ];
 
   if (peModalCargo) {
@@ -189,7 +189,7 @@ export function inicializarModuloPersonal() {
 
     if (peEditNombre) peEditNombre.value = p.nombre || '';
     if (peEditApellidos) peEditApellidos.value = p.apellidos || '';
-    if (peEditCargo) peEditCargo.value = p.cargo || (p.rol === 'gestor' ? 'Gestor de Operaciones' : 'Técnico Despachador');
+    if (peEditCargo) peEditCargo.value = p.cargo || (p.rol === 'gestor' ? 'Coordinador Clínico' : 'Psicólogo Clínico');
     if (peEditRol) peEditRol.value = p.rol || 'personal';
     if (peEditDni) peEditDni.value = p.dni || '';
     if (peEditCelular) peEditCelular.value = p.celular || '';
@@ -260,7 +260,7 @@ export function inicializarModuloPersonal() {
         celular: peEditCelular?.value?.trim() || '',
         email: peEditEmail?.value?.trim() || '',
         cumpleanos,
-        cargo: peEditCargo?.value?.trim() || (rolSeleccionado === 'gestor' ? 'Gestor de Operaciones' : 'Técnico Despachador'),
+        cargo: peEditCargo?.value?.trim() || (rolSeleccionado === 'gestor' ? 'Coordinador Clínico' : 'Psicólogo Clínico'),
         fechaIngreso,
         experiencia,
         rol: rolSeleccionado,
@@ -311,7 +311,7 @@ export function inicializarModuloPersonal() {
     driversGrid.innerHTML = lista.map(p => {
       const nombre = p.nombreCompleto || `${p.nombre || ''} ${p.apellidos || ''}`.trim() || 'Colaborador';
       const avatar = p.avatar || '/smile.avif';
-      const cargo = p.cargo || (p.rol === 'gestor' ? 'Gestor de Operaciones' : 'Técnico Despachador');
+      const cargo = p.cargo || (p.rol === 'gestor' ? 'Coordinador Clínico' : 'Psicólogo Clínico');
       const estaActivo = p.activo !== false;
       const statusBadge = estaActivo
         ? `<span class="pe-status-pill disponible"><i class="fa-solid fa-circle-check" style="font-size: 9px;"></i> Habilitado/a</span>`
@@ -443,7 +443,7 @@ export function inicializarModuloPersonal() {
       return;
     }
     const nombreCompleto = `${nombre} ${apellidos}`.trim() || nombre;
-    const cargo = peModalCargo?.value?.trim() || 'Técnico Despachador';
+    const cargo = peModalCargo?.value?.trim() || 'Psicólogo Clínico';
     const dni = peModalDni?.value?.trim() || '';
     const cel = peModalCelular?.value?.trim() || '';
     const email = peModalEmail?.value?.trim() || '';
@@ -460,7 +460,7 @@ export function inicializarModuloPersonal() {
         nombre,
         apellidos,
         nombreCompleto,
-        cargo: cargo || (rol === 'gestor' ? 'Gestor de Operaciones' : 'Técnico Despachador'),
+        cargo: cargo || (rol === 'gestor' ? 'Coordinador Clínico' : 'Psicólogo Clínico'),
         dni,
         colegiatura: 'Habilitado/a',
         celular: cel,

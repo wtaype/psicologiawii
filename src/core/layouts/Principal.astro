@@ -11,7 +11,7 @@ import Whatsapp from '../componentes/Whatsapp.astro';
 import { getMeta, getJsonLd } from '../seo.js';
 import { linkweb, version } from '@wii';
 import { datosNegocio } from '@/negocio.js';
-import type { Idioma } from '../idioma/idioma';
+import { LISTA_IDIOMAS, DEFAULT_LANG, getCoreLang, getIdiomaMeta, buildRuta, resolverRutaIdioma, type Idioma } from '../idioma/idioma';
 
 import witemaCss from '../wicss/witema.css?inline';
 import appCss from '../wicss/app.css?inline';
@@ -54,6 +54,8 @@ const finalImage = customImage || meta.ogImage;
 const finalType = customType || meta.ogType;
 
 const siteOrigin = (Astro.site?.origin || datosNegocio.linkweb || linkweb).replace(/\/+$/, '');
+const idiomaMeta = getIdiomaMeta(idioma);
+const tBreadcrumbs = getCoreLang(idioma).breadcrumbs || {};
 const esHome = ruta === '/' || ruta === '/en';
 const buildAbsUrl = (path: string = '') => {
   if (!path) return siteOrigin;
@@ -62,9 +64,14 @@ const buildAbsUrl = (path: string = '') => {
   return `${siteOrigin}${p}`;
 };
 
-const hreflangEs = rutasIdioma?.es ? buildAbsUrl(rutasIdioma.es) : meta.hreflang.es;
-const hreflangEn = rutasIdioma?.en ? buildAbsUrl(rutasIdioma.en) : meta.hreflang.en;
-const hreflangDefault = rutasIdioma?.es ? buildAbsUrl(rutasIdioma.es) : meta.hreflang.default;
+const hreflangList = LISTA_IDIOMAS.map((item) => ({
+  hreflang: item.code,
+  ogLocale: item.ogLocale,
+  href: rutasIdioma?.[item.code]
+    ? buildAbsUrl(rutasIdioma[item.code])
+    : buildAbsUrl(resolverRutaIdioma(ruta, item.code))
+}));
+const hreflangDefault = hreflangList.find((x) => x.hreflang === DEFAULT_LANG)?.href || hreflangList[0]?.href || buildAbsUrl(ruta);
 const canonicalUrl = buildAbsUrl(ruta);
 const absOgImage = buildAbsUrl(finalImage);
 
@@ -96,11 +103,11 @@ const articleSchema = articleData ? {
     '@type': 'WebPage',
     '@id': canonicalUrl
   },
-  inLanguage: idioma === 'en' ? 'en-US' : 'es-PE',
+  inLanguage: idiomaMeta.htmlLang,
   keywords: Array.isArray(articleData.keywords) ? articleData.keywords.join(', ') : (articleData.keywords || finalKeywords)
 } : null;
 
-// Breadcrumbs Schema para Google SERP Navigation
+// Breadcrumbs Schema para Google SERP Navigation (artículos e internas públicas)
 const breadcrumbSchema = articleData ? {
   '@context': 'https://schema.org',
   '@type': 'BreadcrumbList',
@@ -108,20 +115,20 @@ const breadcrumbSchema = articleData ? {
     {
       '@type': 'ListItem',
       position: 1,
-      name: idioma === 'en' ? 'Home' : 'Inicio',
-      item: buildAbsUrl(idioma === 'en' ? '/en' : '/')
+      name: tBreadcrumbs.inicio || 'Inicio',
+      item: buildAbsUrl(buildRuta('/', idioma))
     },
     {
       '@type': 'ListItem',
       position: 2,
-      name: idioma === 'en' ? 'Clinical Blog' : 'Blog Clínico',
-      item: buildAbsUrl(idioma === 'en' ? '/en/blog' : '/blog')
+      name: tBreadcrumbs.blog || 'Blog Clínico',
+      item: buildAbsUrl(buildRuta('/blog', idioma))
     },
     {
       '@type': 'ListItem',
       position: 3,
-      name: articleData.categoria || (idioma === 'en' ? 'Category' : 'Categoría'),
-      item: buildAbsUrl(idioma === 'en' ? '/en/blog' : '/blog')
+      name: articleData.categoria || tBreadcrumbs.categoria || 'Categoría',
+      item: buildAbsUrl(buildRuta('/blog', idioma))
     },
     {
       '@type': 'ListItem',
@@ -130,7 +137,24 @@ const breadcrumbSchema = articleData ? {
       item: canonicalUrl
     }
   ]
-} : null;
+} : (!esHome && !noindex ? {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: tBreadcrumbs.inicio || 'Inicio',
+      item: buildAbsUrl(buildRuta('/', idioma))
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: finalTitle,
+      item: canonicalUrl
+    }
+  ]
+} : null);
 ---
 
 <!DOCTYPE html>
@@ -149,9 +173,10 @@ const breadcrumbSchema = articleData ? {
   <meta name="googlebot" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
   <meta name="thumbnail" content={meta.ogImage} />
 
-  <!-- Hreflang cruzado para SEO Internacional y Local -->
-  <link rel="alternate" hreflang="es" href={hreflangEs} />
-  <link rel="alternate" hreflang="en" href={hreflangEn} />
+  <!-- Hreflang cruzado para SEO Internacional y Local (N idiomas) -->
+  {hreflangList.map((h) => (
+    <link rel="alternate" hreflang={h.hreflang} href={h.href} />
+  ))}
   <link rel="alternate" hreflang="x-default" href={hreflangDefault} />
 
   <!-- OpenGraph y Twitter Cards Enriquecidos con Dimensiones y Alt -->
@@ -167,7 +192,9 @@ const breadcrumbSchema = articleData ? {
   <meta property="og:image:alt" content={meta.ogImageAlt || finalTitle} />
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:locale" content={meta.locale} />
-  <meta property="og:locale:alternate" content={meta.localeAlternate} />
+  {hreflangList.filter((h) => h.hreflang !== idioma).map((h) => (
+    <meta property="og:locale:alternate" content={h.ogLocale} />
+  ))}
   
   {articleData && (
     <>

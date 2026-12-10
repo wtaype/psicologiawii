@@ -31,5 +31,6 @@
   "btn_nuevo": "Send Another Message",
   "distritos_titulo": "In-Person Coverage and Online Google Meet Care",
   "mensaje_rapido_tit": "Ready to schedule your first therapy session?",
-  "mensaje_rapido_desc": "Message us directly on WhatsApp or visit our clinical office in Villa El Salvador."
+  "mensaje_rapido_desc": "Message us directly on WhatsApp or visit our clinical office in Villa El Salvador.",
+  "ws_msg": "Hello {nombre}, I would like to schedule a psychological consultation."
 }

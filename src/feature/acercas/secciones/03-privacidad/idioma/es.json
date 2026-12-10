@@ -17,5 +17,10 @@
   "seguridad_titulo": "6. Seguridad y Enfoque Local-First",
   "seguridad_desc": "Aplicamos estrictas medidas técnicas y de encriptación. Tu sesión y preferencias se gestionan prioritariamente en tu propio dispositivo (Local-First), minimizando la exposición de datos sensibles en la red.",
   "contacto_legal_titulo": "Canal Oficial para Ejercicio de Derechos ARCO",
-  "btn_enviar_solicitud": "Enviar Solicitud ARCO por Correo"
+  "btn_enviar_solicitud": "Enviar Solicitud ARCO por Correo",
+  "arco_asunto": "Solicitud de Ejercicio de Derechos ARCO - {nombre}",
+  "arco_a": "Acceso",
+  "arco_r": "Rectificación",
+  "arco_c": "Cancelación",
+  "arco_o": "Oposición"
 }

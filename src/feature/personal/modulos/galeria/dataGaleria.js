@@ -84,15 +84,8 @@ export function ordenarGaleria(arr = []) {
 export function obtenerImagenesGaleria(incluirEliminadas = false) {
   const guardadas = getls(STORAGE_KEY);
   if (guardadas && Array.isArray(guardadas) && guardadas.length > 0) {
-    // 🛡️ Detección y purga de imágenes viejas residuales (ej. imágenes de solgas / gas)
-    const tieneFotosResiduales = guardadas.some(img => 
-      (img.url && (img.url.includes('solgas') || img.url.includes('balanza') || img.url.includes('cocina'))) ||
-      (img.id && img.id.startsWith('img_solgas_'))
-    );
-
-    // Si contiene formato viejo o imágenes residuales del giro anterior, autorreparar limpiamente con las semillas oficiales
     const tieneFechasViejas = guardadas.some(img => img.fechaSubida && (img.fechaSubida.includes('Ene') || img.fechaSubida.includes('Feb')));
-    if (!tieneFechasViejas && !tieneFotosResiduales) {
+    if (!tieneFechasViejas) {
       // 🎯 Auto-actualización inteligente de semillas (pesos reales y URLs sin esperar Firestore)
       let huboCambios = false;
       const semillasMap = new Map(IMAGENES_SEMILLA.map(s => [s.id, s]));

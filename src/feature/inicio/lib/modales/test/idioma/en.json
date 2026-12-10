@@ -80,5 +80,26 @@
   "waOrientacion": "• Clinical orientation:",
   "waPregunta": "I would like to coordinate a consultation session based on this profile.",
   "waAtribucion": "*(Message received directly from your official website)*",
-  "waDespedida": "Thank you very much."
+  "waDespedida": "Thank you very much.",
+  "plantillas": {
+    "heuristica": {
+      "abrumado": "I hold what you are experiencing with deep compassion and respect. Feeling that life has presented you with so many burdens at once, until your path feels unclear, does not mean you have failed; it is the natural response of someone who has been carrying too much alone for too long.\n\nPlease remember that you are not lost and you do not need to resolve everything today. Together in session with Lic. Sofía Reynaga, we will gently untangle each burden step by step, soothing that overthinking and restoring your peace, direction, and clarity.",
+      "mascota": "I honor and deeply validate this intimate grief. The passing of a beloved pet leaves a profound stillness in your home and in your heart, because their daily presence and unconditional loyalty touched every corner of your days.\n\nYou do not have to rush your healing or hide your tears over this loss. We are here to stand by your side with immense empathy, helping you navigate this journey and gently heal your heart at your own pace.",
+      "duelo": "I stand with your sorrow with the utmost gentleness and respect. Saying goodbye to someone you loved so dearly leaves a deep ache in the chest, especially when memories of their shared companionship return in everyday moments.\n\nAllow yourself to experience this grief without pressure to quickly recover after this loss. We are here to support you with boundless empathy, helping you process this departure and find peace once more.",
+      "pareja": "I recognize how painful it is to experience the end of a meaningful bond. Navigating a relationship breakup shakes your deepest sense of emotional safety, bringing repetitive worry and deep uncertainty about the future.\n\nAs dark as this chapter may feel, this pain is not your permanent destination. With evidence-based tools, we will help you heal emotional wounds, rebuild confidence, and regain total serenity.",
+      "trabajo": "I value your honesty in recognizing this boundary. Chronic work burnout and non-stop pressure are never signs of weakness; they are your nervous system's urgent signal after giving far more than is sustainably possible.\n\nYour mental peace and vitality belong at the forefront. Together, we will build protective boundaries and restful routines so you can recharge your strength and enjoy life again."
+    },
+    "emociones": {
+      "triste": "I recognize how heavy daily routines become when sadness sets in. Living with persistent sadness or discouragement makes even simple tasks feel overwhelming, as if carrying an invisible weight upon your shoulders.\n\nPlease know you never have to pretend you are fine or face this sadness alone. Together in therapy with Lic. Sofía Reynaga, we will take gentle steps to lift this heavy weight, transforming that discouragement into lasting relief, motivation, and well-being.",
+      "agotado": "I honor the accumulated weariness you have been carrying. Reaching severe mental exhaustion is the natural consequence of shouldering endless pressures and quiet battles without a genuine pause.\n\nIt is completely valid to stop and allow yourself to receive dedicated care. Here you will find a sanctuary of calm and practical tools to silence the mental pressure, release the weight of exhaustion, and recharge your inner vitality.",
+      "perdida": "I hold your grief tenderly in the face of such a meaningful absence. Experiencing the loss of someone or something vital alters your world, awakening echoes of treasured moments and irreplaceable companionship.\n\nYou do not have to force a smile or walk this path of loss alone. We are here to stand beside you with unconditional empathy, helping you heal the pain of losing someone so meaningful and gradually rediscover peace and comfort on your journey.",
+      "sobrepensar": "I recognize how deeply tiring it is when your mind cannot find the pause button. Relentless overthinking and anxiety trigger an exhausting cycle of worry, where your thoughts constantly anticipate worst-case scenarios.\n\nPlease know with total clarity that there is a proven path to quiet this mental noise. With evidence-based cognitive tools, we will help you break free from repetitive thoughts and return clarity, control, and peace to your daily life.",
+      "default": "I hold immense appreciation for your courage in opening this space of honesty. Every emotion you experience deserves attentive listening, free from judgment, wrapped in compassionate therapeutic care.\n\nYou do not have to navigate this journey alone. Therapy offers the safe haven and practical guidance you need to find clarity, comfort, and lasting peace."
+    },
+    "paciente_default": "Patient",
+    "malestar_default": "Emotional distress",
+    "derivacion_titulo": "Orientation Profile for {nombre}",
+    "derivacion_enfoque": "Integrative Cognitive Behavioral & Empathic Support",
+    "derivacion_sintesis": "The patient expresses feeling {emocion}, seeking an empathetic, confidential space to process their current challenges with Lic. Sofía Reynaga."
+  }
 }

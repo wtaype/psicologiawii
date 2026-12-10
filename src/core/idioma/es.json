@@ -27,10 +27,23 @@
     "sticky_test": "Me siento triste",
     "sticky_pedir": "WhatsApp",
     "ir_tienda_publica": "Ir al Inicio",
-    "inicio_titulo": "Consultorio Psicológico América"
+    "inicio_titulo": "Consultorio Psicológico América",
+    "agendar_titulo": "Agendar Cita Online",
+    "idioma_titulo": "Cambiar idioma",
+    "ws_orientacion": "Hola Lic. Sofía, me gustaría recibir orientación sobre qué servicio psicológico es el más adecuado para mi caso."
   },
   "footer": {
     "bio": "Consultorio Psicológico América. Atención clínica profesional con rigor científico y calidez humana. Especialistas en psicoterapia individual, pareja, familia, descarte TDAH/TEA y talleres de desarrollo integral.",
+    "institucional_titulo": "Páginas Oficiales",
+    "enlaces": {
+      "acerca": "Nosotros",
+      "terminos": "Términos del Servicio",
+      "privacidad": "Política de Privacidad",
+      "cookies": "Política de Cookies",
+      "contacto": "Contacto y Sede",
+      "redes": "Canales y Redes",
+      "feedback": "Feedback y Sugerencias"
+    },
     "cobertura_titulo": "Nuestras Sedes de Atención",
     "pagos_titulo": "Medios de Pago y Horarios",
     "pagos_desc": "Aceptamos los siguientes medios de pago para tus consultas y paquetes:",
@@ -41,10 +54,170 @@
     "pago_efectivo": "EFECTIVO",
     "reclamos_titulo": "Libro de Reclamaciones",
     "reclamos_desc": "Conforme a lo establecido por el Código de Protección y Defensa del Consumidor de INDECOPI.",
+    "reclamos_abrir": "Abrir Libro de Reclamaciones Virtual",
+    "reclamos_conforme": "Libro Virtual 100% Conforme",
     "derechos": "Todos los derechos reservados.",
     "desarrollo": "Desarrollado con alta velocidad por",
     "delivery_central": "Central de Citas:",
+    "llamar_central": "Llamar a Central",
     "volver_arriba": "Volver arriba"
+  },
+  "whatsapp": {
+    "accesos_rapidos": "Accesos rápidos",
+    "volver_arriba": "Volver arriba",
+    "consultar_wsp": "Consultar por WhatsApp",
+    "ws_consulta": "Hola Lic. Sofía, me gustaría recibir orientación para agendar una consulta."
+  },
+  "breadcrumbs": {
+    "inicio": "Inicio",
+    "blog": "Blog Clínico",
+    "noticias": "Noticias y Campañas",
+    "citas": "Agendar Cita",
+    "categoria": "Categoría"
+  },
+  "rutas_seo": {
+    "noticias": {
+      "titulo": "Noticias y Novedades Clínicas",
+      "desc": "Campañas de salud mental, talleres vivenciales y comunicados recientes en Consultorio Psicológico América.",
+      "keywords": "noticias psicología, campañas salud mental Lima, talleres emocionales, consultorio psicológico américa"
+    },
+    "blog": {
+      "titulo": "Blog Clínico & Guías de Bienestar",
+      "desc": "Artículos de psicología clínica basados en evidencia sobre ansiedad, terapia de pareja, crianza y bienestar emocional.",
+      "keywords": "blog psicología clínica, guías ansiedad, terapia de pareja, salud mental Lima"
+    },
+    "citas": {
+      "titulo": "Agendar Cita Psicológica",
+      "desc": "Agenda tu sesión psicológica presencial en Villa El Salvador, Lima u online por Google Meet de forma rápida y confidencial.",
+      "keywords": "agendar cita psicólogo, consulta psicológica online, psicóloga Villa El Salvador, terapia Meet"
+    },
+    "redes": {
+      "titulo": "Redes Oficiales & Enlaces Directos",
+      "desc": "Conecta con Consultorio Psicológico América en WhatsApp, Instagram, YouTube, TikTok y reserva tu sesión en un clic.",
+      "keywords": "redes consultorio psicológico américa, whatsapp psicóloga, contacto directo salud mental"
+    },
+    "acerca": {
+      "titulo": "Sobre Nosotros & Especialista",
+      "desc": "Conoce a la Lic. Sofía Reynaga Pachas (C.Ps.P. 49425), formación USP y enfoque clínico humano en Consultorio Psicológico América.",
+      "keywords": "Lic. Sofia Reynaga Pachas, psicóloga colegiada CPsP 49425, consultorio psicológico Lima"
+    },
+    "contacto": {
+      "titulo": "Contacto, Sedes y Horarios",
+      "desc": "Ubica nuestras sedes en Villa El Salvador, Lima, revisa horarios de atención y comunícate directamente con nuestro equipo.",
+      "keywords": "contacto psicóloga Lima, sede Villa El Salvador, horarios atención psicológica"
+    },
+    "feedback": {
+      "titulo": "Opiniones y Mejora Continua",
+      "desc": "Comparte tu experiencia y ayúdanos a seguir brindando un acompañamiento psicológico cálido y de excelencia.",
+      "keywords": "opiniones pacientes psicología, feedback consultorio psicológico américa"
+    },
+    "terminos": {
+      "titulo": "Términos y Condiciones de Atención",
+      "desc": "Condiciones de reserva, reprogramación y atención psicológica presencial y virtual en Consultorio Psicológico América.",
+      "keywords": "términos y condiciones consulta psicológica, políticas atención"
+    },
+    "privacidad": {
+      "titulo": "Política de Privacidad y Confidencialidad",
+      "desc": "Conoce cómo protegemos tus datos personales y el secreto profesional clínico conforme a la normativa vigente.",
+      "keywords": "privacidad historia clínica, confidencialidad psicológica, protección datos"
+    },
+    "cookies": {
+      "titulo": "Política de Cookies y Preferencias",
+      "desc": "Información transparente sobre el almacenamiento técnico de preferencias de idioma, tema y sesión segura.",
+      "keywords": "política de cookies, preferencias sitio web consultorio"
+    },
+    "libro-reclamaciones": {
+      "titulo": "Libro de Reclamaciones Virtual",
+      "desc": "Canal oficial conforme a INDECOPI para registrar consultas, quejas o reclamos con atención prioritaria.",
+      "keywords": "libro de reclamaciones virtual, atención al paciente"
+    }
+  },
+  "citas": {
+    "consulta_default": "Consulta de Psicología",
+    "hoy": "Hoy",
+    "manana": "Mañana",
+    "pasado": "Pasado",
+    "sab_prefijo": "Sábado",
+    "dom_prefijo": "Domingo",
+    "disponible": "Disponible",
+    "bio_default": "Psicóloga clínica y colegiada por el Colegio de Psicólogos del Perú (C.Ps.P. 49425). Un espacio seguro, cercano y confidencial para acompañarte.",
+    "badge": "Atención Virtual y Presencial",
+    "titulo": "Agenda tu Cita",
+    "subtitulo": "Selecciona el tipo de atención, fecha disponible y envía tus datos en segundos.",
+    "sec1": "1. Tipo de Atención y Horario",
+    "lblServicio": "Servicio / Especialidad *",
+    "searchSrv": "Buscar consulta o taller...",
+    "lblModalidad": "Modalidad *",
+    "modMeet": "Virtual · Google Meet",
+    "modMeetSub": "Sesión online confidencial",
+    "modPresencial": "Presencial · Lima",
+    "lblFecha": "Fecha de Cita *",
+    "lblHora": "Horario Disponible *",
+    "sec2": "2. Tus Datos y Mensaje",
+    "authMsg": "Sesión activa de paciente — tu cita también se guardará directo en /cliente.",
+    "lblNombre": "Nombre Completo *",
+    "lblEmail": "Correo Electrónico *",
+    "lblTel": "Teléfono / WhatsApp *",
+    "lblMensaje": "Mensaje o motivo breve (opcional)",
+    "phNombre": "Ej. Carlos Mendoza Quispe",
+    "phEmail": "correo@ejemplo.com",
+    "phTel": "960332958",
+    "phMensaje": "Cuéntanos brevemente tu motivo de consulta...",
+    "btnEnviar": "Confirmar y Enviar Cita",
+    "sending": "Enviando solicitud...",
+    "progTitle": "Avance de tu Cita",
+    "step1": "Servicio y Modalidad",
+    "step2": "Fecha y Hora",
+    "step3": "Tus Datos",
+    "step4": "Confirmación",
+    "pend": "Por completar",
+    "readySend": "Listo para enviar",
+    "confirmed": "¡Confirmada!",
+    "trustEsp": "Atención con {especialista} · C.Ps.P. {colegiatura}",
+    "trustPriv": "Confidencialidad clínica y ética profesional.",
+    "espTag": "Tu especialista asignada",
+    "espChips": ["Consulta de Psicología", "Ansiedad y Estrés", "Terapia de Pareja", "Infantil y Adolescentes", "Descarte TDAH / TEA"],
+    "okTitle": "¡Solicitud de Cita Enviada!",
+    "okDesc": "Registramos tu fecha y avisamos al consultorio por correo. Muy pronto te confirmaremos tu enlace de atención.",
+    "btnWs": "Avisar por WhatsApp",
+    "btnPrint": "Imprimir",
+    "btnNew": "Agendar otra cita"
+  },
+  "redes": {
+    "titulo_prefix": "Redes Oficiales y Enlaces Directos",
+    "titulo_sufijo_default": "Redes Oficiales · {nombre} | Enlaces",
+    "desc_tpl": "Canales verificados y enlaces oficiales de {nombre}.",
+    "copiar": "Copiar enlace",
+    "copiado": "¡Enlace copiado al portapapeles!",
+    "oficial": "OFICIAL",
+    "footer_promo": "Atención Personalizada y Puntual",
+    "terminos": "Términos",
+    "privacidad": "Privacidad",
+    "inicio": "Inicio",
+    "enlaces_aria": "Enlaces oficiales",
+    "canal_oficial": "Canal oficial",
+    "ws_default": "¡Hola! Te contacto desde tu página oficial.",
+    "subtitulos": {
+      "whatsapp": "Atención directa y consultas",
+      "linkedin": "Trayectoria y perfil profesional",
+      "web": "Portal corporativo y sedes",
+      "facebook": "Página oficial y comunidad",
+      "instagram": "Historias, fotos y actualidad",
+      "tiktok": "Videos informativos y tips",
+      "youtube": "Canal de contenido y tutoriales",
+      "twitter": "Comunicados y noticias"
+    },
+    "badges": {
+      "Directo": "Directo",
+      "Profesional": "Profesional",
+      "Portal Web": "Portal Web",
+      "Página": "Página",
+      "Social": "Social",
+      "Videos": "Videos",
+      "Canal": "Canal",
+      "Noticias": "Noticias",
+      "Oficial": "Oficial"
+    }
   },
   "sistema": {
     "cargando": "Cargando...",

@@ -22,7 +22,10 @@ export const serviciosSemilla = [
       "es": "45 - 60 min",
       "en": "45 - 60 mins"
     },
-    "enfoque": "Cognitivo Conductual / ACT",
+    "enfoque": {
+      "es": "Cognitivo Conductual / ACT",
+      "en": "Cognitive Behavioral / ACT"
+    },
     "publico": {
       "es": "Adolescentes y Adultos",
       "en": "Teens and Adults"
@@ -76,7 +79,10 @@ export const serviciosSemilla = [
       "es": "60 min",
       "en": "60 mins"
     },
-    "enfoque": "Sistémico y Humanista",
+    "enfoque": {
+      "es": "Sistémico y Humanista",
+      "en": "Systemic & Humanistic"
+    },
     "publico": {
       "es": "Parejas y Vínculos Afectivos",
       "en": "Couples & Relationships"
@@ -130,7 +136,10 @@ export const serviciosSemilla = [
       "es": "60 min",
       "en": "60 mins"
     },
-    "enfoque": "Sistémico Estructural",
+    "enfoque": {
+      "es": "Sistémico Estructural",
+      "en": "Structural Systemic"
+    },
     "publico": {
       "es": "Familias, Padres e Hijos",
       "en": "Families, Parents & Youth"
@@ -184,7 +193,10 @@ export const serviciosSemilla = [
       "es": "45 min",
       "en": "45 mins"
     },
-    "enfoque": "Conductual & Terapia del Juego",
+    "enfoque": {
+      "es": "Conductual & Terapia del Juego",
+      "en": "Behavioral & Play Therapy"
+    },
     "publico": {
       "es": "Niños de 3 a 12 años",
       "en": "Children aged 3 to 12"
@@ -238,7 +250,10 @@ export const serviciosSemilla = [
       "es": "45 min",
       "en": "45 mins"
     },
-    "enfoque": "Psicopedagógico & Neurodesarrollo",
+    "enfoque": {
+      "es": "Psicopedagógico & Neurodesarrollo",
+      "en": "Psychopedagogical & Neurodevelopmental"
+    },
     "publico": {
       "es": "Niños y Escolares",
       "en": "Children & School Students"
@@ -292,7 +307,10 @@ export const serviciosSemilla = [
       "es": "Batería Completa (4 a 5 sesiones)",
       "en": "Full Battery (4 to 5 sessions)"
     },
-    "enfoque": "Evaluación Neurocognitiva & Diagnóstica",
+    "enfoque": {
+      "es": "Evaluación Neurocognitiva & Diagnóstica",
+      "en": "Neurocognitive & Diagnostic Assessment"
+    },
     "publico": {
       "es": "Niños, Adolescentes y Adultos",
       "en": "Children, Teens & Adults"
@@ -346,7 +364,10 @@ export const serviciosSemilla = [
       "es": "4 Sesiones (90 min c/u)",
       "en": "4 Sessions (90 mins each)"
     },
-    "enfoque": "Vivencial & Entrenamiento Asertivo",
+    "enfoque": {
+      "es": "Vivencial & Entrenamiento Asertivo",
+      "en": "Experiential & Assertiveness Training"
+    },
     "publico": {
       "es": "Púberes y Adolescentes",
       "en": "Pre-teens & Adolescents"
@@ -400,7 +421,10 @@ export const serviciosSemilla = [
       "es": "4 Sesiones (90 min c/u)",
       "en": "4 Sessions (90 mins each)"
     },
-    "enfoque": "Psicoterapéutico & Humanista",
+    "enfoque": {
+      "es": "Psicoterapéutico & Humanista",
+      "en": "Psychotherapeutic & Humanistic"
+    },
     "publico": {
       "es": "Adolescentes y Jóvenes",
       "en": "Teens & Young Adults"
@@ -454,7 +478,10 @@ export const serviciosSemilla = [
       "es": "4 Sesiones (75 min c/u)",
       "en": "4 Sessions (75 mins each)"
     },
-    "enfoque": "Cognitivo Conductual & Mindfulness Lúdico",
+    "enfoque": {
+      "es": "Cognitivo Conductual & Mindfulness Lúdico",
+      "en": "CBT & Playful Mindfulness"
+    },
     "publico": {
       "es": "Niños y Púberes",
       "en": "Children & Pre-teens"
@@ -508,7 +535,10 @@ export const serviciosSemilla = [
       "es": "4 Sesiones (90 min c/u)",
       "en": "4 Sessions (90 mins each)"
     },
-    "enfoque": "Arteterapia & Psicodrama",
+    "enfoque": {
+      "es": "Arteterapia & Psicodrama",
+      "en": "Art Therapy & Psychodrama"
+    },
     "publico": {
       "es": "Niños y Adolescentes",
       "en": "Children & Teens"
@@ -562,7 +592,10 @@ export const serviciosSemilla = [
       "es": "4 Sesiones (90 min c/u)",
       "en": "4 Sessions (90 mins each)"
     },
-    "enfoque": "Comunicación Asertiva & Liderazgo Juvenil",
+    "enfoque": {
+      "es": "Comunicación Asertiva & Liderazgo Juvenil",
+      "en": "Assertive Communication & Youth Leadership"
+    },
     "publico": {
       "es": "Adolescentes y Jóvenes",
       "en": "Teens & Young Adults"
@@ -616,7 +649,10 @@ export const serviciosSemilla = [
       "es": "Módulo Completo (2 Sesiones + Test)",
       "en": "Full Module (2 Sessions + Tests)"
     },
-    "enfoque": "Psicología Vocacional & Proyecto de Vida",
+    "enfoque": {
+      "es": "Psicología Vocacional & Proyecto de Vida",
+      "en": "Vocational Psychology & Life Planning"
+    },
     "publico": {
       "es": "Escolares y Jóvenes",
       "en": "High School Students & Youth"

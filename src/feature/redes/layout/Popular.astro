@@ -3,6 +3,7 @@
 // Layout Maestro Independiente para el Feature Redes (Bio-Link / Linktree)
 // 100% en Español, Cero Header institucional, Cero Footer institucional, Cero Dependencias pesadas
 import { datosNegocio } from '@/negocio.js';
+import { getCoreLang, getIdiomaMeta, buildRuta } from '@idioma';
 import witemaCss from '@core/wicss/witema.css?inline';
 import redesCss from '../redes.css?inline';
 
@@ -18,15 +19,16 @@ const {
   negocioOverride = null
 } = Astro.props;
 
+const tRedes = getCoreLang(idioma).redes;
+const idiomaMeta = getIdiomaMeta(idioma);
 const negocioActivo = negocioOverride || datosNegocio;
-const titulo = Astro.props.titulo || `Redes Oficiales · ${negocioActivo.nombre} | Enlaces`;
-const descripcion = Astro.props.descripcion || negocioActivo.subtitulo || `Canales verificados y enlaces oficiales de ${negocioActivo.nombre}.`;
+const titulo = Astro.props.titulo || String(tRedes.titulo_sufijo_default || '').replace('{nombre}', negocioActivo.nombre);
+const descripcion = Astro.props.descripcion || negocioActivo.subtitulo || String(tRedes.desc_tpl || '').replace('{nombre}', negocioActivo.nombre);
 
 const webUrl = negocioActivo.redes?.web || '';
 const siteUrl = Astro.site?.toString().replace(/\/$/, '') || (webUrl ? (webUrl.startsWith('http') ? webUrl : `https://${webUrl}`) : '');
-const canonical = siteUrl 
-  ? (idioma === 'en' ? `${siteUrl}/en/redes` : `${siteUrl}/redes`) 
-  : (idioma === 'en' ? '/en/redes' : '/redes');
+const rutaRedes = buildRuta('/redes', idioma);
+const canonical = siteUrl ? `${siteUrl}${rutaRedes}` : rutaRedes;
 
 const ogImgRel = negocioActivo.fotoEspecialista || negocioActivo.identidad?.imagenSede || negocioActivo.hero?.imagen || negocioActivo.logo || '/imgwii/hero.webp';
 const ogImage = ogImgRel.startsWith('http') ? ogImgRel : (siteUrl ? `${siteUrl}${ogImgRel.startsWith('/') ? '' : '/'}${ogImgRel}` : ogImgRel);
@@ -52,7 +54,7 @@ const ogImage = ogImgRel.startsWith('http') ? ogImgRel : (siteUrl ? `${siteUrl}$
   <meta property="og:description" content={descripcion} />
   <meta property="og:image" content={ogImage} />
   <meta property="og:url" content={canonical} />
-  <meta property="og:locale" content={idioma === 'en' ? 'en_US' : 'es_PE'} />
+  <meta property="og:locale" content={idiomaMeta.ogLocale} />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />

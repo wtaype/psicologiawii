@@ -1,6 +1,6 @@
 ---
 // src/feature/acercas/secciones/01-acerca/Acerca.astro
-// Sección 01: Acerca de Nosotros · Autoridad Histórica de 26 Años en Surquillo
+// Sección 01: Acerca de Nosotros · Trayectoria Clínica y Valores · Villa El Salvador
 import { datosNegocio } from '@/negocio.js';
 import { getFeatureLang } from '@idioma';
 import AcercasHeader from '../../componentes/AcercasHeader.astro';
@@ -24,9 +24,9 @@ const telLimpio = datosNegocio.telefonoLimpio;
 const telMostrado = datosNegocio.telefonoMostrado || datosNegocio.telefono;
 const wsNumero = datosNegocio.whatsapp;
 const wsMsg = encodeURIComponent(
-  idioma === 'en'
-    ? `Hello ${datosNegocio.nombre}, I would like to learn more about your psychological therapy and consultation services.`
-    : `Hola ${datosNegocio.nombre}, deseo solicitar información sobre sus servicios de atención psicológica y consultas clínicas.`
+  (t.ws_msg || '').replace('{nombre}', datosNegocio.nombre)
+
+
 );
 const wsLink = `https://wa.me/${wsNumero}?text=${wsMsg}`;
 ---
@@ -61,15 +61,15 @@ const wsLink = `https://wa.me/${wsNumero}?text=${wsMsg}`;
         <div class="acerca-stats-row">
           <div class="acerca-stat-card">
             <div class="acerca-stat-num">+{anos}</div>
-            <div class="acerca-stat-label">{idioma === 'en' ? 'Years of Clinical Practice' : 'Años de Experiencia'}</div>
+            <div class="acerca-stat-label">{t.stat_anos_label}</div>
           </div>
           <div class="acerca-stat-card">
             <div class="acerca-stat-num">+450</div>
-            <div class="acerca-stat-label">{idioma === 'en' ? 'Supported Patients' : 'Pacientes Atendidos'}</div>
+            <div class="acerca-stat-label">{t.stat_pacientes_label}</div>
           </div>
           <div class="acerca-stat-card">
             <div class="acerca-stat-num">100%</div>
-            <div class="acerca-stat-label">{idioma === 'en' ? 'Ethical Confidentiality' : 'Confidencialidad y Ética'}</div>
+            <div class="acerca-stat-label">{t.stat_etica_label}</div>
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@
 // 100% Desacoplado: Orden y canales desde configurar.js + Firestore vivo
 import RedesCard from './RedesCard.astro';
 import { datosNegocio, getCanalesRedes } from '@/negocio.js';
+import { getCoreLang, buildRuta } from '@idioma';
 
 interface Props {
   idioma?: string;
@@ -12,14 +13,14 @@ interface Props {
 }
 
 const { idioma = 'es', negocioOverride = null, redesOverride = null } = Astro.props;
-const esEn = idioma === 'en';
+const tRedes = getCoreLang(idioma).redes;
 
 const negocioActivo = negocioOverride || datosNegocio;
 const redes = redesOverride || negocioActivo.redes || {};
 const wsNumero = negocioActivo.whatsappLimpio || negocioActivo.whatsapp || '';
 const wsMensaje = negocioActivo.getWhatsappMensaje 
   ? negocioActivo.getWhatsappMensaje(idioma) 
-  : (negocioActivo.whatsappMensaje || '¡Hola! Te contacto desde tu página oficial.');
+  : (negocioActivo.whatsappMensaje || tRedes.ws_default);
 const webUrl = redes.web || redes.webOficial || '/';
 
 function normalizarUrlRed(urlOrHandle = '', tipo = '') {
@@ -46,7 +47,7 @@ function resolverUrl(id) {
     case 'whatsapp':
       return redes.canalWhatsapp || (wsNumero ? `https://wa.me/${wsNumero}?text=${encodeURIComponent(wsMensaje)}` : '');
     case 'web':
-      return webUrl && webUrl !== '/' ? (webUrl.startsWith('http') ? webUrl : `https://${webUrl}`) : (esEn ? '/en' : '/');
+      return webUrl && webUrl !== '/' ? (webUrl.startsWith('http') ? webUrl : `https://${webUrl}`) : buildRuta('/', idioma);
     case 'linkedin':
       return normalizarUrlRed(redes.linkedin || redes.linkedinUser, 'linkedin');
     case 'facebook':
@@ -64,28 +65,8 @@ function resolverUrl(id) {
   }
 }
 
-const subtitulos = {
-  whatsapp: esEn ? 'Direct assistance & inquiries' : 'Atención directa y consultas',
-  linkedin: esEn ? 'Professional career & profile' : 'Trayectoria y perfil profesional',
-  web: esEn ? 'Official corporate portal' : 'Portal corporativo y sedes',
-  facebook: esEn ? 'Official page & community' : 'Página oficial y comunidad',
-  instagram: esEn ? 'Stories, photos & updates' : 'Historias, fotos y actualidad',
-  tiktok: esEn ? 'Short videos & insights' : 'Videos informativos y tips',
-  youtube: esEn ? 'Content channel & tutorials' : 'Canal de contenido y tutoriales',
-  twitter: esEn ? 'Announcements & updates' : 'Comunicados y noticias'
-};
-
-const badgesEn = {
-  Directo: 'Direct',
-  Profesional: 'Career',
-  'Portal Web': 'Web Portal',
-  Página: 'Page',
-  Social: 'Social',
-  Videos: 'Videos',
-  Canal: 'Channel',
-  Noticias: 'News',
-  Oficial: 'Official'
-};
+const subtitulos = tRedes.subtitulos || {};
+const badgesMap = tRedes.badges || {};
 
 // 1. Obtener canales maestros configurados en configurar.js
 const canalesMaestros = getCanalesRedes();
@@ -93,15 +74,15 @@ const canalesMaestros = getCanalesRedes();
 // 2. Resolver URLs y visibilidad Smart Render
 const listaCanales = canalesMaestros.map(c => {
   const href = resolverUrl(c.id);
-  const esWebInterna = c.id === 'web' && (href === '/' || href === '/en' || href === '/en/');
+  const esWebInterna = c.id === 'web' && (href === '/' || href === buildRuta('/', idioma) || href === `${buildRuta('/', idioma)}/`);
   const tieneContenido = Boolean(href && (!esWebInterna || redes.web));
 
   return {
     id: c.id,
     icono: c.icono,
     titulo: c.nombre,
-    subtitulo: subtitulos[c.id] || (esEn ? 'Official channel' : 'Canal oficial'),
-    badge: esEn ? (badgesEn[c.badge] || c.badge) : c.badge,
+    subtitulo: subtitulos[c.id] || tRedes.canal_oficial,
+    badge: badgesMap[c.badge] || c.badge,
     href: href || '#',
     target: (c.id === 'web' && esWebInterna) ? '_self' : '_blank',
     dataNegocioWs: c.id === 'whatsapp' && !redes.canalWhatsapp && Boolean(wsNumero),
@@ -125,7 +106,7 @@ if (ordenCustom.length > 0) {
 }
 ---
 
-<div class="redes-lista" role="navigation" aria-label={esEn ? 'Official links' : 'Enlaces oficiales'}>
+<div class="redes-lista" role="navigation" aria-label={tRedes.enlaces_aria}>
   {canalesOrdenados.map((canal) => (
     <RedesCard
       href={canal.href}

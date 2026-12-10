@@ -111,6 +111,13 @@ const siteUrl = process.env.CF_PAGES_URL || process.env.PUBLIC_SITE_URL || linkw
 export default defineConfig({
   site: siteUrl,
   base: '/',
+  i18n: {
+    defaultLocale: 'es',
+    locales: ['es', 'en'],
+    routing: {
+      prefixDefaultLocale: false
+    }
+  },
   prefetch: true,
   compressHTML: true,
   devToolbar: { enabled: false },
@@ -157,6 +164,13 @@ export default defineConfig({
 
   integrations: [
     sitemap({
+      i18n: {
+        defaultLocale: 'es',
+        locales: {
+          es: 'es-PE',
+          en: 'en-US'
+        }
+      },
       filter: (page) => !['/personal', '/cliente', '/login', '/404'].some((x) => page.includes(x)),
       serialize(item) {
         item.lastmod = new Date().toISOString().split('T')[0];
@@ -173,6 +187,25 @@ export default defineConfig({
           const f = new URL('sitemap-0.xml', dir);
           const t = new URL('sitemap.xml', dir);
           if (fs.existsSync(f)) fs.copyFileSync(f, t);
+          const nfIdx = new URL('404/index.html', dir);
+          const nfHtml = new URL('404.html', dir);
+          if (fs.existsSync(nfIdx)) fs.copyFileSync(nfIdx, nfHtml);
+
+          const origin = String(siteUrl || linkweb).replace(/\/+$/, '');
+          const robotsTxt = [
+            'User-agent: *',
+            'Allow: /',
+            'Disallow: /personal/',
+            'Disallow: /cliente/',
+            'Disallow: /login/',
+            'Disallow: /en/login/',
+            'Disallow: /api/',
+            '',
+            `Sitemap: ${origin}/sitemap-index.xml`,
+            `Sitemap: ${origin}/sitemap.xml`,
+            ''
+          ].join('\n');
+          fs.writeFileSync(new URL('robots.txt', dir), robotsTxt, 'utf8');
         }
       }
     }

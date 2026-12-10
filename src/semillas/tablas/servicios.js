@@ -178,7 +178,7 @@ export function armarServiciosDesdeFilas(rows = []) {
       nombre: mapOf('nombre'),
       descripcion: mapOf('descripcion'),
       duracion: mapOf('duracion'),
-      enfoque: esRow.enfoque || '',
+      enfoque: mapOf('enfoque'),
       publico: mapOf('publico'),
       modalidad: mapOf('modalidad'),
       badge: mapOf('badge'),
@@ -227,7 +227,7 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
     const langId = String(item.langId || (slug ? `srv_${slug}` : '')).trim();
     const langs = item.lang && typeof item.nombre === 'string'
       ? [String(item.lang).trim().toLowerCase()]
-      : detectarIdiomas(item, [item.nombre, item.descripcion]);
+      : detectarIdiomas(item, [item.nombre, item.descripcion, item.enfoque]);
 
     let servicioId = String(item.servicioId || codePorGrupo.get(slug) || codePorGrupo.get(langId) || '').trim();
     if (!servicioId) {
@@ -266,7 +266,7 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
         nombre: String(pickLang(item.nombre, lang, '') || pickLang(item.nombre, 'es', '')),
         descripcion: String(pickLang(item.descripcion, lang, '') || pickLang(item.descripcion, 'es', '')),
         duracion: String(pickLang(item.duracion, lang, '') || '50 min'),
-        enfoque: String(item.enfoque || ''),
+        enfoque: String(pickLang(item.enfoque, lang, '') || pickLang(item.enfoque, 'es', '')),
         publico: String(pickLang(item.publico, lang, '') || ''),
         modalidad: String(pickLang(item.modalidad, lang, '') || ''),
         badge: String(pickLang(item.badge, lang, '') || ''),

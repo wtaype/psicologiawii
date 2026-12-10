@@ -3,7 +3,7 @@
 // Header principal con autenticación y agendamiento · Consultorio Psicológico América
 import { datosNegocio } from '@/negocio.js';
 import { app as appNombre, linkweb } from '@wii';
-import { getI18n, IDIOMAS, buildRuta, type Idioma } from '../idioma/idioma';
+import { getCoreLang, LISTA_IDIOMAS, buildRuta, limpiarPrefijoIdioma, type Idioma } from '../idioma/idioma';
 
 interface Props {
   idioma?: Idioma;
@@ -12,32 +12,15 @@ interface Props {
 }
 
 const { idioma = 'es', ruta = '/', rutasIdioma } = Astro.props;
-const t = getI18n(idioma).nav;
+const t = getCoreLang(idioma).nav;
 const esPersonal = ruta === '/personal';
 const esCliente = ruta === '/cliente';
 
-// Extraer ruta base canónica sin prefijos de idioma existentes
-let rutaBase = (ruta || '/').replace(/\/$/, '') || '/';
-for (const code of Object.keys(IDIOMAS)) {
-  if (rutaBase === `/${code}`) {
-    rutaBase = '/';
-    break;
-  }
-  if (rutaBase.startsWith(`/${code}/`)) {
-    rutaBase = rutaBase.slice(code.length + 1) || '/';
-    break;
-  }
-}
-
+const rutaBase = limpiarPrefijoIdioma(ruta);
 const urlInicio = buildRuta('/', idioma);
-const navPrefix = (ruta === '/' || ruta === '/en') ? '' : urlInicio;
+const navPrefix = rutaBase === '/' ? '' : urlInicio;
 const wsNumeroHeader = datosNegocio.whatsappLimpio || '51960332958';
-const wsMsgHeader = encodeURIComponent(
-  idioma === 'en'
-    ? 'Hello Lic. Sofia, I would like guidance on which psychological service is most suitable for my case.'
-    : 'Hola Lic. Sofía, me gustaría recibir orientación sobre qué servicio psicológico es el más adecuado para mi caso.'
-);
-const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${wsMsgHeader}`;
+const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${encodeURIComponent(t.ws_orientacion || '')}`;
 ---
 
 <header class="header-main">
@@ -104,16 +87,17 @@ const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${wsMsgHeader}`
     <div class="header-actions-row">
       
       <!-- Switcher Dinámico de Idiomas (Escalable para N idiomas) -->
-      <div class="header-pill-group" title="Idioma / Language">
-        {Object.entries(IDIOMAS).map(([code, info]) => {
-          const hrefDestino = (rutasIdioma && rutasIdioma[code]) ? rutasIdioma[code] : buildRuta(rutaBase, code);
+      <div class="header-pill-group" title={t.idioma_titulo || 'Idioma / Language'}>
+        {LISTA_IDIOMAS.map((info) => {
+          const hrefDestino = rutasIdioma?.[info.code] || buildRuta(rutaBase, info.code);
           return (
-            <a 
-              href={hrefDestino} 
-              data-lang={code}
-              class={`header-pill-btn ${idioma === code ? 'active' : ''}`}
+            <a
+              href={hrefDestino}
+              data-lang={info.code}
+              title={info.nombre}
+              class={`header-pill-btn ${idioma === info.code ? 'active' : ''}`}
             >
-              {code.toUpperCase()}
+              {info.label}
             </a>
           );
         })}
@@ -174,7 +158,7 @@ const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${wsMsgHeader}`
         <a 
           href={buildRuta('/citas', idioma)}
           class="header-btn-order header-btn-agendar desktop-only" 
-          title={idioma === 'en' ? 'Schedule Appointment' : 'Agendar Cita Online'}
+          title={t.agendar_titulo}
           style="display: inline-flex; cursor: pointer; text-decoration: none;"
         >
           <i class="fa-solid fa-calendar-check"></i> <span>{t.pedir}</span>

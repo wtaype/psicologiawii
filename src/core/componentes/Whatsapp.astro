@@ -2,24 +2,20 @@
 // src/core/componentes/Whatsapp.astro
 // 🟢 Flotante oficial desktop (abajo-derecha): Volver arriba + WhatsApp directo
 import { datosNegocio } from '@/negocio.js';
-import type { Idioma } from '../idioma/idioma';
+import { getCoreLang, type Idioma } from '../idioma/idioma';
 
 interface Props {
   idioma?: Idioma;
 }
 
 const { idioma = 'es' } = Astro.props;
+const t = getCoreLang(idioma).whatsapp;
 const wsNumero = datosNegocio.whatsappLimpio || '51960332958';
-const wsMensaje = encodeURIComponent(
-  idioma === 'en'
-    ? 'Hello Lic. Sofia, I would like guidance on scheduling a psychological session.'
-    : 'Hola Lic. Sofía, me gustaría recibir orientación para agendar una consulta.'
-);
-const waUrl = `https://wa.me/${wsNumero}?text=${wsMensaje}`;
+const waUrl = `https://wa.me/${wsNumero}?text=${encodeURIComponent(t.ws_consulta || '')}`;
 ---
 
-<div class="sb-floats" aria-label="Accesos rápidos">
-  <a href="#wimain" class="sb-top-float" id="twTopFloat" title={idioma === 'en' ? 'Back to top' : 'Volver arriba'} aria-label={idioma === 'en' ? 'Back to top' : 'Volver arriba'}>
+<div class="sb-floats" aria-label={t.accesos_rapidos}>
+  <a href="#wimain" class="sb-top-float" id="twTopFloat" title={t.volver_arriba} aria-label={t.volver_arriba}>
     <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
   </a>
   <a
@@ -30,7 +26,7 @@ const waUrl = `https://wa.me/${wsNumero}?text=${wsMensaje}`;
     rel="noopener noreferrer"
     class="sb-wa-float"
     aria-label="WhatsApp"
-    title={idioma === 'en' ? 'Chat on WhatsApp' : 'Consultar por WhatsApp'}
+    title={t.consultar_wsp}
   >
     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
   </a>

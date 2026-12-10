@@ -17,9 +17,9 @@ const t = getFeatureLang(locales, idioma);
 
 // Temas clinicos del selector (escalable): agregar un objeto + claves i18n motivo_<id> / info_<id>
 const TEMAS = [
-  { id: 'ansiedad', icono: 'fa-solid fa-cloud-bolt',    iconoSub: 'fa-solid fa-brain',         enfoque: 'Enfoque TCC' },
-  { id: 'pareja',   icono: 'fa-solid fa-heart-crack',   iconoSub: 'fa-solid fa-people-arrows', enfoque: 'Terapia Vincular' },
-  { id: 'apoyo',    icono: 'fa-solid fa-comments',      iconoSub: 'fa-solid fa-heart-pulse',   enfoque: 'Escucha Activa' }
+  { id: 'ansiedad', icono: 'fa-solid fa-cloud-bolt',    iconoSub: 'fa-solid fa-brain' },
+  { id: 'pareja',   icono: 'fa-solid fa-heart-crack',   iconoSub: 'fa-solid fa-people-arrows' },
+  { id: 'apoyo',    icono: 'fa-solid fa-comments',      iconoSub: 'fa-solid fa-heart-pulse' }
 ];
 const primerServicio = datosNegocio.servicios[0];
 const precioBase = Number(primerServicio?.precioPEN ?? datosNegocio.hero?.driverPrecio ?? 85).toFixed(2);
@@ -116,7 +116,7 @@ const partesTitulo = formatearTituloHero(heroTitulo);
                 data-info={t[`info_${m.id}`]}
               >
                 <div class="hero-district-name"><i class={m.icono}></i> {t[`motivo_${m.id}`]}</div>
-                <div class="hero-district-time"><i class={m.iconoSub}></i> {m.enfoque}</div>
+                <div class="hero-district-time"><i class={m.iconoSub}></i> {t[`enfoque_${m.id}`]}</div>
               </button>
             ))}
           </div>
@@ -127,7 +127,7 @@ const partesTitulo = formatearTituloHero(heroTitulo);
               <span id="temaActualInfo">{t.info_ansiedad}</span>
             </span>
             <span class="hero-footer-badge color-emerald font-bold">
-              <i class="fa-solid fa-user-shield"></i> <span>100% Confidencial</span>
+              <i class="fa-solid fa-user-shield"></i> <span>{t.confidencial_badge}</span>
             </span>
           </div>
         </div>
@@ -140,7 +140,7 @@ const partesTitulo = formatearTituloHero(heroTitulo);
             onclick="window.abrirModalAgendar && window.abrirModalAgendar()" 
             class="btn-whatsapp hero-btn-cta"
             id="btnHeroWsp"
-            title="Agendar Consulta por WhatsApp"
+            title={t.wsp_btn_titulo}
           >
             <i class="fa-brands fa-whatsapp hero-btn-icon"></i>
             <span>{t.btn_wsp_main}</span>
@@ -152,10 +152,10 @@ const partesTitulo = formatearTituloHero(heroTitulo);
             onclick="window.abrirModalTest && window.abrirModalTest()" 
             class="btn-test hero-btn-cta"
             id="btnHeroTest"
-            title={idioma === 'en' ? 'Take a test' : 'Hacer un test'}
+            title={t.btn_test_main}
           >
             <i class="fa-regular fa-compass hero-btn-icon"></i>
-            <span>{idioma === 'en' ? 'Take a test' : 'Hacer un test'}</span>
+            <span>{t.btn_test_main}</span>
           </button>
         </div>
 
@@ -202,7 +202,7 @@ const partesTitulo = formatearTituloHero(heroTitulo);
                   <i class="fa-solid fa-briefcase"></i> <span data-negocio-especialista-nombre>{datosNegocio.especialista}</span>
                 </span>
                 <span class="hero-badge-available">
-                  <span class="hero-available-dot"></span> Disponible Hoy
+                  <span class="hero-available-dot"></span> {t.disponible_hoy}
                 </span>
               </div>
               <span class="hero-specialist-sub" data-negocio-especialista-enfoque>{especialistaGrado}</span>

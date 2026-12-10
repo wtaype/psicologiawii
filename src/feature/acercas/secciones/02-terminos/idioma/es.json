@@ -22,5 +22,6 @@
   "clausula_9_tit": "9. Acompañamiento Ético y Derivación Oportuna",
   "clausula_9_desc": "En caso de requerirse interconsulta médica o psiquiátrica complementaria, se coordinará con el paciente para una derivación ética a especialistas idóneos.",
   "clausula_10_tit": "10. Jurisdicción y Marco Legal Aplicable",
-  "clausula_10_desc": "Cualquier aspecto no contemplado se resolverá bajo el marco de la Ley General de Salud N° 26842, la Ley de Salud Mental N° 30947 y las normas deontológicas del Colegio de Psicólogos del Perú."
+  "clausula_10_desc": "Cualquier aspecto no contemplado se resolverá bajo el marco de la Ley General de Salud N° 26842, la Ley de Salud Mental N° 30947 y las normas deontológicas del Colegio de Psicólogos del Perú.",
+  "ws_msg": "Hola {nombre}, tengo una consulta sobre los términos del servicio."
 }
