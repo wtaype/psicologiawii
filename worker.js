@@ -31,7 +31,7 @@ import galeriaSemilla from './src/semillas/galeria.js';
 
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
-const ESTADOS_GESTION = new Set(['pendiente', 'confirmada', 'atendido', 'resuelto', 'descartada']);
+const ESTADOS_GESTION = new Set(['pendiente', 'confirmada', 'confirmada_paciente', 'atendido', 'resuelto', 'descartada']);
 const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms', 'citas', 'citas-solicitudes']);
 const RECURSOS_REDEPLOY_SEO = new Set(['negocio', 'servicios', 'blogs', 'noticias']);
 const PUB_CACHE_CC = 'public, max-age=0, s-maxage=300, must-revalidate';
@@ -598,6 +598,29 @@ async function handlePublicCitaSolicitud(request, env, url) {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
     if (String(body.website || '').trim()) return json({ ok: true, id: 'ok', codigo: 'CITA-OK' }, 201);
+
+    if (body.accion === 'confirmar_paciente') {
+      const codigo = String(body.codigo || '').trim();
+      const clienteUid = String(body.clienteUid || '').trim();
+      if (!codigo || !clienteUid) return json({ ok: false, error: 'Datos de confirmación inválidos' }, 400);
+      const rowId = `conf_${clienteUid}_${codigo}`.slice(0, 80);
+      const ahora = ahoraUtc();
+      await env.DB.prepare(
+        `INSERT INTO citas (id, codigo, clienteUid, servicioNombre, fechaCita, horaCita, modalidad, estado, origen, creado, actualizado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmada_paciente', 'link-cita', ?, ?)
+         ON CONFLICT(id) DO UPDATE SET estado = 'confirmada_paciente', actualizado = ?`
+      ).bind(
+        rowId,
+        codigo,
+        clienteUid,
+        String(body.servicioNombre || 'Sesión Psicológica').slice(0, 120),
+        String(body.fechaCita || '').slice(0, 20),
+        String(body.horaCita || '').slice(0, 20),
+        String(body.modalidad || 'Virtual Vía Google Meet').slice(0, 80),
+        ahora, ahora, ahora
+      ).run();
+      return json({ ok: true, id: rowId, codigo, estado: 'confirmada_paciente' }, 200);
+    }
 
     const res = await crearSolicitudCitaD1(env.DB, body);
     return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo, fechaCita: res.fechaCita, horaCita: res.horaCita } : { ok: false, error: res.error }, res.status);

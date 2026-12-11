@@ -3,7 +3,7 @@
 // Colección: 'correos' · Documento: 'correo_{timestamp}' · 100% JS Nativo · Integrado con @widev
 
 import { savels, getls } from '@widev/storage.js';
-import { getUsuarioActivo } from '@core/servicios/firebase.js';
+import { auth, getUsuarioActivo } from '@core/servicios/firebase.js';
 import { datosNegocio } from '@/negocio.js';
 const correosSemilla = {
   titulo: 'Centro de Correo & Notificaciones',

@@ -108,8 +108,11 @@ export function initGeneral(ctx = {}) {
     setVal('crmCitaServicio', c.motivoConsulta || 'Psicoterapia Individual (TCC)');
     setVal('crmCitaModalidad', c.modalidad || aj.modalidadDefecto || 'Virtual Vía Google Meet');
     setVal('crmCitaMonto', c.honorarioPEN > 0 ? Number(c.honorarioPEN).toFixed(2) : '');
+    setVal('crmRecModalidad', c.modalidad || aj.modalidadDefecto || 'Virtual Vía Google Meet');
     const meetEl = document.getElementById('crmCitaMeet');
     if (meetEl && !meetEl.value && aj.meetBase) meetEl.value = aj.meetBase;
+    const recMeetEl = document.getElementById('crmRecMeet');
+    if (recMeetEl && !recMeetEl.value && aj.meetBase) recMeetEl.value = aj.meetBase;
   }
 
   function renderizarTabla() {
@@ -260,7 +263,7 @@ export function initGeneral(ctx = {}) {
     const notas = document.getElementById('crmCitaNota')?.value?.trim() || '';
     const rawMonto = document.getElementById('crmCitaMonto')?.value?.trim() || '';
     const honorarioPEN = rawMonto !== '' && !isNaN(parseFloat(rawMonto)) ? parseFloat(rawMonto) : 0;
-    const linkPortal = construirLoginLinkPaciente(c, { codigo, fecha, hora, servicio, modalidad, enlaceMeet });
+    const linkPortal = construirLoginLinkPaciente(c, { codigo, fecha, hora, servicio, modalidad, enlaceMeet, modoPublico: true });
     return {
       esInvitado: false,
       esNuevoAcceso: c.estado === 'sin-password',
@@ -282,6 +285,83 @@ export function initGeneral(ctx = {}) {
       plantillas: obtenerPlantillasClientesLocal()
     };
   }
+
+  // Tabs Recordatorio | Confirmar cita en ficha CRM
+  const formRec = document.getElementById('crmFormRecordatorio');
+  const formCita = document.getElementById('crmFormEnviarCita');
+  document.querySelectorAll('#clCrmTabs .cl-crm-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tab = btn.getAttribute('data-crm-tab');
+      document.querySelectorAll('#clCrmTabs .cl-crm-tab-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      if (formRec) formRec.style.display = tab === 'recordatorio' ? 'flex' : 'none';
+      if (formCita) formCita.style.display = tab === 'confirmar' ? 'flex' : 'none';
+    });
+  });
+
+  function leerCrmRecordatorioData(c) {
+    const fecha = document.getElementById('crmRecFecha')?.value || new Date().toISOString().slice(0, 10);
+    const hora = document.getElementById('crmRecHora')?.value || '19:30';
+    const modalidad = document.getElementById('crmRecModalidad')?.value || 'Virtual Vía Google Meet';
+    const enlaceMeet = document.getElementById('crmRecMeet')?.value?.trim() || '';
+    const notas = document.getElementById('crmRecNota')?.value?.trim() || '';
+    const asuntoCustom = document.getElementById('crmRecAsunto')?.value?.trim() || 'Recordatorio de tu sesión psicológica';
+    const servicio = c.motivoConsulta || 'Psicoterapia Individual (TCC)';
+    const codigo = generarSiguienteCodigoCita();
+    return {
+      esInvitado: false,
+      esNuevoAcceso: false,
+      estadoInicial: 'confirmada',
+      asuntoCustom,
+      codigo,
+      targetDoc: c.uid,
+      nombre: `${c.nombre} ${c.apellidos || ''}`.trim(),
+      usuario: c.usuario || '',
+      email: c.email || '',
+      celular: c.celular || '',
+      linkPortal: construirLoginLinkPaciente(c, { codigo, fecha, hora, servicio, modalidad, enlaceMeet, modoPublico: true }),
+      servicio,
+      honorarioPEN: 0,
+      fecha,
+      hora,
+      modalidad,
+      enlaceMeet,
+      notas,
+      plantillas: obtenerPlantillasClientesLocal()
+    };
+  }
+
+  document.getElementById('crmRecPreviewMail')?.addEventListener('click', () => {
+    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
+    if (!c) { Notificacion('Selecciona un paciente primero.', 'warning', 2200); return; }
+    abrirModalPreviewCorreo(leerCrmRecordatorioData(c));
+  });
+
+  formRec?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
+    if (!c) { Notificacion('Selecciona un paciente de la tabla.', 'warning', 2200); return; }
+    if (!c.email) { Notificacion('Este paciente no tiene correo registrado.', 'warning', 2200); return; }
+    const d = leerCrmRecordatorioData(c);
+    const btn = document.getElementById('crmBtnEnviarRec');
+    if (wiSpin) wiSpin(btn, true, 'Enviando...');
+    try {
+      const mailObj = construirCorreoCita(d, d.codigo);
+      await enviarCorreo({
+        para: d.email,
+        asunto: mailObj.asunto,
+        html: mailObj.html,
+        nombre: d.nombre,
+        tipo: 'citas'
+      });
+      const notaEl = document.getElementById('crmRecNota');
+      if (notaEl) notaEl.value = '';
+      Notificacion(`Recordatorio enviado a ${d.email}.`, 'success', 3000);
+    } catch (err) {
+      Notificacion('Error al enviar recordatorio: ' + (err?.message || err), 'error', 3500);
+    } finally {
+      if (wiSpin) wiSpin(btn, false);
+    }
+  });
 
   document.getElementById('crmBtnPreviewMail')?.addEventListener('click', () => {
     const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);

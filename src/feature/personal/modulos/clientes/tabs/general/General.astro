@@ -185,13 +185,19 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
     <div class="cl-crm-wrap">
       <div class="cl-crm-card">
         <div class="cl-crm-head">
-          <div class="cl-crm-avatar-box" id="clCrmAvatarBox">
-            <img id="clCrmAvatarImg" class="cl-crm-avatar-lg" alt="Avatar consultante" src="/smile.avif" style="display:none;" />
-            <span id="clCrmAvatarLetter">P</span>
+          <div class="cl-crm-head-main">
+            <div class="cl-crm-avatar-box" id="clCrmAvatarBox">
+              <img id="clCrmAvatarImg" class="cl-crm-avatar-lg" alt="Avatar consultante" src="/smile.avif" style="display:none;" />
+              <span id="clCrmAvatarLetter">P</span>
+            </div>
+            <div class="cl-crm-info-head">
+              <h2 class="cl-crm-title" id="clCrmNombre">Sin selección</h2>
+              <p class="cl-crm-subtitle" id="clCrmDoc">SmileID: -</p>
+            </div>
           </div>
-          <div class="cl-crm-info-head">
-            <h2 class="cl-crm-title" id="clCrmNombre">Sin selección</h2>
-            <p class="cl-crm-subtitle" id="clCrmDoc">SmileID: -</p>
+          <div class="cl-crm-head-tabs" id="clCrmTabs">
+            <button type="button" class="cl-crm-tab-btn is-active" data-crm-tab="recordatorio">Recordatorio</button>
+            <button type="button" class="cl-crm-tab-btn" data-crm-tab="confirmar">Confirmar cita</button>
           </div>
         </div>
 
@@ -214,7 +220,52 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
           </div>
         </div>
 
-        <form class="cl-crm-send-cita" id="crmFormEnviarCita">
+        <form class="cl-crm-send-cita" id="crmFormRecordatorio">
+          <div class="cl-crm-section-title" style="margin-bottom:4px;">
+            <i class="fa-solid fa-bell" style="color:var(--mco);"></i> Enviar Recordatorio por Correo
+          </div>
+
+          <div class="cl-crm-send-grid">
+            <div class="sn-form-group cl-crm-full">
+              <label class="sn-label" for="crmRecAsunto">Asunto de correo *</label>
+              <input type="text" id="crmRecAsunto" class="sn-input" value="Recordatorio de tu sesión psicológica" required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmRecFecha">Fecha *</label>
+              <input type="date" id="crmRecFecha" class="sn-input" value={hoyIso} required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmRecHora">Hora *</label>
+              <input type="time" id="crmRecHora" class="sn-input" value="19:30" required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmRecModalidad">Modalidad</label>
+              <select id="crmRecModalidad" class="sn-select">
+                <option value="Virtual Vía Google Meet">Virtual Google Meet</option>
+                <option value="Presencial Sede América">Presencial Lima</option>
+              </select>
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmRecMeet">Enlace</label>
+              <input type="url" id="crmRecMeet" class="sn-input" placeholder="https://meet.google.com/..." />
+            </div>
+            <div class="sn-form-group cl-crm-full">
+              <label class="sn-label" for="crmRecNota">Nota</label>
+              <textarea id="crmRecNota" class="sn-input cl-crm-textarea" rows="2" placeholder="Ej. Te esperamos 5 minutos antes de tu sesión..."></textarea>
+            </div>
+          </div>
+
+          <div class="cl-crm-send-actions">
+            <button type="button" class="cl-crm-btn cl-crm-btn--soft" id="crmRecPreviewMail">
+              <i class="fa-solid fa-eye"></i> Vista Previa
+            </button>
+            <button type="submit" class="cl-crm-btn cl-crm-btn--primary" id="crmBtnEnviarRec">
+              <i class="fa-solid fa-paper-plane"></i> Enviar Recordatorio
+            </button>
+          </div>
+        </form>
+
+        <form class="cl-crm-send-cita" id="crmFormEnviarCita" style="display:none;">
           <div class="cl-crm-section-title" style="margin-bottom:6px;">
             <i class="fa-solid fa-paper-plane" style="color:var(--mco);"></i> Enviar Cita por Correo
           </div>

@@ -271,10 +271,49 @@
 .cl-crm-head {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-bottom: 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--brd, #e2e8f0);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+
+.cl-crm-head-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cl-crm-head-tabs {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--brd);
+  border-radius: 0.9vh;
+  padding: 3px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.cl-crm-tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--tx2);
+  font-family: var(--ff_P, 'Poppins', sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 0.7vh;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.cl-crm-tab-btn.is-active {
+  background: var(--mco, #2563eb);
+  color: #ffffff;
 }
 
 .cl-crm-avatar-box {
@@ -362,6 +401,11 @@
 .cl-crm-send-cita .sn-input,
 .cl-crm-send-cita .sn-select {
   background: var(--surface);
+}
+
+.cl-crm-textarea {
+  min-height: 62px;
+  resize: vertical;
 }
 
 .cl-crm-send-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }

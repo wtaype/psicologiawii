@@ -522,6 +522,27 @@ export function initCitas(ctx = {}) {
     try {
       const hdrs = await obtenerHeadersGestor(false);
       if (!hdrs) return;
+      // Sincronizar confirmaciones 1-clic hechas por pacientes desde /citas?cita=...
+      const resConf = await fetch('/api/gestor/citas?estado=confirmada_paciente', { headers: hdrs }).catch(() => null);
+      if (resConf?.ok) {
+        const dataConf = await resConf.json().catch(() => ({}));
+        const confs = Array.isArray(dataConf?.solicitudes) ? dataConf.solicitudes : [];
+        for (const cf of confs) {
+          const match = obtenerCitasConsolidadasLocal().find(x => (x.userId || x.uid) === cf.clienteUid && String(x.codigo) === String(cf.codigo));
+          if (match && match.estado !== 'confirmada') {
+            await cambiarEstadoCitaCliente(cf.clienteUid, match.id, 'confirmada');
+          }
+          const postHdrs = await obtenerHeadersGestor(true);
+          if (postHdrs) {
+            await fetch('/api/gestor/citas', {
+              method: 'POST',
+              headers: postHdrs,
+              body: JSON.stringify({ id: cf.id, estado: 'confirmada' })
+            }).catch(() => {});
+          }
+        }
+        if (confs.length) renderizarTablaCitas();
+      }
       const res = await fetch('/api/gestor/citas?estado=pendiente', { headers: hdrs });
       if (!res.ok) return;
       const data = await res.json();

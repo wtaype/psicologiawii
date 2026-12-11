@@ -29,6 +29,19 @@ export function construirLoginLinkPaciente(p, extras = {}) {
   if (!p) return '';
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
   const codigo = extras.codigo || generarSiguienteCodigoCita();
+  if (extras.modoPublico) {
+    const tokenConf = generarTokenNuevo({
+      u: p.uid,
+      cid: extras.citaId || '',
+      cod: codigo,
+      f: extras.fecha || '',
+      h: extras.hora || '19:30',
+      s: extras.servicio || 'Psicoterapia Individual (TCC)',
+      mod: extras.modalidad || 'Virtual Vía Google Meet',
+      meet: extras.enlaceMeet || ''
+    });
+    return `${origin}/citas?cita=${encodeURIComponent(codigo)}&t=${tokenConf}`;
+  }
   if (p.estado === 'sin-password') {
     const tokenPac = generarTokenNuevo({
       u: p.uid,
@@ -63,7 +76,7 @@ export function construirCorreoCita(d, citaCodigo) {
   const codigoFinal = citaCodigo || d.codigo || '200101';
   const plantillas = d.plantillas || obtenerPlantillasClientesLocal();
   const asuntoBase = plantillas?.correoAsunto?.trim() || `Confirmación de citas en ${nombreNegocio}`;
-  const asunto = `${asuntoBase} (#${codigoFinal})`;
+  const asunto = d.asuntoCustom?.trim() || `${asuntoBase} (#${codigoFinal})`;
   const res = generarPlantillaCita({
     cliente: d.nombre || 'Paciente',
     citaId: codigoFinal,
