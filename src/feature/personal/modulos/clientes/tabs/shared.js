@@ -30,15 +30,16 @@ export function construirLoginLinkPaciente(p, extras = {}) {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
   const codigo = extras.codigo || generarSiguienteCodigoCita();
   if (extras.modoPublico) {
+    const primerNombre = String(p.nombre || '').trim().split(/\s+/)[0] || '';
     const tokenConf = generarTokenNuevo({
       u: p.uid,
+      fn: primerNombre,
       cid: extras.citaId || '',
       cod: codigo,
       f: extras.fecha || '',
       h: extras.hora || '19:30',
       s: extras.servicio || 'Psicoterapia Individual (TCC)',
-      mod: extras.modalidad || 'Virtual Vía Google Meet',
-      meet: extras.enlaceMeet || ''
+      mod: extras.modalidad || 'Virtual Vía Google Meet'
     });
     return `${origin}/citas?cita=${encodeURIComponent(codigo)}&t=${tokenConf}`;
   }

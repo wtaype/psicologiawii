@@ -107,7 +107,7 @@ const copy = esEn
         </span>
       </div>
 
-      <h1 class="cc-hero-title">{copy.title}</h1>
+      <h1 class="cc-hero-title" id="ccHeroTitle">{copy.title}</h1>
       <p class="cc-hero-sub">{copy.sub}</p>
 
       <div class="cc-details-grid">
@@ -144,16 +144,6 @@ const copy = esEn
         </div>
       </div>
 
-      <div class="cc-meet-strip" id="ccMeetStrip">
-        <div class="cc-meet-info">
-          <i class="fa-solid fa-link"></i>
-          <span>{copy.meetReady}</span>
-        </div>
-        <a href="#" target="_blank" rel="noopener noreferrer" class="cc-meet-btn" id="ccMeetBtn">
-          <i class="fa-solid fa-arrow-up-right-from-square"></i> {copy.meetOpen}
-        </a>
-      </div>
-
       <div class="cc-cta-box" id="ccCtaPending">
         <button type="button" class="cc-btn-confirm" id="citasConfirmBtn">
           <i class="fa-solid fa-circle-check"></i>
@@ -169,7 +159,7 @@ const copy = esEn
           <span class="cc-success-check"><i class="fa-solid fa-check"></i></span>
           <div>
             <h3>{copy.okTitle}</h3>
-            <p>{copy.okSub}</p>
+            <p id="ccConfirmStamp">{copy.okSub}</p>
           </div>
         </div>
         <div class="cc-success-actions">

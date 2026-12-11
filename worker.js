@@ -587,6 +587,16 @@ async function handlePublicCitaSolicitud(request, env, url) {
   await prepararBaseD1(env.DB);
 
   if (request.method === 'GET') {
+    const citaCod = String(url.searchParams.get('cita') || '').trim();
+    const clienteUid = String(url.searchParams.get('u') || '').trim();
+    if (citaCod && clienteUid) {
+      const rowId = `conf_${clienteUid}_${citaCod}`.slice(0, 80);
+      const row = await env.DB.prepare(
+        `SELECT estado, actualizado FROM citas WHERE id = ? OR (codigo = ? AND clienteUid = ?) LIMIT 1`
+      ).bind(rowId, citaCod, clienteUid).first().catch(() => null);
+      const confirmada = row?.estado === 'confirmada_paciente' || row?.estado === 'confirmada';
+      return json({ ok: true, confirmada, confirmadaEn: confirmada ? (row?.actualizado || '') : '' });
+    }
     const fecha = String(url.searchParams.get('fecha') || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ ok: false, error: 'Fecha inválida (YYYY-MM-DD)' }, 400);
     const { results } = await env.DB.prepare(`SELECT horaCita FROM citas WHERE fechaCita = ? AND estado != 'descartada'`).bind(fecha).all();
