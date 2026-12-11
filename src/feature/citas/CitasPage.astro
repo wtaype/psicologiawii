@@ -394,6 +394,20 @@ const t = {
                 })
               });
               if (!r.ok) throw new Error('Error de confirmación');
+              fetch(workerUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  tipo: 'confirmacion-cita',
+                  app: 'Consultorio Psicológico América',
+                  asunto: `Cita #${cod} Confirmada por Paciente`,
+                  servicio: info.s || 'Sesión Psicológica',
+                  fecha: info.f || '',
+                  hora: info.h || '',
+                  modalidad: info.mod || 'Virtual',
+                  mensaje: `El paciente confirmó su asistencia a la cita #${cod} (${info.s || 'Sesión'}) para el ${info.f || ''} a las ${info.h || ''}.`
+                })
+              }).catch(() => {});
               btnConf.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Asistencia Confirmada</span>';
               if (ccDet) ccDet.textContent = `${info.f || ''} · ${info.h || ''} · Confirmada correctamente. ¡Te esperamos!`;
             } catch {

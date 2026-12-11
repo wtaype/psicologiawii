@@ -215,6 +215,23 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       if (wiSpin) wiSpin(btnConfirmar, true, 'Confirmando...');
       try {
         await confirmarCitaPaciente(uid, citaEnFocus.id, citaEnFocus);
+        const workerCorreo = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com').trim().replace(/\/+$/, '');
+        fetch(workerCorreo, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            tipo: 'confirmacion-cita',
+            app: 'Consultorio Psicológico América',
+            nombre: citaEnFocus.pacienteNombre || 'Paciente',
+            correo: citaEnFocus.pacienteEmail || '',
+            asunto: `Cita #${citaEnFocus.codigo || ''} Confirmada por Paciente`,
+            servicio: citaEnFocus.servicio || 'Sesión Psicológica',
+            fecha: citaEnFocus.fecha || '',
+            hora: citaEnFocus.hora || '',
+            modalidad: citaEnFocus.modalidad || 'Virtual',
+            mensaje: `${citaEnFocus.pacienteNombre || 'El paciente'} confirmó su cita #${citaEnFocus.codigo || ''} (${citaEnFocus.fecha || ''} ${citaEnFocus.hora || ''}) desde el Portal de Paciente.`
+          })
+        }).catch(() => {});
         Notificacion(`¡Cita #${citaEnFocus.codigo || ''} confirmada con éxito!`, 'success', 3500);
         await renderizarCitasReales(false);
       } catch (err) {
