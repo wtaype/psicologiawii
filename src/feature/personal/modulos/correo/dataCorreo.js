@@ -1,80 +1,45 @@
 // src/feature/personal/modulos/correo/dataCorreo.js
-// 🎯 Capa de Datos Local-First de Envíos de Correo con Sincronización Firestore y Resend API
-// Colección: 'correos' · Documento: 'correo_{timestamp}' · 100% JS Nativo · Integrado con @widev
+// Capa de Datos Local-First de Envíos de Correo vía Worker (correo.consultorioamerica.com)
 
 import { savels, getls } from '@widev/storage.js';
-import { auth, getUsuarioActivo } from '@core/servicios/firebase.js';
+import { obtenerHeadersGestor, getUsuarioActivo } from '@core/servicios/firebase.js';
 import { datosNegocio } from '@/negocio.js';
-const correosSemilla = {
-  titulo: 'Centro de Correo & Notificaciones',
-  subtitulo: 'Envío directo vía Resend API sin consumo extra de Firestore.',
-  plantillas: [
-    { id: 'citas', nombre: 'Confirmación de Cita', icono: 'fa-solid fa-calendar-check' },
-    { id: 'seguimiento', nombre: 'Seguimiento Clínico', icono: 'fa-solid fa-heart-pulse' },
-    { id: 'talleres', nombre: 'Talleres Vivenciales', icono: 'fa-solid fa-people-group' },
-    { id: 'comprobante', nombre: 'Honorarios', icono: 'fa-solid fa-file-invoice-dollar' },
-    { id: 'libre', nombre: 'Mensaje Libre', icono: 'fa-solid fa-envelope-open-text' }
-  ],
-  recibidos: []
-};
 
 export const STORAGE_KEY = 'wi_correos_historial';
 export const STORAGE_KEY_AJUSTES = 'wi_correo_ajustes';
 export const STORAGE_KEY_RECIBIDOS = 'wi_correos_recibidos';
 export const STORAGE_KEY_BORRADORES = 'wi_correos_borradores';
-export const COLECCION_CORREOS = 'correos';
-
-// Memoria volátil en sesión
-let _memoriaCorreos = null;
-
 export const WORKER_CORREO_DEFAULT = 'https://correo.consultorioamerica.com';
 
-/**
- * Normaliza la URL del Worker para envíos transaccionales autenticados (/enviar)
- */
+let _memoriaCorreos = null;
+
 export function resolverEndpointCorreo(custom = '') {
-  const limpio = String(custom || '').trim().replace(/\/+$/, '');
-  const valido = limpio && !limpio.includes('correo.psicologiawii.workers.dev') ? limpio : '';
-  const base = (valido || import.meta.env.PUBLIC_CORREO_WORKER || WORKER_CORREO_DEFAULT).trim().replace(/\/+$/, '');
+  const base = (String(custom || '').trim() || import.meta.env.PUBLIC_CORREO_WORKER || WORKER_CORREO_DEFAULT)
+    .trim()
+    .replace(/\/+$/, '');
   return base.endsWith('/enviar') ? base : `${base}/enviar`;
 }
 
-/**
- * Obtiene los ajustes predeterminados de correo
- */
 export function obtenerAjustesCorreo() {
   const guardado = getls(STORAGE_KEY_AJUSTES);
   const negEmail = datosNegocio.emailAtencion || 'contacto@consultorioamerica.com';
-  const negDominio = 'consultorioamerica.com';
-
-  const remitenteValido = 'contacto@consultorioamerica.com';
-  const responderAValido = guardado?.responderA || (negEmail.includes('@') ? negEmail : remitenteValido);
-  const urlGuardada = guardado?.workerUrl && !String(guardado.workerUrl).includes('correo.psicologiawii.workers.dev')
-    ? guardado.workerUrl
-    : '';
+  const remitenteEmail = 'contacto@consultorioamerica.com';
 
   return {
     remitenteNombre: guardado?.remitenteNombre || datosNegocio.nombreCorto || datosNegocio.nombre || 'Consultorio Psicológico América',
-    remitenteEmail: remitenteValido,
-    responderA: responderAValido,
-    dominio: negDominio,
-    workerUrl: urlGuardada || import.meta.env.PUBLIC_CORREO_WORKER || WORKER_CORREO_DEFAULT
+    remitenteEmail,
+    responderA: guardado?.responderA || (negEmail.includes('@') ? negEmail : remitenteEmail),
+    dominio: 'consultorioamerica.com',
+    workerUrl: guardado?.workerUrl || import.meta.env.PUBLIC_CORREO_WORKER || WORKER_CORREO_DEFAULT
   };
 }
 
-/**
- * Guarda los ajustes predeterminados de correo
- */
 export function guardarAjustesCorreo(nuevos = {}) {
-  const actual = obtenerAjustesCorreo();
-  const actualizado = { ...actual, ...nuevos };
+  const actualizado = { ...obtenerAjustesCorreo(), ...nuevos };
   savels(STORAGE_KEY_AJUSTES, actualizado);
   return actualizado;
 }
 
-/**
- * Formatea una fecha a formato amigable en español: "21 Sep 2026, 12:38 pm"
- */
 function formatearFechaLegible(dateObj = new Date()) {
   const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
   if (isNaN(d.getTime())) return '';
@@ -88,68 +53,40 @@ function formatearFechaLegible(dateObj = new Date()) {
   }).format(d);
 }
 
-/**
- * Limpia y extrae una dirección de correo válida evitando símbolos extra o envoltorios erróneos
- */
 export function limpiarEmail(str = '') {
   if (!str || typeof str !== 'string') return '';
   const match = str.match(/<([^>]+)>/);
-  const email = (match ? match[1] : str).trim();
-  return email.replace(/[<>\s]/g, '').trim();
+  return (match ? match[1] : str).trim().replace(/[<>\s]/g, '');
 }
 
-/**
- * Formatea el remitente estrictamente bajo el estándar requerido por Resend:
- * "Nombre Remitente <email@dominio.com>"
- */
 export function formatearRemitente(nombre = '', email = '') {
-  let emailPuro = limpiarEmail(email);
-  if (!emailPuro) {
-    emailPuro = datosNegocio.contacto?.email || datosNegocio.email || '';
-  }
-  const nombreFallback = datosNegocio.nombreCorto || datosNegocio.nombre || '';
-  const nombrePuro = (nombre || nombreFallback).replace(/[<>]/g, '').trim();
-
+  const emailPuro = limpiarEmail(email) || datosNegocio.contacto?.email || datosNegocio.email || '';
+  const nombrePuro = (nombre || datosNegocio.nombreCorto || datosNegocio.nombre || '').replace(/[<>]/g, '').trim();
   return `${nombrePuro} <${emailPuro}>`.trim();
 }
 
-/**
- * Obtiene el historial de correos enviados (Caché local primero, luego memoria)
- */
 export function obtenerCorreos() {
   if (_memoriaCorreos) return _memoriaCorreos;
-
   try {
     const local = getls(STORAGE_KEY);
     if (Array.isArray(local)) {
       _memoriaCorreos = local;
       return _memoriaCorreos;
     }
-  } catch (e) {}
-
+  } catch {}
   _memoriaCorreos = [];
   return _memoriaCorreos;
 }
 
-/**
- * Guarda un correo en la caché local
- */
 export function guardarCorreoLocal(correo) {
-  const actual = obtenerCorreos();
-  // Evitar duplicados por ID
-  const filtrados = actual.filter(c => c.id !== correo.id);
-  const nuevoHistorial = [correo, ...filtrados];
+  const nuevoHistorial = [correo, ...obtenerCorreos().filter(c => c.id !== correo.id)];
   _memoriaCorreos = nuevoHistorial;
   savels(STORAGE_KEY, nuevoHistorial);
-
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('wi:correo-enviado', { detail: correo }));
   }
 }
 
-/**
- * Envía un correo electrónico a través de la API de Resend y lo registra en Firestore 'correos'
- */
 export async function enviarCorreo({
   para,
   nombre = '',
@@ -166,85 +103,46 @@ export async function enviarCorreo({
   const ajustes = obtenerAjustesCorreo();
   const endpoint = resolverEndpointCorreo(ajustes.workerUrl);
 
-  const token = await auth?.currentUser?.getIdToken?.();
-  if (!token) {
-    throw new Error('Inicia sesión como personal autorizado para enviar correos.');
-  }
+  const hdrs = await obtenerHeadersGestor(true);
+  if (!hdrs) throw new Error('Inicia sesión como personal autorizado para enviar correos.');
+  if (!para) throw new Error('Debes indicar al menos un correo de destinatario.');
+  if (!asunto) throw new Error('El asunto del correo no puede estar vacío.');
 
-  if (!para) {
-    throw new Error('Debes indicar al menos un correo de destinatario.');
-  }
-
-  if (!asunto) {
-    throw new Error('El asunto del correo no puede estar vacío.');
-  }
-
-  const remitenteFinal = desde 
+  const remitenteFinal = desde
     ? (desde.includes('<') ? desde : `${ajustes.remitenteNombre} <${limpiarEmail(desde)}>`)
     : formatearRemitente(ajustes.remitenteNombre, ajustes.remitenteEmail);
+  const responderAFinal = limpiarEmail(responderA || ajustes.responderA);
 
-  const responderAFinal = responderA 
-    ? limpiarEmail(responderA) 
-    : (limpiarEmail(ajustes.responderA) || datosNegocio.email || '');
+  const rawPara = Array.isArray(para) ? para : String(para).split(',');
+  const destinatariosArray = rawPara.map(limpiarEmail).filter(Boolean);
+  if (!destinatariosArray.length) throw new Error('El correo del destinatario no tiene un formato válido.');
 
-  // Limpiar y asegurar formato de los destinatarios
-  const rawDestinatarios = Array.isArray(para)
-    ? para
-    : [para];
+  const rawCc = Array.isArray(cc) ? cc : (typeof cc === 'string' && cc ? cc.split(',') : []);
+  const ccArray = rawCc.map(limpiarEmail).filter(Boolean);
 
-  const destinatariosArray = rawDestinatarios
-    .map(p => {
-      const emailLimpio = limpiarEmail(p);
-      return emailLimpio;
-    })
-    .filter(Boolean);
-
-  if (destinatariosArray.length === 0) {
-    throw new Error('El correo del destinatario no tiene un formato válido.');
-  }
-
-  // Limpiar y asegurar formato de las copias (CC)
-  const rawCc = Array.isArray(cc)
-    ? cc
-    : (typeof cc === 'string' && cc ? cc.split(',') : []);
-
-  const ccArray = rawCc
-    .map(c => limpiarEmail(c))
-    .filter(Boolean);
-
-  // 1. Enviar a través de la API REST oficial de Resend
-  const payloadResend = {
+  const payload = {
     from: remitenteFinal,
     to: destinatariosArray,
     subject: asunto,
-    html: html || `<p>${mensaje.replace(/\n/g, '<br/>')}</p>`
+    html: html || `<p>${mensaje.replace(/\n/g, '<br/>')}</p>`,
+    tipo,
+    ...(ccArray.length ? { cc: ccArray } : {}),
+    ...(responderAFinal ? { reply_to: responderAFinal } : {})
   };
 
-  if (ccArray.length > 0) {
-    payloadResend.cc = ccArray;
-  }
-  if (responderAFinal) {
-    payloadResend.reply_to = responderAFinal;
-  }
-
-  let respuestaResend = null;
+  let respuesta = null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
       signal: ctrl.signal,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ ...payloadResend, tipo })
+      headers: hdrs,
+      body: JSON.stringify(payload)
     });
-
-    respuestaResend = await res.json();
-
+    respuesta = await res.json();
     if (!res.ok) {
-      let errorMsg = respuestaResend?.error || respuestaResend?.message || `Error al enviar correo (HTTP ${res.status})`;
+      let errorMsg = respuesta?.error || respuesta?.message || `Error al enviar correo (HTTP ${res.status})`;
       if (errorMsg.includes('Invalid `from` field') || errorMsg.includes('Invalid `to` field')) {
         errorMsg = 'Formato de remitente o destinatario no válido. Se espera un correo limpio.';
       }
@@ -258,35 +156,17 @@ export async function enviarCorreo({
     clearTimeout(timer);
   }
 
-  // 2. Preparar documento oficial para Firestore con campos raíz limpios
   const ahora = new Date();
   const timestamp = ahora.getTime();
-  const docId = `correo_${timestamp}`;
   const usuario = getUsuarioActivo();
-
   const registroCorreo = {
-    id: docId,
-    resendId: respuestaResend?.id || '',
+    id: `correo_${timestamp}`,
+    resendId: respuesta?.id || '',
     estado: 'enviado',
-    destinatario: {
-      para: destinatariosArray.join(', '),
-      nombre: nombre || '',
-      cc: ccArray
-    },
-    remitente: {
-      desde,
-      responderA
-    },
-    mensaje: {
-      asunto,
-      tipo,
-      resumen: mensaje ? mensaje.substring(0, 90) : asunto,
-      html: html || ''
-    },
-    relacion: {
-      pedidoId: pedidoId || '',
-      clienteId: clienteId || ''
-    },
+    destinatario: { para: destinatariosArray.join(', '), nombre: nombre || '', cc: ccArray },
+    remitente: { desde, responderA },
+    mensaje: { asunto, tipo, resumen: mensaje ? mensaje.substring(0, 90) : asunto, html: html || '' },
+    relacion: { pedidoId: pedidoId || '', clienteId: clienteId || '' },
     autor: usuario.autor || datosNegocio.identidad?.especialista || datosNegocio.identidad?.nombre || 'Administrador',
     userId: usuario.userId || '',
     email: usuario.email || '',
@@ -294,13 +174,7 @@ export async function enviarCorreo({
     creado: timestamp
   };
 
-  // 3. Guardar en caché local inmediatamente
-  guardarCorreoLocal({
-    ...registroCorreo,
-    creado: timestamp
-  });
-
-  // 4. Modo compacto 7 colecciones: historial guardado localmente (sin colección extra en Firestore)
+  guardarCorreoLocal(registroCorreo);
   return registroCorreo;
 }
 
@@ -308,43 +182,12 @@ export async function sincronizarCorreosDesdeFirestore() {
   return obtenerCorreos();
 }
 
-const RECIBIDOS_DEMO = Array.isArray(correosSemilla?.recibidos) && correosSemilla.recibidos.length > 0
-  ? correosSemilla.recibidos
-  : [];
-
-/**
- * Obtiene las plantillas configuradas para el negocio
- */
-export function obtenerPlantillasDisponibles() {
-  return Array.isArray(correosSemilla?.plantillas) ? correosSemilla.plantillas : [];
-}
-
-/**
- * Obtiene el encabezado y subtítulo del módulo de correos
- */
-export function obtenerMetadatosCorreo() {
-  return {
-    titulo: correosSemilla?.titulo || 'Centro de Correo & Notificaciones',
-    subtitulo: correosSemilla?.subtitulo || 'Gestor oficial institucional de notificaciones, comprobantes y plantillas.'
-  };
-}
-
-/**
- * Obtiene la lista de correos recibidos (inbox) con normalización resiliente
- */
 export function obtenerRecibidos() {
   let list = [];
   try {
     const local = getls(STORAGE_KEY_RECIBIDOS);
-    if (Array.isArray(local) && local.length > 0) {
-      list = local;
-    }
-  } catch (e) {}
-
-  if (!list || list.length === 0) {
-    list = RECIBIDOS_DEMO;
-    savels(STORAGE_KEY_RECIBIDOS, list);
-  }
+    if (Array.isArray(local)) list = local;
+  } catch {}
 
   return list.map(item => ({
     ...item,
@@ -358,71 +201,46 @@ export function obtenerRecibidos() {
   }));
 }
 
-/**
- * Marca un correo como leído
- */
 export function marcarCorreoLeido(id) {
-  const recibidos = obtenerRecibidos();
-  const actualizados = recibidos.map(r => r.id === id ? { ...r, leido: true } : r);
+  const actualizados = obtenerRecibidos().map(r => r.id === id ? { ...r, leido: true } : r);
   savels(STORAGE_KEY_RECIBIDOS, actualizados);
   return actualizados;
 }
 
-/**
- * Obtiene la lista de borradores
- */
 export function obtenerBorradores() {
   try {
     const local = getls(STORAGE_KEY_BORRADORES);
     if (Array.isArray(local)) return local;
-  } catch (e) {}
+  } catch {}
   return [];
 }
 
-/**
- * Guarda o actualiza un borrador
- */
 export function guardarBorrador(borrador) {
-  const actuales = obtenerBorradores();
   const id = borrador.id || `draft_${Date.now()}`;
-  const filtrados = actuales.filter(b => b.id !== id);
   const nuevo = {
     ...borrador,
     id,
     carpeta: 'borradores',
     fecha: 'Borrador guardado: ' + formatearFechaLegible(new Date())
   };
-  const list = [nuevo, ...filtrados];
-  savels(STORAGE_KEY_BORRADORES, list);
+  savels(STORAGE_KEY_BORRADORES, [nuevo, ...obtenerBorradores().filter(b => b.id !== id)]);
   return nuevo;
 }
 
-/**
- * Elimina un borrador
- */
 export function eliminarBorrador(id) {
-  const actuales = obtenerBorradores();
-  const filtrados = actuales.filter(b => b.id !== id);
+  const filtrados = obtenerBorradores().filter(b => b.id !== id);
   savels(STORAGE_KEY_BORRADORES, filtrados);
   return filtrados;
 }
 
-/**
- * Elimina un correo de cualquier carpeta
- */
 export function eliminarCorreoPorCarpeta(id, carpeta = 'enviados') {
-  if (carpeta === 'borradores') {
-    return eliminarBorrador(id);
-  }
+  if (carpeta === 'borradores') return eliminarBorrador(id);
   if (carpeta === 'recibidos') {
-    const actuales = obtenerRecibidos();
-    const filtrados = actuales.filter(c => c.id !== id);
+    const filtrados = obtenerRecibidos().filter(c => c.id !== id);
     savels(STORAGE_KEY_RECIBIDOS, filtrados);
     return filtrados;
   }
-  // Enviados
-  const actuales = obtenerCorreos();
-  const filtrados = actuales.filter(c => c.id !== id);
+  const filtrados = obtenerCorreos().filter(c => c.id !== id);
   _memoriaCorreos = filtrados;
   savels(STORAGE_KEY, filtrados);
   return filtrados;
