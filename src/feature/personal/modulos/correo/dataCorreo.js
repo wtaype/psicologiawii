@@ -120,12 +120,14 @@ export async function enviarCorreo({
   const rawCc = Array.isArray(cc) ? cc : (typeof cc === 'string' && cc ? cc.split(',') : []);
   const ccArray = rawCc.map(limpiarEmail).filter(Boolean);
 
+  const appCheck = hdrs['X-Firebase-AppCheck'] || '';
   const payload = {
     from: remitenteFinal,
     to: destinatariosArray,
     subject: asunto,
     html: html || `<p>${mensaje.replace(/\n/g, '<br/>')}</p>`,
     tipo,
+    ...(appCheck ? { appCheck } : {}),
     ...(ccArray.length ? { cc: ccArray } : {}),
     ...(responderAFinal ? { reply_to: responderAFinal } : {})
   };
@@ -137,7 +139,10 @@ export async function enviarCorreo({
     const res = await fetch(endpoint, {
       method: 'POST',
       signal: ctrl.signal,
-      headers: hdrs,
+      headers: {
+        Authorization: hdrs.Authorization,
+        'Content-Type': 'application/json'
+      },
       body: JSON.stringify(payload)
     });
     respuesta = await res.json();
