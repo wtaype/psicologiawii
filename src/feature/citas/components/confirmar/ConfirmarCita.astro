@@ -1,0 +1,232 @@
+---
+// src/feature/citas/components/confirmar/ConfirmarCita.astro
+// Vista dedicada, cálida y positiva para confirmar asistencia (?cita=...&t=...)
+import confirmarCss from './confirmarCita.css?inline';
+
+interface Props {
+  idioma?: string;
+  especialista: string;
+  espRole: string;
+  espTag: string;
+  disponible: string;
+  fotoPsicologa: string;
+  bioPsicologa: string;
+}
+
+const {
+  idioma = 'es',
+  especialista,
+  espRole,
+  espTag,
+  disponible,
+  fotoPsicologa,
+  bioPsicologa
+} = Astro.props;
+
+const esEn = idioma === 'en';
+const copy = esEn
+  ? {
+      welcomePill: 'Safe & Confidential Space',
+      codeLbl: 'Session',
+      title: 'We are glad to walk with you! Your therapeutic space awaits',
+      sub: 'Every step toward your emotional wellbeing matters. Review the details of your reserved session below and confirm your attendance with a single click.',
+      lblSrv: 'Specialty / Service',
+      lblDate: 'Session Date',
+      lblTime: 'Reserved Time',
+      lblMod: 'Modality',
+      meetReady: 'Your virtual Google Meet room is ready',
+      meetOpen: 'Open Room',
+      btnConfirm: 'Confirm My Attendance Now',
+      confirming: 'Confirming your session...',
+      retry: 'Try Confirming Again',
+      reassure: 'No passwords or extra forms needed · Instant 1-click confirmation',
+      okTitle: 'Your attendance is 100% confirmed!',
+      okSub: 'Thank you for prioritizing your wellbeing. Lic. Sofía Reynaga has received your confirmation and looks forward to welcoming you with warmth.',
+      btnGcal: 'Add to Google Calendar',
+      btnWs: 'Message on WhatsApp',
+      tipsTitle: '3 gentle tips for your session',
+      tip1T: 'Find a calm corner',
+      tip1D: 'Choose a quiet, comfortable space where you feel free to speak openly.',
+      tip2T: 'Join 5 minutes early',
+      tip2D: 'Take a deep breath, settle in calmly, and check your audio or arrival.',
+      tip3T: 'Be kind to yourself',
+      tip3D: 'You do not need to have all the answers—this is a judgment-free space for you.',
+      altQ: 'Need to book a different appointment?',
+      altLink: 'Go to New Booking →',
+      altHref: '/en/citas'
+    }
+  : {
+      welcomePill: 'Espacio Seguro y Confidencial',
+      codeLbl: 'Reserva',
+      title: '¡Qué alegría acompañarte! Tu espacio terapéutico te espera',
+      sub: 'Cada paso que das por tu bienestar emocional es muy valioso. Revisa los detalles de tu sesión reservada y confirma tu asistencia con un solo clic.',
+      lblSrv: 'Especialidad / Servicio',
+      lblDate: 'Fecha de tu Sesión',
+      lblTime: 'Horario Reservado',
+      lblMod: 'Modalidad de Atención',
+      meetReady: 'El enlace de tu sala virtual está listo',
+      meetOpen: 'Abrir Sala',
+      btnConfirm: 'Confirmar mi Asistencia Ahora',
+      confirming: 'Confirmando tu espacio...',
+      retry: 'Reintentar Confirmación',
+      reassure: 'Sin contraseñas ni trámites · Confirmación inmediata en 1 clic',
+      okTitle: '¡Tu asistencia está 100% confirmada!',
+      okSub: 'Gracias por priorizar tu bienestar. La Lic. Sofía Reynaga ya recibió tu confirmación y te espera con calidez y total confidencialidad.',
+      btnGcal: 'Agregar a Google Calendar',
+      btnWs: 'Escribir por WhatsApp',
+      tipsTitle: '3 consejos cálidos para tu sesión',
+      tip1T: 'Un rincón tranquilo para ti',
+      tip1D: 'Elige un lugar cómodo y privado donde te sientas en confianza para expresarte.',
+      tip2T: '5 minutos para respirar',
+      tip2D: 'Conéctate o llega unos minutos antes para empezar tu sesión con calma y sin prisas.',
+      tip3T: 'Sé amable contigo hoy',
+      tip3D: 'No necesitas tener todo resuelto; este espacio seguro está hecho para escucharte sin juicios.',
+      altQ: '¿Deseas agendar una cita distinta?',
+      altLink: 'Ir a Agendar Nueva Cita →',
+      altHref: '/citas'
+    };
+---
+
+<style is:global set:html={confirmarCss}></style>
+
+<div
+  class="cc-view"
+  id="ccConfirmView"
+  data-confirming={copy.confirming}
+  data-retry={copy.retry}
+>
+  <div class="cc-grid">
+    <!-- TARJETA PRINCIPAL DE CONFIRMACIÓN -->
+    <div class="cc-main-card">
+      <div class="cc-badge-row">
+        <span class="cc-pill-welcome">
+          <i class="fa-solid fa-heart"></i> {copy.welcomePill}
+        </span>
+        <span class="cc-pill-code">
+          <i class="fa-solid fa-calendar-check"></i> {copy.codeLbl} <span id="ccCodigo">#10001</span>
+        </span>
+      </div>
+
+      <h1 class="cc-hero-title">{copy.title}</h1>
+      <p class="cc-hero-sub">{copy.sub}</p>
+
+      <div class="cc-details-grid">
+        <div class="cc-detail-item">
+          <span class="cc-detail-icon"><i class="fa-solid fa-hand-holding-heart"></i></span>
+          <div class="cc-detail-text">
+            <small>{copy.lblSrv}</small>
+            <strong id="ccServicio">Psicoterapia Individual (TCC)</strong>
+          </div>
+        </div>
+
+        <div class="cc-detail-item">
+          <span class="cc-detail-icon"><i class="fa-solid fa-calendar-day"></i></span>
+          <div class="cc-detail-text">
+            <small>{copy.lblDate}</small>
+            <strong id="ccFecha">-</strong>
+          </div>
+        </div>
+
+        <div class="cc-detail-item">
+          <span class="cc-detail-icon"><i class="fa-solid fa-clock"></i></span>
+          <div class="cc-detail-text">
+            <small>{copy.lblTime}</small>
+            <strong id="ccHora">-</strong>
+          </div>
+        </div>
+
+        <div class="cc-detail-item">
+          <span class="cc-detail-icon"><i class="fa-solid fa-video"></i></span>
+          <div class="cc-detail-text">
+            <small>{copy.lblMod}</small>
+            <strong id="ccModalidad">-</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="cc-meet-strip" id="ccMeetStrip">
+        <div class="cc-meet-info">
+          <i class="fa-solid fa-link"></i>
+          <span>{copy.meetReady}</span>
+        </div>
+        <a href="#" target="_blank" rel="noopener noreferrer" class="cc-meet-btn" id="ccMeetBtn">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> {copy.meetOpen}
+        </a>
+      </div>
+
+      <div class="cc-cta-box" id="ccCtaPending">
+        <button type="button" class="cc-btn-confirm" id="citasConfirmBtn">
+          <i class="fa-solid fa-circle-check"></i>
+          <span>{copy.btnConfirm}</span>
+        </button>
+        <p class="cc-reassure-note">
+          <i class="fa-solid fa-shield-heart"></i> {copy.reassure}
+        </p>
+      </div>
+
+      <div class="cc-success-box" id="ccSuccessBox">
+        <div class="cc-success-head">
+          <span class="cc-success-check"><i class="fa-solid fa-check"></i></span>
+          <div>
+            <h3>{copy.okTitle}</h3>
+            <p>{copy.okSub}</p>
+          </div>
+        </div>
+        <div class="cc-success-actions">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="cc-action-link gcal" id="ccBtnGcal">
+            <i class="fa-regular fa-calendar-plus"></i> {copy.btnGcal}
+          </a>
+          <a href="#" target="_blank" rel="noopener noreferrer" class="cc-action-link ws" id="ccBtnWs">
+            <i class="fa-brands fa-whatsapp"></i> {copy.btnWs}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMNA DERECHA: ESPECIALISTA + CONSEJOS CÁLIDOS -->
+    <aside class="cc-side-col">
+      <article class="citas-specialist-card">
+        <div class="citas-esp-top">
+          <div class="citas-esp-photo-wrap">
+            <img src={fotoPsicologa} alt={especialista} width="92" height="92" class="citas-esp-photo" />
+            <span class="citas-esp-online">
+              <i class="fa-solid fa-circle" style="font-size:5px;"></i> {disponible}
+            </span>
+          </div>
+          <div>
+            <span class="citas-esp-badge">
+              <i class="fa-solid fa-hand-holding-heart"></i> {espTag}
+            </span>
+            <h2 class="citas-esp-name">{especialista}</h2>
+            <p class="citas-esp-role">{espRole}</p>
+          </div>
+        </div>
+        <p class="citas-esp-bio" style="margin-bottom:0;">{bioPsicologa}</p>
+      </article>
+
+      <div class="cc-side-card">
+        <h3 class="cc-tips-title">
+          <i class="fa-solid fa-seedling"></i> {copy.tipsTitle}
+        </h3>
+        <ul class="cc-tips-list">
+          <li>
+            <span class="cc-tip-dot">1</span>
+            <div><strong>{copy.tip1T}</strong>{copy.tip1D}</div>
+          </li>
+          <li>
+            <span class="cc-tip-dot">2</span>
+            <div><strong>{copy.tip2T}</strong>{copy.tip2D}</div>
+          </li>
+          <li>
+            <span class="cc-tip-dot">3</span>
+            <div><strong>{copy.tip3T}</strong>{copy.tip3D}</div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="cc-alt-booking">
+        {copy.altQ} <a href={copy.altHref}>{copy.altLink}</a>
+      </div>
+    </aside>
+  </div>
+</div>

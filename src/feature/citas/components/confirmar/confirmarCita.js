@@ -1,0 +1,174 @@
+// src/feature/citas/components/confirmar/confirmarCita.js
+// Controlador exclusivo para la vista de Confirmación de Cita (?cita=...&t=...)
+
+function formatearFechaAmigable(iso = '', lang = 'es') {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '-';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (isNaN(dt.getTime())) return iso;
+  const txt = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-PE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }).format(dt);
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+
+function formatearHoraAmigable(hm = '') {
+  const m = String(hm || '').match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return hm || '-';
+  let h = parseInt(m[1], 10);
+  const min = m[2];
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${String(h).padStart(2, '0')}:${min} ${ampm}`;
+}
+
+function construirGoogleCalendarUrl({ cod, servicio, fecha, hora, modalidad, meet }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return 'https://calendar.google.com/';
+  const hm = String(hora || '19:30').match(/^(\d{1,2}):(\d{2})/);
+  const hh = hm ? Number(hm[1]) : 19;
+  const mm = hm ? Number(hm[2]) : 30;
+  const [y, mo, da] = fecha.split('-').map(Number);
+  const start = new Date(y, mo - 1, da, hh, mm);
+  const end = new Date(start.getTime() + 50 * 60000);
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmt = (dt) =>
+    `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
+
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${servicio || 'Sesión Psicológica'} · Consultorio América (#${cod})`,
+    dates: `${fmt(start)}/${fmt(end)}`,
+    details: `Sesión confirmada #${cod} (${modalidad || 'Virtual'}).${meet ? `\nSala virtual: ${meet}` : ''}`,
+    location: meet || modalidad || 'Consultorio Psicológico América'
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function decodificarTokenCita(t = '') {
+  if (!t) return null;
+  try {
+    const b64 = t.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.padEnd(Math.ceil(b64.length / 4) * 4, '=');
+    return JSON.parse(decodeURIComponent(escape(atob(pad))));
+  } catch {
+    return null;
+  }
+}
+
+export function initConfirmarCita() {
+  const shell = document.getElementById('citasWizardShell');
+  const view = document.getElementById('ccConfirmView');
+  if (!shell || !view || view.dataset.bound === '1') return false;
+
+  const params = new URLSearchParams(window.location.search);
+  const codigoUrl = (params.get('cita') || '').trim();
+  const tokenUrl = (params.get('t') || '').trim();
+  if (!codigoUrl || !tokenUrl) {
+    shell.classList.remove('is-confirm-only');
+    return false;
+  }
+
+  const info = decodificarTokenCita(tokenUrl);
+  if (!info?.u) {
+    shell.classList.remove('is-confirm-only');
+    return false;
+  }
+
+  view.dataset.bound = '1';
+  shell.classList.add('is-confirm-only');
+
+  const lang = shell.dataset.lang || 'es';
+  const workerUrl = shell.dataset.worker || 'https://correo.consultorioamerica.com';
+  const wsNum = shell.dataset.ws || '51960332958';
+
+  const cod = String(info.cod || codigoUrl);
+  const servicio = info.s || (lang === 'en' ? 'Psychological Session' : 'Sesión Psicológica');
+  const fechaIso = info.f || '';
+  const horaRaw = info.h || '19:30';
+  const modalidad = info.mod || (lang === 'en' ? 'Online via Google Meet' : 'Virtual Vía Google Meet');
+  const meet = String(info.meet || '').trim();
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setTxt('ccCodigo', `#${cod}`);
+  setTxt('ccServicio', servicio);
+  setTxt('ccFecha', formatearFechaAmigable(fechaIso, lang));
+  setTxt('ccHora', formatearHoraAmigable(horaRaw));
+  setTxt('ccModalidad', modalidad);
+
+  const meetStrip = document.getElementById('ccMeetStrip');
+  const meetBtn = document.getElementById('ccMeetBtn');
+  if (meet && /^https?:\/\//i.test(meet) && meetStrip && meetBtn) {
+    meetBtn.setAttribute('href', meet);
+    meetStrip.classList.add('is-visible');
+  }
+
+  const gcalBtn = document.getElementById('ccBtnGcal');
+  if (gcalBtn) {
+    gcalBtn.setAttribute('href', construirGoogleCalendarUrl({ cod, servicio, fecha: fechaIso, hora: horaRaw, modalidad, meet }));
+  }
+
+  const wsBtn = document.getElementById('ccBtnWs');
+  if (wsBtn) {
+    const msgWs = lang === 'en'
+      ? `Hello Lic. Sofía, I just confirmed my appointment #${cod} (${servicio}) for ${fechaIso} at ${horaRaw}. Thank you!`
+      : `Hola Lic. Sofía, acabo de confirmar con alegría mi asistencia a la cita #${cod} (${servicio}) para el ${fechaIso} a las ${formatearHoraAmigable(horaRaw)}. ¡Muchas gracias!`;
+    wsBtn.setAttribute('href', `https://wa.me/${wsNum}?text=${encodeURIComponent(msgWs)}`);
+  }
+
+  const btnConfirm = document.getElementById('citasConfirmBtn');
+  const ctaPending = document.getElementById('ccCtaPending');
+  const successBox = document.getElementById('ccSuccessBox');
+  const lblConfirming = view.dataset.confirming || 'Confirmando tu espacio...';
+  const lblRetry = view.dataset.retry || 'Reintentar Confirmación';
+
+  btnConfirm?.addEventListener('click', async () => {
+    btnConfirm.disabled = true;
+    btnConfirm.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${lblConfirming}</span>`;
+    try {
+      const r = await fetch('/api/public/citas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accion: 'confirmar_paciente',
+          codigo: cod,
+          clienteUid: info.u,
+          fechaCita: fechaIso,
+          horaCita: horaRaw,
+          servicioNombre: servicio,
+          modalidad
+        })
+      });
+      if (!r.ok) throw new Error('Confirm error');
+
+      fetch(workerUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tipo: 'confirmacion-cita',
+          app: 'Consultorio Psicológico América',
+          asunto: `Cita #${cod} Confirmada por Paciente`,
+          servicio,
+          fecha: fechaIso,
+          hora: horaRaw,
+          modalidad,
+          mensaje: `El paciente confirmó su asistencia a la cita #${cod} (${servicio}) para el ${fechaIso} a las ${horaRaw}.`
+        })
+      }).catch(() => {});
+
+      if (ctaPending) ctaPending.style.display = 'none';
+      successBox?.classList.add('is-visible');
+    } catch {
+      btnConfirm.disabled = false;
+      btnConfirm.innerHTML = `<i class="fa-solid fa-circle-check"></i> <span>${lblRetry}</span>`;
+    }
+  });
+
+  return true;
+}

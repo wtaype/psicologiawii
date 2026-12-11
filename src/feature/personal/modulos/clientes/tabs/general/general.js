@@ -108,6 +108,8 @@ export function initGeneral(ctx = {}) {
     setVal('crmCitaServicio', c.motivoConsulta || 'Psicoterapia Individual (TCC)');
     setVal('crmCitaModalidad', c.modalidad || aj.modalidadDefecto || 'Virtual Vía Google Meet');
     setVal('crmCitaMonto', c.honorarioPEN > 0 ? Number(c.honorarioPEN).toFixed(2) : '');
+    setVal('crmRecNombre', `${c.nombre || ''} ${c.apellidos || ''}`.trim());
+    setVal('crmRecEmail', c.email || '');
     setVal('crmRecModalidad', c.modalidad || aj.modalidadDefecto || 'Virtual Vía Google Meet');
     const meetEl = document.getElementById('crmCitaMeet');
     if (meetEl && !meetEl.value && aj.meetBase) meetEl.value = aj.meetBase;
@@ -298,27 +300,38 @@ export function initGeneral(ctx = {}) {
     });
   });
 
-  function leerCrmRecordatorioData(c) {
+  document.getElementById('crmRecLimpiarSinCuenta')?.addEventListener('click', () => {
+    const nom = document.getElementById('crmRecNombre');
+    const mail = document.getElementById('crmRecEmail');
+    if (nom) nom.value = '';
+    if (mail) mail.value = '';
+    nom?.focus();
+  });
+
+  function leerCrmRecordatorioData(c = null) {
+    const nombre = document.getElementById('crmRecNombre')?.value?.trim() || (c ? `${c.nombre} ${c.apellidos || ''}`.trim() : 'Paciente');
+    const email = document.getElementById('crmRecEmail')?.value?.trim() || c?.email || '';
     const fecha = document.getElementById('crmRecFecha')?.value || new Date().toISOString().slice(0, 10);
     const hora = document.getElementById('crmRecHora')?.value || '19:30';
     const modalidad = document.getElementById('crmRecModalidad')?.value || 'Virtual Vía Google Meet';
     const enlaceMeet = document.getElementById('crmRecMeet')?.value?.trim() || '';
     const notas = document.getElementById('crmRecNota')?.value?.trim() || '';
     const asuntoCustom = document.getElementById('crmRecAsunto')?.value?.trim() || 'Recordatorio de tu sesión psicológica';
-    const servicio = c.motivoConsulta || 'Psicoterapia Individual (TCC)';
+    const pacMatch = c && c.email && c.email.toLowerCase() === email.toLowerCase() ? c : null;
+    const servicio = pacMatch?.motivoConsulta || 'Psicoterapia Individual (TCC)';
     const codigo = generarSiguienteCodigoCita();
     return {
-      esInvitado: false,
+      esInvitado: !pacMatch,
       esNuevoAcceso: false,
       estadoInicial: 'confirmada',
       asuntoCustom,
       codigo,
-      targetDoc: c.uid,
-      nombre: `${c.nombre} ${c.apellidos || ''}`.trim(),
-      usuario: c.usuario || '',
-      email: c.email || '',
-      celular: c.celular || '',
-      linkPortal: construirLoginLinkPaciente(c, { codigo, fecha, hora, servicio, modalidad, enlaceMeet, modoPublico: true }),
+      targetDoc: pacMatch?.uid || 'invitados',
+      nombre,
+      usuario: pacMatch?.usuario || '',
+      email,
+      celular: pacMatch?.celular || '',
+      linkPortal: pacMatch ? construirLoginLinkPaciente(pacMatch, { codigo, fecha, hora, servicio, modalidad, enlaceMeet, modoPublico: true }) : '',
       servicio,
       honorarioPEN: 0,
       fecha,
@@ -331,17 +344,18 @@ export function initGeneral(ctx = {}) {
   }
 
   document.getElementById('crmRecPreviewMail')?.addEventListener('click', () => {
-    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
-    if (!c) { Notificacion('Selecciona un paciente primero.', 'warning', 2200); return; }
+    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId) || null;
     abrirModalPreviewCorreo(leerCrmRecordatorioData(c));
   });
 
   formRec?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
-    if (!c) { Notificacion('Selecciona un paciente de la tabla.', 'warning', 2200); return; }
-    if (!c.email) { Notificacion('Este paciente no tiene correo registrado.', 'warning', 2200); return; }
+    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId) || null;
     const d = leerCrmRecordatorioData(c);
+    if (!d.nombre || !d.email) {
+      Notificacion('Ingresa el nombre y el correo del destinatario.', 'warning', 2500);
+      return;
+    }
     const btn = document.getElementById('crmBtnEnviarRec');
     if (wiSpin) wiSpin(btn, true, 'Enviando...');
     try {

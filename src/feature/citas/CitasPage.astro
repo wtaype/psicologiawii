@@ -3,6 +3,7 @@
 // Flujo directo /citas en 2 columnas (.conwii 85vw), wiSelect premium, chips Sáb/Dom y ficha de especialista
 import { datosNegocio } from '@/negocio.js';
 import { getCoreLang, resolverTextoLang } from '@idioma';
+import ConfirmarCita from './components/confirmar/ConfirmarCita.astro';
 import citasCss from './citas.css?inline';
 
 interface Props {
@@ -98,34 +99,34 @@ const t = {
   data-confirmed={t.confirmed}
   data-search-srv={t.searchSrv}
 >
-  <div class="citas-top-compact">
-    <div class="citas-title-wrap">
-      <h1>{t.titulo}</h1>
-      <p>{t.subtitulo}</p>
-    </div>
-    <span class="citas-top-badge">
-      <i class="fa-solid fa-shield-heart"></i> {t.badge}
-    </span>
-  </div>
+  <script is:inline>
+    if (typeof window !== 'undefined' && /[?&]cita=/.test(window.location.search) && /[?&]t=/.test(window.location.search)) {
+      document.getElementById('citasWizardShell')?.classList.add('is-confirm-only');
+    }
+  </script>
 
-  <div id="citasConfirmCard" class="citas-card" style="display:none; margin-bottom:18px; border:1px solid var(--mco); border-left:4px solid var(--mco);">
-    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
-      <div>
-        <div style="font-size:12px; font-weight:700; color:var(--mco); text-transform:uppercase; letter-spacing:.04em;">
-          <i class="fa-solid fa-calendar-check"></i> Confirmación Directa de Cita <span id="ccCodigo">#10001</span>
-        </div>
-        <h2 id="ccServicio" style="margin:4px 0 4px; font-size:1.15rem; color:var(--tx);">Sesión Psicológica</h2>
-        <p id="ccDetalle" style="margin:0; font-size:0.88rem; color:var(--tx2);">-</p>
-      </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button type="button" id="citasConfirmBtn" class="citas-btn-submit" style="margin:0; width:auto; padding:10px 18px;">
-          <i class="fa-solid fa-check"></i> <span>Confirmar mi Asistencia</span>
-        </button>
-      </div>
-    </div>
-  </div>
+  <ConfirmarCita
+    idioma={idioma}
+    especialista={datosNegocio.especialista}
+    espRole={t.espRole}
+    espTag={t.espTag}
+    disponible={t.disponible}
+    fotoPsicologa={fotoPsicologa}
+    bioPsicologa={bioPsicologa}
+  />
 
-  <div class="citas-layout">
+  <div class="citas-booking-view">
+    <div class="citas-top-compact">
+      <div class="citas-title-wrap">
+        <h1>{t.titulo}</h1>
+        <p>{t.subtitulo}</p>
+      </div>
+      <span class="citas-top-badge">
+        <i class="fa-solid fa-shield-heart"></i> {t.badge}
+      </span>
+    </div>
+
+    <div class="citas-layout">
     <!-- COLUMNA IZQUIERDA: FORMULARIO DIRECTO SIN TABS -->
     <div class="citas-card">
       <form id="formCitasDirecto" novalidate>
@@ -342,13 +343,17 @@ const t = {
         </div>
       </div>
     </aside>
+    </div>
   </div>
 </section>
 
 <script>
   import { wiSelect } from '@widev/wiselect.js';
+  import { initConfirmarCita } from './components/confirmar/confirmarCita.js';
 
   function initCitasDirecto() {
+    if (initConfirmarCita()) return;
+
     const shell = document.getElementById('citasWizardShell');
     const form = document.getElementById('formCitasDirecto') as HTMLFormElement | null;
     const successBox = document.getElementById('citasSuccessBox');
@@ -357,67 +362,6 @@ const t = {
 
     let userSmile: any = null;
     let enviado = false;
-
-    const paramsUrl = new URLSearchParams(window.location.search);
-    const tokenCita = paramsUrl.get('t') || '';
-    const codigoCitaUrl = paramsUrl.get('cita') || '';
-    const confirmCard = document.getElementById('citasConfirmCard');
-    if (confirmCard && tokenCita && codigoCitaUrl) {
-      try {
-        const b64 = tokenCita.replace(/-/g, '+').replace(/_/g, '/');
-        const info = JSON.parse(decodeURIComponent(escape(atob(b64))));
-        if (info?.u && (info?.cod || codigoCitaUrl)) {
-          confirmCard.style.display = 'block';
-          const cod = String(info.cod || codigoCitaUrl);
-          const ccCod = document.getElementById('ccCodigo');
-          const ccSrv = document.getElementById('ccServicio');
-          const ccDet = document.getElementById('ccDetalle');
-          if (ccCod) ccCod.textContent = `#${cod}`;
-          if (ccSrv) ccSrv.textContent = info.s || 'Sesión Psicológica';
-          if (ccDet) ccDet.textContent = `${info.f || ''} · ${info.h || ''} · ${info.mod || 'Virtual'}`;
-          const btnConf = document.getElementById('citasConfirmBtn') as HTMLButtonElement | null;
-          btnConf?.addEventListener('click', async () => {
-            btnConf.disabled = true;
-            btnConf.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Confirmando...</span>';
-            try {
-              const r = await fetch('/api/public/citas', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  accion: 'confirmar_paciente',
-                  codigo: cod,
-                  clienteUid: info.u,
-                  fechaCita: info.f || '',
-                  horaCita: info.h || '',
-                  servicioNombre: info.s || '',
-                  modalidad: info.mod || ''
-                })
-              });
-              if (!r.ok) throw new Error('Error de confirmación');
-              fetch(workerUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  tipo: 'confirmacion-cita',
-                  app: 'Consultorio Psicológico América',
-                  asunto: `Cita #${cod} Confirmada por Paciente`,
-                  servicio: info.s || 'Sesión Psicológica',
-                  fecha: info.f || '',
-                  hora: info.h || '',
-                  modalidad: info.mod || 'Virtual',
-                  mensaje: `El paciente confirmó su asistencia a la cita #${cod} (${info.s || 'Sesión'}) para el ${info.f || ''} a las ${info.h || ''}.`
-                })
-              }).catch(() => {});
-              btnConf.innerHTML = '<i class="fa-solid fa-circle-check"></i> <span>Asistencia Confirmada</span>';
-              if (ccDet) ccDet.textContent = `${info.f || ''} · ${info.h || ''} · Confirmada correctamente. ¡Te esperamos!`;
-            } catch {
-              btnConf.disabled = false;
-              btnConf.innerHTML = '<i class="fa-solid fa-check"></i> <span>Reintentar Confirmación</span>';
-            }
-          });
-        }
-      } catch {}
-    }
     const workerUrl = shell.dataset.worker || 'https://correo.consultorioamerica.com';
     const wsNum = shell.dataset.ws || '51960332958';
 

@@ -221,11 +221,24 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
         </div>
 
         <form class="cl-crm-send-cita" id="crmFormRecordatorio">
-          <div class="cl-crm-section-title" style="margin-bottom:4px;">
-            <i class="fa-solid fa-bell" style="color:var(--mco);"></i> Enviar Recordatorio por Correo
+          <div class="cl-crm-rec-head">
+            <div class="cl-crm-section-title" style="margin-bottom:0;">
+              <i class="fa-solid fa-bell" style="color:var(--mco);"></i> Enviar Recordatorio por Correo
+            </div>
+            <button type="button" class="cl-crm-pill-clear" id="crmRecLimpiarSinCuenta" title="Limpiar nombre y correo para cliente sin cuenta">
+              <i class="fa-solid fa-user-pen"></i> Sin cuenta
+            </button>
           </div>
 
           <div class="cl-crm-send-grid">
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmRecNombre">Nombre *</label>
+              <input type="text" id="crmRecNombre" class="sn-input" placeholder="Ej. Ana Torres" required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmRecEmail">Correo *</label>
+              <input type="email" id="crmRecEmail" class="sn-input" placeholder="cliente@correo.com" required />
+            </div>
             <div class="sn-form-group cl-crm-full">
               <label class="sn-label" for="crmRecAsunto">Asunto de correo *</label>
               <input type="text" id="crmRecAsunto" class="sn-input" value="Recordatorio de tu sesión psicológica" required />
