@@ -1,0 +1,287 @@
+---
+// src/feature/personal/modulos/clientes/tabs/citas/Citas.astro
+import citasCss from './citas.css?inline';
+
+interface Props {
+  especialidadesOpciones: string[];
+  hoyIso: string;
+}
+
+const { especialidadesOpciones, hoyIso } = Astro.props;
+---
+
+<style is:global set:html={citasCss}></style>
+
+<div class="cl-tab-panel" id="clTabCitas">
+  <div class="ct-panel">
+
+    <!-- BARRA AGENDA-FIRST -->
+    <div class="ct-head-strip">
+      <div>
+        <h3 style="margin:0; font-size:1.05rem; font-weight:800; color:var(--tx);">
+          <i class="fa-solid fa-calendar-check" style="color:var(--mco);"></i> Agenda Clínica & Envíos por Correo
+        </h3>
+        <p style="margin:2px 0 0; font-size:0.8rem; color:var(--tx2);">Gestiona citas activas, aprueba solicitudes web y envía confirmaciones en 1 clic.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="ps-btn ps-btn-primary" id="ctBtnToggleComposer">
+          <i class="fa-solid fa-plus"></i> <span>Programar & Enviar Cita</span>
+        </button>
+        <button type="button" class="cl-btn-outline" id="ctBtnIrNuevoPaciente">
+          <i class="fa-solid fa-user-plus"></i> Nuevo Paciente
+        </button>
+      </div>
+    </div>
+
+    <!-- COMPOSER DESPLEGABLE (CON REGISTRO | SIN REGISTRO) -->
+    <div class="ct-composer-wrap is-collapsed" id="ctComposerWrap">
+      <div class="ct-composer-card">
+        <div class="ct-composer-head">
+          <h3><i class="fa-solid fa-paper-plane" style="color:var(--mco, #2563eb);"></i> Programar Cita & Enviar Confirmación por Correo</h3>
+          <button type="button" class="cl-btn-outline" id="ctBtnCerrarComposer" style="padding:5px 10px; font-size:12px;">
+            <i class="fa-solid fa-chevron-up"></i> Ocultar Formulario
+          </button>
+        </div>
+
+        <div class="ct-composer-grid">
+          <!-- COL 1: DESTINATARIO CON TOGGLE CON REGISTRO | SIN REGISTRO -->
+          <div class="ct-subcard">
+            <div class="ct-subcard-head">
+              <label class="sn-label" for="ctPacienteSearch" style="margin:0;">
+                <i class="fa-solid fa-magnifying-glass"></i> 1. Destinatario de la Cita
+              </label>
+              <div class="ct-mode-toggle" id="ctModoToggle">
+                <button type="button" class="ct-mode-btn is-active" data-modo="registrado">Con Registro</button>
+                <button type="button" class="ct-mode-btn" data-modo="invitado">Sin Registro</button>
+              </div>
+            </div>
+
+            <!-- MODO CON REGISTRO -->
+            <div id="ctBoxConRegistro">
+              <div class="cl-ac-wrap" id="ctAcWrap">
+                <div class="cl-ac-input-box">
+                  <i class="fa-solid fa-search"></i>
+                  <input
+                    type="text"
+                    id="ctPacienteSearch"
+                    class="cl-ac-input"
+                    placeholder="Buscar por Nombre, Correo o SmileID..."
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="cl-ac-list" id="ctAcList"></div>
+              </div>
+
+              <div class="cl-selected-chip" id="ctSelectedChip" style="display:none; margin-top:8px;">
+                <div class="cl-selected-chip-info">
+                  <div class="cl-selected-avatar" id="ctSelAvatar">P</div>
+                  <div>
+                    <strong id="ctSelNombre" style="display:block; font-size:0.9rem; color:var(--tx);">-</strong>
+                    <span id="ctSelMeta" style="font-size:0.76rem; color:var(--tx2);">-</span>
+                  </div>
+                </div>
+                <button type="button" class="cl-btn-outline" id="ctBtnCambiarPac" style="padding:4px 10px; font-size:11px;">
+                  Cambiar
+                </button>
+              </div>
+
+              <!-- LOGIN LINK (TOKEN ?nuevo= O ACCESO /cliente) -->
+              <div id="ctRegLoginBox" style="display:none; margin-top:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; gap:8px;">
+                  <label class="sn-label" for="ctRegLoginLink" style="margin:0;">Login Link (Portal / Confirmación)</label>
+                  <span class="ct-badge-code" id="ctRegLoginTipo" style="font-size:10px; color:var(--mco); background:var(--mbg);">Activación ?nuevo=</span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input
+                    type="url"
+                    id="ctRegLoginLink"
+                    class="sn-input"
+                    placeholder="https://consultorioamerica.com/login?nuevo=..."
+                    style="font-family:monospace; font-size:12px;"
+                  />
+                  <button type="button" class="cl-btn-outline" id="ctBtnCopyLoginLink" title="Copiar Login Link" style="padding:8px 10px; flex-shrink:0;">
+                    <i class="fa-solid fa-copy"></i>
+                  </button>
+                  <button type="button" class="cl-btn-outline" id="ctBtnSyncLoginLink" title="Regenerar enlace automático" style="padding:8px 10px; flex-shrink:0;">
+                    <i class="fa-solid fa-rotate"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODO SIN REGISTRO (INVITADO / PRUEBAS) -->
+            <div id="ctBoxSinRegistro" class="ct-guest-box" style="display:none;">
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctInvNombre">Nombre Completo *</label>
+                <input type="text" id="ctInvNombre" class="sn-input" placeholder="Ej. Juan Pérez" />
+              </div>
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctInvEmail">Correo Electrónico * (Para enviar confirmación)</label>
+                <input type="email" id="ctInvEmail" class="sn-input" placeholder="invitado@correo.com" />
+              </div>
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctInvCelular">Celular WhatsApp (Opcional)</label>
+                <input type="tel" id="ctInvCelular" class="sn-input" placeholder="999888777" />
+              </div>
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctInvMeet">Enlace Google Meet (Opcional)</label>
+                <input type="url" id="ctInvMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
+              </div>
+            </div>
+          </div>
+
+          <!-- COL 2: DATOS DE CITA + BOTÓN VISTA PREVIA CORREO -->
+          <form class="ct-subcard" id="ctFormProgramarPro">
+            <div class="ct-form-grid">
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctProServicio">Especialidad / Servicio</label>
+                <select id="ctProServicio" class="sn-select">
+                  {especialidadesOpciones.map((r: string) => (
+                    <option value={r}>{r}</option>
+                  ))}
+                </select>
+              </div>
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctProMonto">
+                  Inversión (S/)
+                  <i class="fa-solid fa-circle-info" data-witip="Si lo dejas en blanco, el correo llegará sin mostrar precio." style="margin-left:5px;color:var(--mco);cursor:help;"></i>
+                </label>
+                <input type="number" step="0.01" min="0" id="ctProMonto" class="sn-input" value="" placeholder="En blanco = sin precio en correo" />
+              </div>
+
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctProFecha">Fecha de Sesión *</label>
+                <input type="date" id="ctProFecha" class="sn-input" value={hoyIso} required />
+              </div>
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctProHora">Hora Exacta *</label>
+                <input type="time" id="ctProHora" class="sn-input" value="19:30" required />
+              </div>
+
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctProModalidad">Modalidad</label>
+                <select id="ctProModalidad" class="sn-select">
+                  <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
+                  <option value="Presencial Sede América">Presencial Sede América</option>
+                </select>
+              </div>
+              <div class="sn-form-group">
+                <label class="sn-label" for="ctProMeet">Enlace Google Meet / Sala</label>
+                <input type="url" id="ctProMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
+              </div>
+
+              <div class="sn-form-group ct-field-full">
+                <label class="sn-label" for="ctProNota">Nota o Recordatorio para el Correo (Opcional)</label>
+                <input type="text" id="ctProNota" class="sn-input" placeholder="Ej. Conectarse 5 minutos antes o escribirnos por WhatsApp..." />
+              </div>
+
+              <div class="sn-form-group ct-field-full" id="ctWrapEsperarConf">
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--tx2); cursor:pointer;">
+                  <input type="checkbox" id="ctProEsperarConfirmacion" checked />
+                  <span>Enviar como <strong>Pendiente</strong> para que el paciente confirme su cita en el portal</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="ct-composer-actions" style="justify-content:flex-end; margin-top:4px;">
+              <button type="button" class="cl-btn-outline" id="ctBtnPreviewMail">
+                <i class="fa-solid fa-eye"></i> Vista Previa del Correo
+              </button>
+              <button type="button" class="ps-btn" id="ctBtnWsPro" style="background:#25d366; color:#fff;">
+                <i class="fa-brands fa-whatsapp"></i> WhatsApp
+              </button>
+              <button type="submit" class="ps-btn ps-btn-primary" id="ctBtnGuardarPro">
+                <i class="fa-solid fa-paper-plane"></i> Guardar Cita y Enviar Confirmación
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- BANDEJA EN VIVO DE SOLICITUDES WEB /citas (D1) -->
+    <div class="ct-composer-card" id="ctSolicitudesWebBox" style="display:none; border-left:4px solid #f59e0b; margin-bottom:16px;">
+      <div class="ct-composer-head" style="margin-bottom:10px;">
+        <h3 style="margin:0; font-size:1rem;">
+          <i class="fa-solid fa-inbox" style="color:#f59e0b;"></i> Solicitudes Web Pendientes (<code>/citas</code> · D1)
+          <span class="ct-badge-code" id="ctSolBadgeCount" style="margin-left:8px;">0</span>
+        </h3>
+        <button type="button" class="cl-btn-outline" id="ctBtnRefrescarSol" style="padding:5px 10px; font-size:12px;">
+          <i class="fa-solid fa-arrows-rotate"></i> Actualizar Cola
+        </button>
+      </div>
+      <div id="ctSolicitudesWebList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <!-- KPIS -->
+    <div class="ct-kpis-grid">
+      <div class="ct-kpi-card">
+        <div class="ct-kpi-icon amber"><i class="fa-solid fa-clock"></i></div>
+        <div class="ct-kpi-data">
+          <span class="ct-kpi-label">Pendientes Web</span>
+          <span class="ct-kpi-value" id="ctKpiPendientes">0</span>
+        </div>
+      </div>
+      <div class="ct-kpi-card">
+        <div class="ct-kpi-icon emerald"><i class="fa-solid fa-calendar-day"></i></div>
+        <div class="ct-kpi-data">
+          <span class="ct-kpi-label">Citas para Hoy</span>
+          <span class="ct-kpi-value" id="ctKpiHoy">0</span>
+        </div>
+      </div>
+      <div class="ct-kpi-card">
+        <div class="ct-kpi-icon blue"><i class="fa-solid fa-calendar-check"></i></div>
+        <div class="ct-kpi-data">
+          <span class="ct-kpi-label">Confirmadas</span>
+          <span class="ct-kpi-value" id="ctKpiConfirmadas">0</span>
+        </div>
+      </div>
+      <div class="ct-kpi-card">
+        <div class="ct-kpi-icon purple"><i class="fa-solid fa-layer-group"></i></div>
+        <div class="ct-kpi-data">
+          <span class="ct-kpi-label">Total Agendadas</span>
+          <span class="ct-kpi-value" id="ctKpiTotal">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLA -->
+    <div class="ct-toolbar">
+      <div class="ct-tabs" id="ctTabsWrap">
+        <button type="button" class="ct-tab-btn active" data-filtro="todas"><i class="fa-solid fa-list-ul"></i> Todas</button>
+        <button type="button" class="ct-tab-btn" data-filtro="pendiente"><i class="fa-solid fa-clock"></i> Pendientes</button>
+        <button type="button" class="ct-tab-btn" data-filtro="hoy"><i class="fa-solid fa-calendar-day"></i> Hoy</button>
+        <button type="button" class="ct-tab-btn" data-filtro="confirmada"><i class="fa-solid fa-circle-check"></i> Confirmadas</button>
+      </div>
+
+      <div class="ct-actions">
+        <div class="ct-search-box">
+          <i class="fa-solid fa-magnifying-glass ct-search-icon"></i>
+          <input type="search" id="ctSearchInput" class="ct-search-input" placeholder="Buscar cita, paciente o código..." />
+        </div>
+        <button type="button" id="ctBtnExport" class="ct-btn-export" title="Descargar en Excel / CSV">
+          <i class="fa-solid fa-file-excel"></i> Exportar Excel
+        </button>
+      </div>
+    </div>
+
+    <div class="ct-table-card">
+      <div class="ct-table-wrapper">
+        <table class="ct-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Fecha y Hora</th>
+              <th>Paciente & Contacto</th>
+              <th>Especialidad / Meet</th>
+              <th>Estado</th>
+              <th>Monto</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="ctTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

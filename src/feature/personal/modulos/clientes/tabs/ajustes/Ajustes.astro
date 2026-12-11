@@ -1,0 +1,69 @@
+---
+// src/feature/personal/modulos/clientes/tabs/ajustes/Ajustes.astro
+import ajustesCss from './ajustes.css?inline';
+---
+
+<style is:global set:html={ajustesCss}></style>
+
+<div class="cl-tab-panel" id="clTabAjustes">
+  <div class="aj-grid">
+    <form class="aj-card" id="clFormAjustesDoc">
+      <h3 class="aj-card-title"><i class="fa-solid fa-sliders" style="color:var(--mco, #2563eb);"></i> Ajustes Generales (<code>cliente/ajustes</code>)</h3>
+      <div class="aj-form-grid">
+        <div class="sn-form-group">
+          <label class="sn-label" for="ajTarifaDefecto">Tarifa por Defecto (S/)</label>
+          <input type="number" step="0.01" id="ajTarifaDefecto" class="sn-input" placeholder="0.00 (Opcional)" />
+        </div>
+        <div class="sn-form-group">
+          <label class="sn-label" for="ajDuracionMin">Duración Sesión (min)</label>
+          <input type="number" id="ajDuracionMin" class="sn-input" value="50" />
+        </div>
+        <div class="sn-form-group">
+          <label class="sn-label" for="ajHoraDefecto">Hora por Defecto</label>
+          <input type="time" id="ajHoraDefecto" class="sn-input" value="19:30" />
+        </div>
+        <div class="sn-form-group">
+          <label class="sn-label" for="ajModalidadDefecto">Modalidad por Defecto</label>
+          <select id="ajModalidadDefecto" class="sn-select">
+            <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
+            <option value="Presencial Sede América">Presencial Sede América</option>
+          </select>
+        </div>
+        <div class="sn-form-group aj-field-full">
+          <label class="sn-label" for="ajMeetBase">Enlace Google Meet Base (Opcional)</label>
+          <input type="url" id="ajMeetBase" class="sn-input" placeholder="https://meet.google.com/..." />
+        </div>
+      </div>
+      <div class="aj-actions">
+        <button type="submit" class="ps-btn ps-btn-primary" id="ajBtnGuardar">
+          <i class="fa-solid fa-floppy-disk"></i> Guardar Ajustes
+        </button>
+      </div>
+    </form>
+
+    <form class="aj-card" id="clFormPlantillasDoc">
+      <h3 class="aj-card-title"><i class="fa-solid fa-envelope-open-text" style="color:var(--mco);"></i> Plantillas de Correo & WhatsApp (<code>cliente/plantillas</code>)</h3>
+      <div class="sn-form-group">
+        <label class="sn-label" for="plCorreoAsunto">Asunto Base del Correo de Cita</label>
+        <input type="text" id="plCorreoAsunto" class="sn-input" />
+      </div>
+      <div class="sn-form-group">
+        <label class="sn-label" for="plCorreoSaludo">Texto de Confirmación</label>
+        <textarea id="plCorreoSaludo" class="aj-textarea" rows="2"></textarea>
+      </div>
+      <div class="sn-form-group">
+        <label class="sn-label" for="plCorreoRecordatorio">Nota de Confidencialidad / Recordatorio</label>
+        <textarea id="plCorreoRecordatorio" class="aj-textarea" rows="2"></textarea>
+      </div>
+      <div class="sn-form-group">
+        <label class="sn-label" for="plWhatsappCita">Plantilla WhatsApp (Variables: &#123;nombre&#125;, &#123;fecha&#125;, &#123;hora&#125;, &#123;meet&#125;, &#123;link&#125;, &#123;clave&#125;)</label>
+        <textarea id="plWhatsappCita" class="aj-textarea" rows="2"></textarea>
+      </div>
+      <div class="aj-actions">
+        <button type="submit" class="ps-btn ps-btn-primary" id="plBtnGuardar">
+          <i class="fa-solid fa-floppy-disk"></i> Guardar Plantillas
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

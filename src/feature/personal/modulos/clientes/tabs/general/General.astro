@@ -1,0 +1,297 @@
+---
+// src/feature/personal/modulos/clientes/tabs/general/General.astro
+import generalCss from './general.css?inline';
+
+interface Props {
+  especialidadesOpciones: string[];
+  hoyIso: string;
+}
+
+const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
+---
+
+<style is:global set:html={generalCss}></style>
+
+<div class="cl-tab-panel is-active" id="clTabDirectorio">
+
+  <!-- PANEL DESPLEGABLE REGISTRAR PACIENTE DENTRO DE GENERAL -->
+  <div class="cl-reg-inline-wrap is-collapsed" id="clTabRegistrar">
+    <div class="cl-reg-header">
+      <div>
+        <h2><i class="fa-solid fa-user-plus" style="color:var(--mco);"></i> Registrar Nuevo Paciente</h2>
+        <p>Crea su cuenta en <code>smiles</code> y expediente en <code>cliente/{`{uid}`}</code> al instante.</p>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="cl-reg-badge">
+          <i class="fa-solid fa-id-badge"></i>
+          <span>SmileID: <strong id="regPreviewSmileId">70000011+</strong></span>
+        </div>
+        <button type="button" class="cl-btn-outline" id="regBtnCerrarInline" style="padding:6px 10px;">
+          <i class="fa-solid fa-xmark"></i> Cerrar
+        </button>
+      </div>
+    </div>
+
+    <form id="clFormRegistrarTab">
+      <div class="cl-reg-grid">
+        <div class="cl-reg-card">
+          <h3 class="cl-reg-card-title"><i class="fa-solid fa-id-card" style="color:var(--mco, #2563eb);"></i> Identidad & Acceso (smiles)</h3>
+          <div class="cl-reg-form-grid">
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabNombre">Nombre *</label>
+              <input type="text" id="regTabNombre" class="sn-input" placeholder="Ej. Mariana" required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabApellidos">Apellidos</label>
+              <input type="text" id="regTabApellidos" class="sn-input" placeholder="Ej. Flores Quispe" />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabEmail">Correo Electrónico *</label>
+              <input type="email" id="regTabEmail" class="sn-input" placeholder="paciente@correo.com" required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabCelular">Celular WhatsApp * (Clave inicial)</label>
+              <input type="tel" id="regTabCelular" class="sn-input" placeholder="987654321" minlength="6" required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabUsuario">Usuario Web (Opcional / Auto)</label>
+              <input type="text" id="regTabUsuario" class="sn-input" placeholder="Se genera automático" />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabIdioma">Idioma Preferido</label>
+              <select id="regTabIdioma" class="sn-select">
+                <option value="es">Español</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="cl-reg-card">
+          <h3 class="cl-reg-card-title"><i class="fa-solid fa-heart-pulse" style="color:var(--mco);"></i> Perfil Clínico (cliente/perfil)</h3>
+          <div class="cl-reg-form-grid">
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabDocTipo">Tipo Documento</label>
+              <select id="regTabDocTipo" class="sn-select">
+                <option value="DNI">DNI</option>
+                <option value="Pasaporte">Pasaporte</option>
+                <option value="CE">Carnet Extranjería</option>
+              </select>
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabDocNum">N° Documento</label>
+              <input type="text" id="regTabDocNum" class="sn-input" placeholder="Opcional" />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabPais">País</label>
+              <input type="text" id="regTabPais" class="sn-input" value="Perú" placeholder="Ej. Perú, EE.UU." />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabCiudad">Ciudad / Distrito</label>
+              <input type="text" id="regTabCiudad" class="sn-input" placeholder="Ej. Miraflores, Lima" />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabMotivo">Motivo de Consulta</label>
+              <select id="regTabMotivo" class="sn-select">
+                {especialidadesOpciones.map((r: string) => (
+                  <option value={r}>{r}</option>
+                ))}
+              </select>
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabModalidad">Modalidad Habitual</label>
+              <select id="regTabModalidad" class="sn-select">
+                <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
+                <option value="Presencial Sede América">Presencial Sede América</option>
+              </select>
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabHonorario">Tarifa Base (S/)</label>
+              <input type="number" step="0.01" id="regTabHonorario" class="sn-input" placeholder="0.00 (Opcional)" />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="regTabGustos">Gustos / Notas Clínicas</label>
+              <input type="text" id="regTabGustos" class="sn-input" placeholder="Preferencias o intereses" />
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; margin-top:4px;">
+            <button type="reset" class="cl-btn-outline" id="regTabBtnReset">Limpiar</button>
+            <button type="submit" class="ps-btn ps-btn-primary" id="regTabBtnSubmit">
+              <i class="fa-solid fa-user-check"></i> Crear Usuario y Activar
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <div class="cl-modal-success-box" id="regTabSuccessBox" style="display:none; margin-top:1rem; margin-bottom:1rem;">
+      <div style="font-weight:800; color:var(--mco); font-size:15px;">
+        <i class="fa-solid fa-circle-check"></i> Usuario del paciente activado correctamente
+      </div>
+      <div style="font-size:13px; color:var(--tx2);">
+        SmileID: <strong id="regResSmileId">70000011</strong> · Usuario: <strong id="regResUsuario">-</strong> · UID: <code id="regResUid">-</code><br/>
+        Correo: <strong id="regResEmail">-</strong> · Enlace directo (<code>?nuevo=</code>):
+      </div>
+      <div class="cl-link-preview" id="regResLinkPreview"></div>
+      <div class="cl-success-actions">
+        <button type="button" class="ps-btn ps-btn-primary" id="regBtnCopyAcceso">
+          <i class="fa-solid fa-copy"></i> Copiar Link + Credenciales
+        </button>
+        <button type="button" class="ps-btn" id="regBtnWsAcceso" style="background:#25d366; color:#fff;">
+          <i class="fa-brands fa-whatsapp"></i> Enviar Acceso por WhatsApp
+        </button>
+        <button type="button" class="ps-btn" id="regBtnIrProgramarCita" style="background:#2563eb; color:#fff;">
+          <i class="fa-solid fa-paper-plane"></i> Enviar su Cita Ahora
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cl-split-layout">
+    <div class="cl-card">
+      <div class="cl-toolbar">
+        <div class="cl-filters-wrap" id="clFiltersWrap">
+          <button type="button" class="cl-filter-pill active" data-filter="todos">Todos</button>
+          <button type="button" class="cl-filter-pill" data-filter="individual">Individual</button>
+          <button type="button" class="cl-filter-pill" data-filter="pareja">Pareja</button>
+          <button type="button" class="cl-filter-pill" data-filter="infantil">Infantil</button>
+          <button type="button" class="cl-filter-pill" data-filter="taller">Talleres</button>
+        </div>
+
+        <div class="cl-search-box">
+          <i class="fa-solid fa-magnifying-glass cl-search-icon"></i>
+          <input type="text" id="clSearchInput" class="cl-search-input" placeholder="Filtrar lista (nombre, correo, SmileID)..." autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="cl-table-responsive">
+        <table class="cl-table">
+          <thead>
+            <tr>
+              <th>Paciente / SmileID</th>
+              <th>WhatsApp / Correo</th>
+              <th>Modalidad</th>
+              <th class="sn-text-center">Estado</th>
+              <th class="sn-text-right">Tarifa</th>
+              <th class="sn-text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="clTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cl-crm-wrap">
+      <div class="cl-crm-card">
+        <div class="cl-crm-head">
+          <div class="cl-crm-avatar-box" id="clCrmAvatarBox">
+            <img id="clCrmAvatarImg" class="cl-crm-avatar-lg" alt="Avatar consultante" src="/smile.avif" style="display:none;" />
+            <span id="clCrmAvatarLetter">P</span>
+          </div>
+          <div class="cl-crm-info-head">
+            <h2 class="cl-crm-title" id="clCrmNombre">Sin selección</h2>
+            <p class="cl-crm-subtitle" id="clCrmDoc">SmileID: -</p>
+          </div>
+        </div>
+
+        <div class="cl-crm-stats">
+          <div class="cl-crm-stat-box">
+            <span class="cl-crm-stat-val" id="clCrmRegimen">Virtual</span>
+            <span class="cl-crm-stat-lbl">Modalidad Habitual</span>
+          </div>
+          <div class="cl-crm-stat-box">
+            <span class="cl-crm-stat-val" id="clCrmHonorario">S/ 85.00</span>
+            <span class="cl-crm-stat-lbl">Inversión por Sesión</span>
+          </div>
+        </div>
+
+        <div class="cl-crm-section-title">
+          <i class="fa-solid fa-brain"></i> Proceso Terapéutico
+        </div>
+
+        <div class="cl-crm-detail-row">
+          <span class="cl-crm-detail-lbl">Motivo de Consulta:</span>
+          <span id="clCrmServicio" style="font-weight:600; color:var(--mco);">-</span>
+        </div>
+        <div class="cl-crm-detail-row">
+          <span class="cl-crm-detail-lbl">Usuario Web:</span>
+          <span id="clCrmDigitoRuc" style="font-weight:700; color:var(--tx);">-</span>
+        </div>
+        <div class="cl-crm-detail-row">
+          <span class="cl-crm-detail-lbl">Estado Cuenta:</span>
+          <span id="clCrmEstadoFiscal" class="cl-status-tag al_dia">-</span>
+        </div>
+        <div class="cl-crm-detail-row">
+          <span class="cl-crm-detail-lbl">País / Inicio:</span>
+          <span id="clCrmFechaInicio">-</span>
+        </div>
+
+        <div class="cl-crm-inline-bar">
+          <button type="button" class="cl-crm-chip-btn ws" id="btnCrmWs">
+            <i class="fa-brands fa-whatsapp"></i> WhatsApp
+          </button>
+          <button type="button" class="cl-crm-chip-btn soft" id="btnCrmCopyLink">
+            <i class="fa-solid fa-copy"></i> Copiar Acceso
+          </button>
+          <button type="button" class="cl-crm-chip-btn primary" id="btnCrmAgendarRapido" title="Abrir en Citas & Agenda completa">
+            <i class="fa-solid fa-up-right-from-square"></i> Tab Citas
+          </button>
+        </div>
+
+        <form class="cl-crm-send-cita" id="crmFormEnviarCita">
+          <div class="cl-crm-section-title" style="margin-bottom:6px;">
+            <i class="fa-solid fa-paper-plane" style="color:var(--mco);"></i> Enviar Cita por Correo
+          </div>
+
+          <div class="cl-crm-send-grid">
+            <div class="sn-form-group cl-crm-full">
+              <label class="sn-label" for="crmCitaServicio">Servicio</label>
+              <select id="crmCitaServicio" class="sn-select">
+                {especialidadesOpciones.map((r: string) => (
+                  <option value={r}>{r}</option>
+                ))}
+              </select>
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmCitaFecha">Fecha *</label>
+              <input type="date" id="crmCitaFecha" class="sn-input" value={hoyIso} required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmCitaHora">Hora *</label>
+              <input type="time" id="crmCitaHora" class="sn-input" value="19:30" required />
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmCitaModalidad">Modalidad</label>
+              <select id="crmCitaModalidad" class="sn-select">
+                <option value="Virtual Vía Google Meet">Virtual Google Meet</option>
+                <option value="Presencial Sede América">Presencial Lima</option>
+              </select>
+            </div>
+            <div class="sn-form-group">
+              <label class="sn-label" for="crmCitaMonto">Monto (S/)</label>
+              <input type="number" step="0.01" min="0" id="crmCitaMonto" class="sn-input" placeholder="Opcional" />
+            </div>
+            <div class="sn-form-group cl-crm-full">
+              <label class="sn-label" for="crmCitaMeet">Enlace Google Meet / Sala</label>
+              <input type="url" id="crmCitaMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
+            </div>
+            <div class="sn-form-group cl-crm-full">
+              <label class="sn-label" for="crmCitaNota">Nota breve (opcional)</label>
+              <input type="text" id="crmCitaNota" class="sn-input" placeholder="Ej. Conectarse 5 minutos antes..." />
+            </div>
+          </div>
+
+          <div class="cl-crm-send-actions">
+            <button type="button" class="cl-crm-btn cl-crm-btn--soft" id="crmBtnPreviewMail">
+              <i class="fa-solid fa-eye"></i> Vista Previa
+            </button>
+            <button type="submit" class="cl-crm-btn cl-crm-btn--primary" id="crmBtnEnviarCita">
+              <i class="fa-solid fa-paper-plane"></i> Enviar Cita
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

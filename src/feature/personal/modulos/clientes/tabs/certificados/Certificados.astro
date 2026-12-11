@@ -1,0 +1,178 @@
+---
+// src/feature/personal/modulos/clientes/tabs/certificados/Certificados.astro
+import certificadosCss from './certificados.css?inline';
+
+interface Props {
+  hoyStr: string;
+}
+
+const { hoyStr } = Astro.props;
+---
+
+<style is:global set:html={certificadosCss}></style>
+
+<div class="cl-tab-panel" id="clTabCertificados">
+  <div class="ce-layout">
+    <div class="ce-card-form">
+      <div>
+        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: var(--tx);">
+          <i class="fa-solid fa-file-medical color-primary"></i> Emisión de Certificado Clínico
+        </h3>
+        <p style="margin: 0; font-size: 0.8rem; color: var(--tx2);">
+          Busca un paciente o completa manualmente. Se guarda en <code>cliente/{`{uid}`}.certificados</code>.
+        </p>
+      </div>
+
+      <div class="ce-field">
+        <label class="ce-label" for="cePacienteSearch"><i class="fa-solid fa-magnifying-glass"></i> Buscar Paciente (Nombre, Correo o SmileID)</label>
+        <div class="cl-ac-wrap">
+          <div class="cl-ac-input-box">
+            <i class="fa-solid fa-search"></i>
+            <input type="text" id="cePacienteSearch" class="cl-ac-input" placeholder="Autocompletar paciente registrado..." autocomplete="off" />
+          </div>
+          <div class="cl-ac-list" id="ceAcList"></div>
+        </div>
+      </div>
+
+      <div class="ce-grid-2">
+        <div class="ce-field">
+          <label for="ceTipo" class="ce-label">Tipo de Certificado</label>
+          <select id="ceTipo" class="ce-select">
+            <option value="apoyo_emocional_mascota" selected>Apoyo Emocional Mascota (ESA)</option>
+            <option value="salud_mental_laboral">Salud Mental / Aptitud Psicológica</option>
+          </select>
+        </div>
+        <div class="ce-field">
+          <label for="ceIdioma" class="ce-label">Idioma de Emisión</label>
+          <select id="ceIdioma" class="ce-select">
+            <option value="es" selected>Español (Perú / LATAM)</option>
+            <option value="en">English (US / International Flights)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ce-field">
+        <label for="cePacienteNombre" class="ce-label">Paciente / Tutor *</label>
+        <input type="text" id="cePacienteNombre" class="ce-input" placeholder="Nombre completo del paciente" />
+      </div>
+
+      <div class="ce-grid-2">
+        <div class="ce-field">
+          <label for="cePacienteDocTipo" class="ce-label">Documento</label>
+          <select id="cePacienteDocTipo" class="ce-select">
+            <option value="DNI">DNI</option>
+            <option value="Pasaporte">Pasaporte</option>
+            <option value="Carnet Extranjería">Carnet Extranjería</option>
+          </select>
+        </div>
+        <div class="ce-field">
+          <label for="cePacienteDocNum" class="ce-label">N° de Documento</label>
+          <input type="text" id="cePacienteDocNum" class="ce-input" placeholder="Ej. 72849102" />
+        </div>
+      </div>
+
+      <div class="ce-grid-2">
+        <div class="ce-field">
+          <label for="cePacienteEdad" class="ce-label">Edad</label>
+          <input type="number" id="cePacienteEdad" class="ce-input" placeholder="28" />
+        </div>
+        <div class="ce-field">
+          <label for="cePacienteCiudad" class="ce-label">Ciudad / País</label>
+          <input type="text" id="cePacienteCiudad" class="ce-input" placeholder="Lima, Perú" value="Lima, Perú" />
+        </div>
+      </div>
+
+      <div id="ceMascotaGroup">
+        <div class="ce-section-title"><i class="fa-solid fa-paw"></i> Datos de la Mascota de Apoyo</div>
+        <div class="ce-grid-2" style="margin-top: 0.5rem;">
+          <div class="ce-field">
+            <label for="ceMascotaNombre" class="ce-label">Nombre Mascota</label>
+            <input type="text" id="ceMascotaNombre" class="ce-input" placeholder="Ej. Milo" />
+          </div>
+          <div class="ce-field">
+            <label for="ceMascotaEspecie" class="ce-label">Especie</label>
+            <select id="ceMascotaEspecie" class="ce-select">
+              <option value="Canino" selected>Canino (Perro)</option>
+              <option value="Felino">Felino (Gato)</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+        </div>
+        <div class="ce-grid-2" style="margin-top: 0.5rem;">
+          <div class="ce-field">
+            <label for="ceMascotaRaza" class="ce-label">Raza</label>
+            <input type="text" id="ceMascotaRaza" class="ce-input" placeholder="Ej. Golden Retriever" />
+          </div>
+          <div class="ce-field">
+            <label for="ceMascotaEdad" class="ce-label">Edad</label>
+            <input type="text" id="ceMascotaEdad" class="ce-input" placeholder="Ej. 2 años" />
+          </div>
+        </div>
+      </div>
+
+      <div class="ce-field">
+        <label for="ceDiagnostico" class="ce-label">Diagnóstico Clínico (CIE-10 / DSM-5)</label>
+        <input type="text" id="ceDiagnostico" class="ce-input" value="F41.1 Trastorno de Ansiedad Generalizada" />
+      </div>
+
+      <div class="ce-field">
+        <label for="ceFundamentacion" class="ce-label">Fundamentación Terapéutica</label>
+        <textarea id="ceFundamentacion" class="ce-textarea" placeholder="Describe el criterio clínico y beneficio terapéutico..."></textarea>
+      </div>
+
+      <button type="button" id="ceBtnGuardar" class="ce-btn-submit">
+        <i class="fa-solid fa-floppy-disk"></i> Guardar Certificado en Expediente
+      </button>
+    </div>
+
+    <div class="ce-preview-card">
+      <div class="ce-preview-toolbar">
+        <div style="font-weight: 700; font-size: 0.9rem; color: var(--tx);">
+          <i class="fa-solid fa-print"></i> Vista Previa Hoja A4 Oficial
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" id="ceBtnPrint" class="ce-btn-print"><i class="fa-solid fa-print"></i> Imprimir / PDF</button>
+          <button type="button" id="ceBtnCompartirWs" class="ce-btn-share-ws"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>
+        </div>
+      </div>
+
+      <div class="ce-sheet-a4" id="ceSheetPrintArea">
+        <div class="ce-sheet-header">
+          <div class="ce-sheet-brand">
+            <div class="ce-sheet-logo-icon"><i class="fa-solid fa-dove"></i></div>
+            <div class="ce-sheet-brand-text">
+              <h2>AMERICA</h2>
+              <p>Consultorio Psicológico · Lic. Sofía Reynaga</p>
+            </div>
+          </div>
+          <div class="ce-sheet-meta">
+            <div><strong>Código:</strong> <span id="cePrevCodigo">ESA-2026-49425</span></div>
+            <div><strong>Fecha:</strong> <span id="cePrevFecha">{hoyStr}</span></div>
+            <div><strong>Colegiatura:</strong> C.Ps.P. 49425</div>
+          </div>
+        </div>
+
+        <h3 class="ce-sheet-title" id="cePrevTitulo">Certificado Clínico de Animal de Apoyo Emocional (ESA)</h3>
+        <div class="ce-sheet-body" id="cePrevBody"></div>
+        <div class="ce-sheet-box-mascota" id="cePrevMascotaBox"><div id="cePrevMascotaTexto"></div></div>
+
+        <div class="ce-sheet-footer">
+          <div class="ce-sheet-qr-box">
+            <i class="fa-solid fa-qrcode"></i>
+            <div>
+              <strong>Validación Clínica</strong><br />
+              Token: <span id="cePrevToken">ESA-VERIF-7F9A2B</span><br />
+              consultorioamerica.com
+            </div>
+          </div>
+          <div class="ce-sheet-signature">
+            <div class="ce-sheet-sign-line"></div>
+            <strong>Lic. Sofia Reynaga Pachas</strong><br />
+            <span style="font-size: 0.75rem; color: #64748b;">Psicóloga Clínica Colegiada</span><br />
+            <span style="font-size: 0.75rem; color: var(--brand-blue); font-weight: 700;">C.Ps.P. N° 49425</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

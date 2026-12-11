@@ -1,0 +1,41 @@
+/* src/feature/personal/modulos/clientes/tabs/certificados/certificados.css */
+/* Estilos exclusivos del Tab Certificados Clínicos (.ce-*) */
+
+.ce-layout { display: grid; grid-template-columns: 1fr 1.25fr; gap: 1.5rem; align-items: start; width: 100%; }
+@media (max-width: 1100px) { .ce-layout { grid-template-columns: 1fr; } }
+
+.ce-card-form { background: var(--surface); border: 1px solid var(--brd); border-radius: var(--r_l, 1.2vh); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.ce-section-title { font-size: 0.95rem; font-weight: 800; color: var(--tx); display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; border-bottom: 1px solid var(--brd); padding-bottom: 0.4rem; }
+.ce-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.ce-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.ce-label { font-size: 0.8rem; font-weight: 700; color: var(--tx2); }
+.ce-input, .ce-select, .ce-textarea { width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--brd); border-radius: 8px; background: var(--bg); color: var(--tx); font-size: 0.86rem; outline: none; font-family: inherit; }
+.ce-textarea { resize: vertical; min-height: 70px; line-height: 1.4; }
+.ce-btn-submit { background: var(--mco); color: var(--txa, #fff); border: none; padding: 0.75rem 1.25rem; border-radius: 8px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+
+.ce-preview-card { background: var(--surface); border: 1px solid var(--brd); border-radius: var(--r_l, 1.2vh); padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.ce-preview-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; border-bottom: 1px solid var(--brd); padding-bottom: 0.75rem; }
+.ce-btn-print { background: #1e293b; color: #fff; border: none; padding: 0.45rem 0.95rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; }
+.ce-btn-share-ws { background: var(--wa, #25d366); color: #fff; border: none; padding: 0.45rem 0.95rem; border-radius: 8px; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; }
+
+.ce-sheet-a4 { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2.2rem 2.4rem; font-family: 'Poppins', sans-serif; min-height: 600px; }
+.ce-sheet-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--brand-blue); padding-bottom: 1rem; margin-bottom: 1.4rem; }
+.ce-sheet-brand { display: flex; align-items: center; gap: 0.85rem; }
+.ce-sheet-logo-icon { width: 52px; height: 52px; border-radius: 50%; background: var(--mbg); color: var(--brand-blue); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.ce-sheet-brand-text h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--brand-blue); }
+.ce-sheet-brand-text p { margin: 0; font-size: 0.78rem; color: #64748b; font-weight: 600; }
+.ce-sheet-meta { text-align: right; font-size: 0.75rem; color: #64748b; line-height: 1.4; }
+.ce-sheet-title { text-align: center; font-size: 1.15rem; font-weight: 800; color: var(--brand-blue); margin: 1.2rem 0; text-transform: uppercase; }
+.ce-sheet-body { font-size: 0.88rem; line-height: 1.65; color: #334155; text-align: justify; }
+.ce-sheet-box-mascota { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid var(--brand-blue); border-radius: 6px; padding: 0.85rem 1.1rem; margin: 1rem 0; font-size: 0.85rem; }
+.ce-sheet-footer { margin-top: 2.2rem; display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px dashed #cbd5e1; padding-top: 1.2rem; }
+.ce-sheet-qr-box { display: flex; align-items: center; gap: 0.6rem; font-size: 0.72rem; color: #64748b; }
+.ce-sheet-qr-box i { font-size: 2.2rem; color: #1e293b; }
+.ce-sheet-signature { text-align: center; font-size: 0.8rem; }
+.ce-sheet-sign-line { width: 190px; height: 1px; background: #475569; margin: 0 auto 0.4rem; }
+
+@media print {
+  body * { visibility: hidden; }
+  .ce-sheet-a4, .ce-sheet-a4 * { visibility: visible; }
+  .ce-sheet-a4 { position: absolute; left: 0; top: 0; width: 100%; border: none; box-shadow: none; padding: 0; }
+}
