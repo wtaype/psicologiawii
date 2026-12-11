@@ -81,24 +81,6 @@
 
 @media (max-width: 600px) { .cl-reg-form-grid { grid-template-columns: 1fr; } }
 
-.cl-reg-card .sn-form-group,
-.cl-crm-send-cita .sn-form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-}
-
-.cl-reg-card .sn-input,
-.cl-reg-card .sn-select,
-.cl-reg-card .ce-textarea,
-.cl-crm-send-cita .sn-input,
-.cl-crm-send-cita .sn-select {
-  width: 100%;
-  box-sizing: border-box;
-}
-
 /* Split Directorio + Ficha CRM */
 .cl-split-layout {
   display: grid;
@@ -319,17 +301,41 @@
 
 .cl-crm-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
   background: var(--inp, #14223a);
   border-radius: 8px;
   padding: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
-.cl-crm-stat-box { display: flex; flex-direction: column; }
-.cl-crm-stat-val { font-size: 14px; font-weight: 800; color: var(--mco, #104356); }
+.cl-crm-stat-box { display: flex; flex-direction: column; min-width: 0; }
+.cl-crm-stat-val { font-size: 14px; font-weight: 800; color: var(--mco, #104356); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cl-crm-stat-lbl { font-size: 11px; color: var(--tx2, #90a4c3); }
+
+.cl-crm-stat-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cl-crm-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 0.9vh;
+  border: 1px solid var(--brd);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.cl-crm-icon-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.cl-crm-icon-btn.mail { background: var(--mbg); color: var(--mco); }
+.cl-crm-icon-btn.ws { background: #25d366; border-color: #25d366; color: #ffffff; }
 
 .cl-crm-section-title {
   font-size: 11.5px;
@@ -343,73 +349,40 @@
   gap: 6px;
 }
 
-.cl-crm-detail-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12.5px;
-  padding: 6px 0;
-  border-bottom: 1px dashed var(--brd, #e2e8f0);
-  color: var(--tx, #f3f6fc);
-}
-
-.cl-crm-detail-lbl { color: var(--tx2, #90a4c3); }
-
-.cl-crm-inline-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-  margin-top: 12px;
-  margin-bottom: 14px;
-}
-
-.cl-crm-chip-btn {
-  padding: 7px 8px;
-  border-radius: 0.9vh;
-  border: 1px solid var(--brd);
-  font-family: var(--ff_P, 'Poppins', sans-serif);
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  white-space: nowrap;
-  transition: filter 0.15s ease;
-}
-
-.cl-crm-chip-btn:hover { filter: brightness(1.08); }
-.cl-crm-chip-btn.ws { background: #25d366; border-color: #25d366; color: #fff; }
-.cl-crm-chip-btn.soft { background: var(--mbg); border-color: var(--brd); color: var(--mco); }
-.cl-crm-chip-btn.primary { background: var(--inp); border-color: var(--brd); color: var(--tx); }
-
 .cl-crm-send-cita {
-  background: var(--inp, #14223a);
+  background: var(--bg);
   border: 1px solid var(--brd);
   border-radius: 1.1vh;
-  padding: 12px;
+  padding: 13px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.cl-crm-send-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cl-crm-send-cita .sn-input,
+.cl-crm-send-cita .sn-select {
+  background: var(--surface);
+}
+
+.cl-crm-send-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .cl-crm-full { grid-column: 1 / -1; }
-.cl-crm-send-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
+.cl-crm-send-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; margin-top: 2px; }
 
 .cl-crm-btn {
+  min-height: 36px;
   padding: 8px 10px;
   font-size: 12px;
   font-weight: 700;
-  border-radius: 7px;
+  border-radius: 0.9vh;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
   border: none;
-  transition: all 0.2s ease;
+  transition: filter 0.15s ease, transform 0.15s ease;
 }
 
+.cl-crm-btn:hover { filter: brightness(1.08); }
 .cl-crm-btn--primary { background: var(--mco, #2563eb); color: #ffffff; }
 .cl-crm-btn--soft { background: var(--mbg); color: var(--mco); border: 1px solid var(--brd); }

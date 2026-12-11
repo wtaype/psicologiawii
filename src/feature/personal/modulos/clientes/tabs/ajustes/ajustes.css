@@ -46,22 +46,9 @@
 
 .aj-field-full { grid-column: 1 / -1; }
 
-.aj-card .sn-form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-}
-
-.aj-card .sn-input,
-.aj-card .sn-select,
 .aj-textarea {
   width: 100%;
   box-sizing: border-box;
-}
-
-.aj-textarea {
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--brd);
   border-radius: 8px;

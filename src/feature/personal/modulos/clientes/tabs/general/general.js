@@ -102,14 +102,6 @@ export function initGeneral(ctx = {}) {
     setTxt('clCrmDoc', `SmileID: ${c.smileId || '-'} · ${c.email || 'Sin correo'}`);
     setTxt('clCrmRegimen', c.modalidad || 'Virtual');
     setTxt('clCrmHonorario', `S/ ${(parseFloat(c.honorarioPEN) || 85).toFixed(2)}`);
-    setTxt('clCrmServicio', c.motivoConsulta || '-');
-    setTxt('clCrmDigitoRuc', `@${c.usuario || 'paciente'}`);
-    const estEl = document.getElementById('clCrmEstadoFiscal');
-    if (estEl) {
-      estEl.textContent = c.estado || 'activo';
-      estEl.className = `cl-status-tag ${c.estado === 'activo' ? 'al_dia' : 'pendiente'}`;
-    }
-    setTxt('clCrmFechaInicio', `${c.pais || 'Perú'} · ${c.fechaInicio || '-'}`);
 
     const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
     const aj = obtenerAjustesClientesLocal();
@@ -244,22 +236,18 @@ export function initGeneral(ctx = {}) {
   }
 
   // Botones CRM + Enviar Cita Rápida
+  document.getElementById('btnCrmMail')?.addEventListener('click', () => {
+    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
+    if (!c?.email) {
+      Notificacion('Este paciente no tiene correo registrado.', 'warning', 2200);
+      return;
+    }
+    window.open(`mailto:${encodeURIComponent(c.email)}`, '_blank');
+  });
+
   document.getElementById('btnCrmWs')?.addEventListener('click', () => {
     const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
     if (c) abrirWhatsAppCliente(c);
-  });
-
-  document.getElementById('btnCrmCopyLink')?.addEventListener('click', async () => {
-    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
-    if (!c) return;
-    const link = generarLinkPortal(c.uid, c.email);
-    await navigator.clipboard?.writeText(`Portal: ${link}\nCorreo: ${c.email}\nClave inicial: ${c.celular}`).catch(() => {});
-    Notificacion('Link dinámico UID y credenciales copiados.', 'success', 2500);
-  });
-
-  document.getElementById('btnCrmAgendarRapido')?.addEventListener('click', () => {
-    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
-    if (c) ctx.abrirCitaConPaciente?.(c);
   });
 
   function leerCrmCitaData(c) {

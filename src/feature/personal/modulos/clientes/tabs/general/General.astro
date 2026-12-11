@@ -204,39 +204,14 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
             <span class="cl-crm-stat-val" id="clCrmHonorario">S/ 85.00</span>
             <span class="cl-crm-stat-lbl">Inversión por Sesión</span>
           </div>
-        </div>
-
-        <div class="cl-crm-section-title">
-          <i class="fa-solid fa-brain"></i> Proceso Terapéutico
-        </div>
-
-        <div class="cl-crm-detail-row">
-          <span class="cl-crm-detail-lbl">Motivo de Consulta:</span>
-          <span id="clCrmServicio" style="font-weight:600; color:var(--mco);">-</span>
-        </div>
-        <div class="cl-crm-detail-row">
-          <span class="cl-crm-detail-lbl">Usuario Web:</span>
-          <span id="clCrmDigitoRuc" style="font-weight:700; color:var(--tx);">-</span>
-        </div>
-        <div class="cl-crm-detail-row">
-          <span class="cl-crm-detail-lbl">Estado Cuenta:</span>
-          <span id="clCrmEstadoFiscal" class="cl-status-tag al_dia">-</span>
-        </div>
-        <div class="cl-crm-detail-row">
-          <span class="cl-crm-detail-lbl">País / Inicio:</span>
-          <span id="clCrmFechaInicio">-</span>
-        </div>
-
-        <div class="cl-crm-inline-bar">
-          <button type="button" class="cl-crm-chip-btn ws" id="btnCrmWs">
-            <i class="fa-brands fa-whatsapp"></i> WhatsApp
-          </button>
-          <button type="button" class="cl-crm-chip-btn soft" id="btnCrmCopyLink">
-            <i class="fa-solid fa-copy"></i> Copiar Acceso
-          </button>
-          <button type="button" class="cl-crm-chip-btn primary" id="btnCrmAgendarRapido" title="Abrir en Citas & Agenda completa">
-            <i class="fa-solid fa-up-right-from-square"></i> Tab Citas
-          </button>
+          <div class="cl-crm-stat-actions">
+            <button type="button" class="cl-crm-icon-btn mail" id="btnCrmMail" title="Enviar correo directo">
+              <i class="fa-solid fa-envelope"></i>
+            </button>
+            <button type="button" class="cl-crm-icon-btn ws" id="btnCrmWs" title="WhatsApp directo">
+              <i class="fa-brands fa-whatsapp"></i>
+            </button>
+          </div>
         </div>
 
         <form class="cl-crm-send-cita" id="crmFormEnviarCita">
