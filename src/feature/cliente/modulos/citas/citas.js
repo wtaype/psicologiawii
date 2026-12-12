@@ -217,7 +217,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       }
     }
   }
-
+ 
   const btnConfirmar = document.getElementById('seBtnConfirmarCita');
   if (btnConfirmar && btnConfirmar.dataset.bound !== 'true') {
     btnConfirmar.dataset.bound = 'true';
