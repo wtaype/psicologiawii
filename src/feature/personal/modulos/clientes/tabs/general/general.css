@@ -434,7 +434,7 @@
 
 .cl-crm-pill-clear:hover { filter: brightness(1.1); }
 
-.cl-crm-send-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.cl-crm-send-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .cl-crm-full { grid-column: 1 / -1; }
 .cl-crm-send-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; margin-top: 2px; }
 

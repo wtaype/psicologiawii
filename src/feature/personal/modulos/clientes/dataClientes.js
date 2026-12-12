@@ -2,6 +2,8 @@
 // Gestor Canónico Local-First para Pacientes, Citas, Certificados, Ajustes y Plantillas
 // Colección 'smiles/{uid}' (identidad y estado) + Colección única 'cliente' (cliente/{uid}, invitados, ajustes, plantillas)
 
+import { datosNegocio } from '@/negocio.js';
+import { wiPath } from '@widev/navegador.js';
 import { getls, savels } from '@widev/storage.js';
 import { avatar as calcIniciales } from '@widev/nombre.js';
 import { generarSiguienteSmileId } from '@feature/auth/lib/smileId.js';
@@ -44,9 +46,11 @@ export const AJUSTES_DEFAULT = {
   tarifaDefecto: '',
   duracionMin: 50,
   horaDefecto: '19:30',
-  modalidadDefecto: 'Virtual Vía Google Meet',
+  modalidadDefecto: 'Online',
   meetBase: ''
 };
+
+export const normalizarModalidadCita = valor => /presencial/i.test(valor) ? 'Presencial' : 'Online';
 
 export const PLANTILLAS_DEFAULT = {
   correoAsunto: 'Confirmación de citas en Consultorio Psicológico América',
@@ -112,7 +116,7 @@ export function normalizarCliente(c = {}) {
     ciudad: c.ciudad || '',
     idiomaPreferido: c.idiomaPreferido || 'es',
     motivoConsulta: c.motivoConsulta || 'Psicoterapia Individual (TCC)',
-    modalidad: c.modalidad || 'Virtual Vía Google Meet',
+    modalidad: normalizarModalidadCita(c.modalidad),
     horarioFavorito: c.horarioFavorito || '',
     gustos: c.gustos || '',
     categoria: c.categoria || 'individual',
@@ -231,6 +235,7 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
   const esInvitado = docId === 'invitados' || citaData.tipoRegistro === 'invitado';
   const citaId = citaData.id || `cita_${esInvitado ? 'inv_' : ''}${Date.now()}`;
   const codigo = citaData.codigo || generarSiguienteCodigoCita();
+  const modalidad = normalizarModalidadCita(citaData.modalidad);
 
   const citaObj = {
     id: citaId,
@@ -240,10 +245,13 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
     servicio: citaData.servicio || 'Psicoterapia Individual (TCC)',
     fecha: citaData.fecha || new Date().toISOString().slice(0, 10),
     hora: citaData.hora || '19:30',
-    modalidad: citaData.modalidad || 'Virtual Vía Google Meet',
+    modalidad,
     enlaceMeet: citaData.enlaceMeet || '',
+    enlaceMapa: citaData.enlaceMapa || '',
+    direccion: modalidad === 'Presencial' ? String(citaData.direccion || '').trim().slice(0, 240) : '',
     estado: citaData.estado || 'confirmada',
     confirmadaPorPaciente: Boolean(citaData.confirmadaPorPaciente),
+    ...(citaData.confirmadoEn ? { confirmadoEn: citaData.confirmadoEn } : {}),
     origen: citaData.origen || 'consultorio',
     honorarioPEN: parseFloat(citaData.honorarioPEN) > 0 ? parseFloat(citaData.honorarioPEN) : 0,
     notas: citaData.notas || '',
@@ -277,30 +285,31 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
   return citaObj;
 }
 
-export async function cambiarEstadoCitaCliente(docId, citaId, nuevoEstado) {
+export async function cambiarEstadoCitaCliente(docId, citaId, nuevoEstado, confirmadoEn) {
   const targetDoc = docId || 'invitados';
   const lista = obtenerCitasConsolidadasLocal();
   const item = lista.find(c => (c.userId || c.uid) === targetDoc && c.id === citaId);
-  if (item) {
-    item.estado = nuevoEstado;
-    item.actualizado = new Date().toISOString();
-    _memoriaCitas = lista;
-    savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
-  }
+  const cambios = {
+    estado: nuevoEstado, actualizado: new Date().toISOString(),
+    ...(confirmadoEn ? { confirmadoEn, confirmadaPorPaciente: true } : {})
+  };
 
   const { getDb } = await import('@core/servicios/firebase.js');
   const db = await getDb();
+  if (confirmadoEn && !db) throw new Error('No se pudo guardar la confirmación en el expediente.');
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
     await setDoc(doc(db, COLECCION_CLIENTE, targetDoc), {
       citas: {
-        [citaId]: {
-          estado: nuevoEstado,
-          actualizado: new Date().toISOString()
-        }
+        [citaId]: cambios
       },
       actualizado: serverTimestamp()
     }, { merge: true });
+  }
+  if (item) {
+    Object.assign(item, cambios);
+    _memoriaCitas = lista;
+    savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
   }
   return item;
 }
@@ -354,17 +363,31 @@ export async function guardarCertificadoEnCliente(uid, certData) {
 }
 
 // ── AJUSTES & PLANTILLAS (cliente/ajustes y cliente/plantillas) ──
+function completarAjustes(guardados = {}) {
+  return {
+    ...AJUSTES_DEFAULT,
+    direccionBase: datosNegocio.direccionSede || '',
+    mapaBase: wiPath.https(datosNegocio.mapsUrl),
+    ...guardados,
+    modalidadDefecto: normalizarModalidadCita(guardados.modalidadDefecto || AJUSTES_DEFAULT.modalidadDefecto)
+  };
+}
+
 export function obtenerAjustesClientesLocal() {
   try {
     const local = getls(STORAGE_KEY_AJUSTES_CL);
-    if (local && typeof local === 'object') return { ...AJUSTES_DEFAULT, ...local };
+    if (local && typeof local === 'object') return completarAjustes(local);
   } catch (e) {}
-  return { ...AJUSTES_DEFAULT };
+  return completarAjustes();
 }
 
 export async function guardarAjustesClientes(ajustesPayload = {}) {
-  const finalObj = { ...AJUSTES_DEFAULT, ...ajustesPayload };
-  savels(STORAGE_KEY_AJUSTES_CL, finalObj);
+  const finalObj = completarAjustes(ajustesPayload);
+  for (const campo of ['meetBase', 'mapaBase']) {
+    const enlace = wiPath.https(finalObj[campo]);
+    if (finalObj[campo] && !enlace) throw new Error('Pega enlaces HTTPS válidos para Meet y Google Maps.');
+    finalObj[campo] = enlace;
+  }
   const { getDb } = await import('@core/servicios/firebase.js');
   const db = await getDb();
   if (db) {
@@ -374,6 +397,7 @@ export async function guardarAjustesClientes(ajustesPayload = {}) {
       actualizado: serverTimestamp()
     }, { merge: true });
   }
+  savels(STORAGE_KEY_AJUSTES_CL, finalObj);
   return finalObj;
 }
 

@@ -123,10 +123,6 @@ const { especialidadesOpciones, hoyIso } = Astro.props;
                 <label class="sn-label" for="ctInvCelular">Celular WhatsApp (Opcional)</label>
                 <input type="tel" id="ctInvCelular" class="sn-input" placeholder="999888777" />
               </div>
-              <div class="sn-form-group">
-                <label class="sn-label" for="ctInvMeet">Enlace Google Meet (Opcional)</label>
-                <input type="url" id="ctInvMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
-              </div>
             </div>
           </div>
 
@@ -161,13 +157,17 @@ const { especialidadesOpciones, hoyIso } = Astro.props;
               <div class="sn-form-group">
                 <label class="sn-label" for="ctProModalidad">Modalidad</label>
                 <select id="ctProModalidad" class="sn-select">
-                  <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
-                  <option value="Presencial Sede América">Presencial Sede América</option>
+                  <option>Online</option>
+                  <option>Presencial</option>
                 </select>
               </div>
               <div class="sn-form-group">
-                <label class="sn-label" for="ctProMeet">Enlace Google Meet / Sala</label>
+                <label class="sn-label" for="ctProMeet">Enlace de Google Meet</label>
                 <input type="url" id="ctProMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
+              </div>
+              <div class="sn-form-group ct-field-full" style="display:none;">
+                <label class="sn-label" for="ctProDireccion">Dirección de la cita</label>
+                <input type="text" id="ctProDireccion" class="sn-input" maxlength="240" />
               </div>
 
               <div class="sn-form-group ct-field-full">
@@ -178,7 +178,7 @@ const { especialidadesOpciones, hoyIso } = Astro.props;
               <div class="sn-form-group ct-field-full" id="ctWrapEsperarConf">
                 <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--tx2); cursor:pointer;">
                   <input type="checkbox" id="ctProEsperarConfirmacion" checked />
-                  <span>Enviar como <strong>Pendiente</strong> para que el paciente confirme su cita en el portal</span>
+                  <span>Pedir al paciente que <strong>confirme su cita desde el correo</strong></span>
                 </label>
               </div>
             </div>

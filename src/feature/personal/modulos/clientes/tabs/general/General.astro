@@ -101,8 +101,8 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
             <div class="sn-form-group">
               <label class="sn-label" for="regTabModalidad">Modalidad Habitual</label>
               <select id="regTabModalidad" class="sn-select">
-                <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
-                <option value="Presencial Sede América">Presencial Sede América</option>
+                <option>Online</option>
+                <option>Presencial</option>
               </select>
             </div>
             <div class="sn-form-group">
@@ -240,8 +240,8 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
               <input type="email" id="crmRecEmail" class="sn-input" placeholder="cliente@correo.com" required />
             </div>
             <div class="sn-form-group cl-crm-full">
-              <label class="sn-label" for="crmRecAsunto">Asunto de correo *</label>
-              <input type="text" id="crmRecAsunto" class="sn-input" value="Recordatorio de tu sesión psicológica" required />
+              <label class="sn-label" for="crmRecAsunto">Asunto personalizado (opcional)</label>
+              <input type="text" id="crmRecAsunto" class="sn-input" placeholder="Recordatorio de tu cita · Consultorio Psicológico América" />
             </div>
             <div class="sn-form-group">
               <label class="sn-label" for="crmRecFecha">Fecha *</label>
@@ -254,16 +254,20 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
             <div class="sn-form-group">
               <label class="sn-label" for="crmRecModalidad">Modalidad</label>
               <select id="crmRecModalidad" class="sn-select">
-                <option value="Virtual Vía Google Meet">Virtual Google Meet</option>
-                <option value="Presencial Sede América">Presencial Lima</option>
+                <option>Online</option>
+                <option>Presencial</option>
               </select>
             </div>
             <div class="sn-form-group">
-              <label class="sn-label" for="crmRecMeet">Enlace</label>
+              <label class="sn-label" for="crmRecMeet">Enlace de Google Meet</label>
               <input type="url" id="crmRecMeet" class="sn-input" placeholder="https://meet.google.com/..." />
             </div>
+            <div class="sn-form-group cl-crm-full" style="display:none;">
+              <label class="sn-label" for="crmRecDireccion">Dirección de la cita</label>
+              <input type="text" id="crmRecDireccion" class="sn-input" maxlength="240" />
+            </div>
             <div class="sn-form-group cl-crm-full">
-              <label class="sn-label" for="crmRecNota">Nota</label>
+              <label class="sn-label" for="crmRecNota">Nota para el paciente (opcional)</label>
               <textarea id="crmRecNota" class="sn-input cl-crm-textarea" rows="2" placeholder="Ej. Te esperamos 5 minutos antes de tu sesión..."></textarea>
             </div>
           </div>
@@ -272,7 +276,7 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
             <button type="button" class="cl-crm-btn cl-crm-btn--soft" id="crmRecPreviewMail">
               <i class="fa-solid fa-eye"></i> Vista Previa
             </button>
-            <button type="submit" class="cl-crm-btn cl-crm-btn--primary" id="crmBtnEnviarRec">
+            <button type="submit" class="cl-crm-btn cl-crm-btn--primary" id="crmBtnEnviarRec" title="Si no hay una cita para este horario, se guarda antes de enviar el correo">
               <i class="fa-solid fa-paper-plane"></i> Enviar Recordatorio
             </button>
           </div>
@@ -303,21 +307,25 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
             <div class="sn-form-group">
               <label class="sn-label" for="crmCitaModalidad">Modalidad</label>
               <select id="crmCitaModalidad" class="sn-select">
-                <option value="Virtual Vía Google Meet">Virtual Google Meet</option>
-                <option value="Presencial Sede América">Presencial Lima</option>
+                <option>Online</option>
+                <option>Presencial</option>
               </select>
             </div>
             <div class="sn-form-group">
+              <label class="sn-label" for="crmCitaMeet">Enlace de Google Meet</label>
+              <input type="url" id="crmCitaMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
+            </div>
+            <div class="sn-form-group cl-crm-full" style="display:none;">
+              <label class="sn-label" for="crmCitaDireccion">Dirección de la cita</label>
+              <input type="text" id="crmCitaDireccion" class="sn-input" maxlength="240" />
+            </div>
+            <div class="sn-form-group cl-crm-full">
               <label class="sn-label" for="crmCitaMonto">Monto (S/)</label>
               <input type="number" step="0.01" min="0" id="crmCitaMonto" class="sn-input" placeholder="Opcional" />
             </div>
             <div class="sn-form-group cl-crm-full">
-              <label class="sn-label" for="crmCitaMeet">Enlace Google Meet / Sala</label>
-              <input type="url" id="crmCitaMeet" class="sn-input" placeholder="https://meet.google.com/xxx-xxxx-xxx" />
-            </div>
-            <div class="sn-form-group cl-crm-full">
-              <label class="sn-label" for="crmCitaNota">Nota breve (opcional)</label>
-              <input type="text" id="crmCitaNota" class="sn-input" placeholder="Ej. Conectarse 5 minutos antes..." />
+              <label class="sn-label" for="crmCitaNota">Nota para el paciente (opcional)</label>
+              <textarea id="crmCitaNota" class="sn-input cl-crm-textarea" rows="2" placeholder="Ej. Te esperamos 5 minutos antes de tu sesión…"></textarea>
             </div>
           </div>
 

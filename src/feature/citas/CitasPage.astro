@@ -98,22 +98,16 @@ const t = {
   data-ready={t.readySend}
   data-confirmed={t.confirmed}
   data-search-srv={t.searchSrv}
+  data-consulta={tCitas.seleccionarConsulta}
+  data-horario={tCitas.seleccionarHorario}
 >
   <script is:inline>
-    if (typeof window !== 'undefined' && /[?&]cita=/.test(window.location.search) && /[?&]t=/.test(window.location.search)) {
-      document.getElementById('citasWizardShell')?.classList.add('is-confirm-only');
+    if (new URLSearchParams(location.search).has('cita') || /^#confirmar=/.test(location.hash)) {
+      document.getElementById('citasWizardShell')?.setAttribute('data-vista-cita', '');
     }
   </script>
 
-  <ConfirmarCita
-    idioma={idioma}
-    especialista={datosNegocio.especialista}
-    espRole={t.espRole}
-    espTag={t.espTag}
-    disponible={t.disponible}
-    fotoPsicologa={fotoPsicologa}
-    bioPsicologa={bioPsicologa}
-  />
+  <ConfirmarCita idioma={idioma} />
 
   <div class="citas-booking-view">
     <div class="citas-top-compact">
@@ -396,7 +390,7 @@ const t = {
 
     // Inicializar wiSelect premium sobre #citasServicioSelect
     wiSelect('#citasServicioSelect', {
-      placeholder: shell.dataset.lang === 'en' ? 'Choose a consultation...' : 'Selecciona una consulta...',
+      placeholder: shell.dataset.consulta,
       searchPlaceholder: shell.dataset.searchSrv || 'Buscar...',
       onChange: () => actualizarProgresoEnVivo()
     });
@@ -543,7 +537,7 @@ const t = {
         return;
       }
       if (!fechaInp?.value || !horaInp?.value) {
-        alert(shell.dataset.lang === 'en' ? 'Select an available date and time.' : 'Selecciona una fecha y horario disponible.');
+        alert(shell.dataset.horario);
         return;
       }
 

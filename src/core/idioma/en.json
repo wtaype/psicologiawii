@@ -181,7 +181,41 @@
     "okDesc": "We received your schedule request and notified the clinic. You will receive confirmation shortly.",
     "btnWs": "Notify on WhatsApp",
     "btnPrint": "Print",
-    "btnNew": "Schedule another"
+    "btnNew": "Schedule another",
+    "seleccionarConsulta": "Choose a consultation…",
+    "seleccionarHorario": "Select an available date and time.",
+    "confirmacion": {
+      "titulo": "Your appointment",
+      "confirmar": "Confirm appointment",
+      "enviando": "Confirming…",
+      "confirmada": "Your appointment is confirmed",
+      "cargando": "Loading your appointment…",
+      "reintentar": "Try again",
+      "error": "We could not connect. Please try again.",
+      "vencida": "This link is unavailable. Please contact the clinic.",
+      "abrirCorreo": "Open the link in your latest appointment email or contact the clinic.",
+      "horaLima": "Lima time",
+      "virtual": "Google Meet",
+      "presencial": "In person",
+      "psicologa": "Your psychologist",
+      "prepararVirtual": "If you can, join five minutes early from a quiet place.",
+      "prepararPresencial": "If you can, arrive five minutes early so you have time to settle in.",
+      "mapa": "View directions",
+      "meet": "Open Google Meet"
+    },
+    "correo": {
+      "recordatorio": "Your appointment reminder",
+      "solicitud": "Please confirm your appointment",
+      "confirmada": "Your appointment is confirmed",
+      "invitar": "We hope you’re well. This is a reminder about your appointment with {especialista}. Could you confirm that you’ll attend?",
+      "recordar": "We hope you’re well. Here are the details of your appointment with {especialista}.",
+      "nota": "Note from the clinic",
+      "online": "Online",
+      "portal": "Activate portal access",
+      "whatsapp": "WhatsApp",
+      "web": "Website",
+      "paciente": "Patient"
+    }
   },
   "redes": {
     "titulo_prefix": "Official Social Media & Direct Links",

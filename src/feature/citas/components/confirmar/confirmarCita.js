@@ -1,221 +1,154 @@
-// src/feature/citas/components/confirmar/confirmarCita.js
-// Controlador exclusivo para Confirmación de Cita sin login (?cita=...&t=...)
+import { buildRuta, getCoreLang } from '@idioma';
+import { formatearHorarioLocal } from '@widev/fecha.js';
+import { wiPath } from '@widev/navegador.js';
+import { getNombre } from '@widev/nombre.js';
+import { Saludar } from '@widev/saludo.js';
+import { wiSpin } from '@widev/spin.js';
+import { getls } from '@widev/storage.js';
+import { Capi } from '@widev/texto.js';
 
-function formatearFechaAmigable(iso = '', lang = 'es') {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '-';
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  if (isNaN(dt.getTime())) return iso;
-  const txt = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-PE', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(dt);
-  return txt.charAt(0).toUpperCase() + txt.slice(1);
-}
-
-function formatearHoraAmigable(hm = '') {
-  const m = String(hm || '').match(/^(\d{1,2}):(\d{2})/);
-  if (!m) return hm || '-';
-  let h = parseInt(m[1], 10);
-  const min = m[2];
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  h = h % 12 || 12;
-  return `${String(h).padStart(2, '0')}:${min} ${ampm}`;
-}
-
-function formatearFechaHoraConfirmacion(val, lang = 'es') {
-  const d = val ? new Date(val) : new Date();
-  if (isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-PE', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  }).format(d);
-}
-
-function construirGoogleCalendarUrl({ cod, servicio, fecha, hora, modalidad }) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return 'https://calendar.google.com/';
-  const hm = String(hora || '19:30').match(/^(\d{1,2}):(\d{2})/);
-  const hh = hm ? Number(hm[1]) : 19;
-  const mm = hm ? Number(hm[2]) : 30;
-  const [y, mo, da] = fecha.split('-').map(Number);
-  const start = new Date(y, mo - 1, da, hh, mm);
-  const end = new Date(start.getTime() + 50 * 60000);
-  const pad = (n) => String(n).padStart(2, '0');
-  const fmt = (dt) =>
-    `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
-
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: `${servicio || 'Sesión Psicológica'} · Consultorio América (#${cod})`,
-    dates: `${fmt(start)}/${fmt(end)}`,
-    details: `Sesión confirmada #${cod} (${modalidad || 'Virtual'}). Revisa tu correo para el enlace de acceso.`,
-    location: modalidad || 'Consultorio Psicológico América'
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
-function decodificarTokenCita(t = '') {
-  if (!t) return null;
+async function tokenPaciente() {
   try {
-    const b64 = t.replace(/-/g, '+').replace(/_/g, '/');
-    const pad = b64.padEnd(Math.ceil(b64.length / 4) * 4, '=');
-    return JSON.parse(decodeURIComponent(escape(atob(pad))));
+    const { auth } = await import('@servicios/firebase.js');
+    await auth.authStateReady?.();
+    return await auth.currentUser?.getIdToken();
   } catch {
-    return null;
+    return '';
   }
 }
 
 export function initConfirmarCita() {
   const shell = document.getElementById('citasWizardShell');
-  const view = document.getElementById('ccConfirmView');
-  if (!shell || !view || view.dataset.bound === '1') return false;
+  const vista = document.getElementById('ccConfirmView');
+  if (!shell || !vista) return false;
+  if (vista.dataset.bound) return true;
 
-  const params = new URLSearchParams(window.location.search);
-  const codigoUrl = (params.get('cita') || '').trim();
-  const tokenUrl = (params.get('t') || '').trim();
-  if (!codigoUrl || !tokenUrl) {
-    shell.classList.remove('is-confirm-only');
-    return false;
+  let codigo = wiPath.params().cita;
+  let invitacion = new URLSearchParams(location.hash.slice(1)).get('confirmar');
+  shell.toggleAttribute('data-vista-cita', codigo != null || Boolean(invitacion));
+  if (codigo == null && !invitacion) return false;
+  vista.dataset.bound = '1';
+
+  const lang = shell.dataset.lang;
+  const t = getCoreLang(lang).citas.confirmacion;
+  const el = id => vista.querySelector('#' + id);
+  const btn = el('citasConfirmBtn');
+  const estado = el('ccEstado');
+  const destino = el('ccDestino');
+  let cita = null;
+  let pasando = false;
+  let token = '';
+
+  function actualizarIdiomas() {
+    document.querySelectorAll('.header-pill-btn[data-lang]').forEach(link => {
+      const url = new URL(buildRuta('/citas', link.dataset.lang), location.origin);
+      if (codigo != null) url.searchParams.set('cita', codigo);
+      if (invitacion) url.hash = location.hash;
+      link.href = url.href;
+    });
   }
 
-  const info = decodificarTokenCita(tokenUrl);
-  if (!info?.u) {
-    shell.classList.remove('is-confirm-only');
-    return false;
-  }
+  actualizarIdiomas();
 
-  view.dataset.bound = '1';
-  shell.classList.add('is-confirm-only');
-
-  const lang = shell.dataset.lang || 'es';
-  const workerUrl = shell.dataset.worker || 'https://correo.consultorioamerica.com';
-  const wsNum = shell.dataset.ws || '51960332958';
-
-  const cod = String(info.cod || codigoUrl);
-  const primerNombre = String(info.fn || '').trim().split(/\s+/)[0] || '';
-  const servicio = info.s || (lang === 'en' ? 'Psychological Session' : 'Sesión Psicológica');
-  const fechaIso = info.f || '';
-  const horaRaw = info.h || '19:30';
-  const modalidad = info.mod || (lang === 'en' ? 'Online via Google Meet' : 'Virtual Vía Google Meet');
-
-  const setTxt = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
-
-  if (primerNombre) {
-    setTxt(
-      'ccHeroTitle',
-      lang === 'en'
-        ? `Hello ${primerNombre}! Your therapeutic space awaits`
-        : `¡Hola ${primerNombre}! Qué alegría acompañarte`
-    );
-  }
-
-  setTxt('ccCodigo', `#${cod}`);
-  setTxt('ccServicio', servicio);
-  setTxt('ccFecha', formatearFechaAmigable(fechaIso, lang));
-  setTxt('ccHora', formatearHoraAmigable(horaRaw));
-  setTxt('ccModalidad', modalidad);
-
-  const gcalBtn = document.getElementById('ccBtnGcal');
-  if (gcalBtn) {
-    gcalBtn.setAttribute('href', construirGoogleCalendarUrl({ cod, servicio, fecha: fechaIso, hora: horaRaw, modalidad }));
-  }
-
-  const wsBtn = document.getElementById('ccBtnWs');
-  if (wsBtn) {
-    const msgWs = lang === 'en'
-      ? `Hello Lic. Sofía, I confirmed my appointment #${cod} (${servicio}) for ${fechaIso} at ${horaRaw}. Thank you!`
-      : `Hola Lic. Sofía, confirmé mi asistencia a la cita #${cod} (${servicio}) para el ${fechaIso} a las ${formatearHoraAmigable(horaRaw)}. ¡Muchas gracias!`;
-    wsBtn.setAttribute('href', `https://wa.me/${wsNum}?text=${encodeURIComponent(msgWs)}`);
-  }
-
-  const btnConfirm = document.getElementById('citasConfirmBtn');
-  const ctaPending = document.getElementById('ccCtaPending');
-  const successBox = document.getElementById('ccSuccessBox');
-  const stampEl = document.getElementById('ccConfirmStamp');
-  const lblConfirming = view.dataset.confirming || 'Confirmando tu espacio...';
-  const lblRetry = view.dataset.retry || 'Reintentar Confirmación';
-  const lsKey = `wi_cita_conf_${info.u}_${cod}`;
-
-  function mostrarConfirmada(fechaIsoConf = '') {
-    if (ctaPending) ctaPending.style.display = 'none';
-    const textoFH = formatearFechaHoraConfirmacion(fechaIsoConf, lang);
-    if (stampEl && textoFH) {
-      stampEl.textContent = lang === 'en'
-        ? `Confirmed on ${textoFH}. Check your email for the access link.`
-        : `Confirmada el ${textoFH}. Revisa tu correo para ver tu enlace de acceso.`;
+  function mostrar(citaServidor) {
+    cita = citaServidor;
+    const horario = formatearHorarioLocal(cita.fecha, cita.hora, lang);
+    const nombre = getNombre(cita.nombre || '');
+    el('ccNombre').textContent = nombre ? `${Saludar(nombre, lang, { timeZone: 'America/Lima' })}.` : '';
+    el('ccNombre').hidden = !nombre;
+    el('ccFecha').textContent = Capi(horario.fecha);
+    el('ccHora').textContent = horario.hora;
+    const virtual = /virtual|online|meet/i.test(cita.modalidad);
+    el('ccModalidad').textContent = virtual ? t.virtual : t.presencial;
+    el('ccDireccion').textContent = cita.direccion || '';
+    el('ccDireccion').hidden = virtual || !cita.direccion;
+    el('ccPreparacion').textContent = virtual ? t.prepararVirtual : t.prepararPresencial;
+    el('ccPreparacion').hidden = false;
+    el('ccDetalles').hidden = false;
+    estado.hidden = true;
+    btn.hidden = cita.confirmada;
+    el('ccConfirmada').hidden = !cita.confirmada;
+    const enlace = cita.confirmada && wiPath.https(cita.enlaceMapa || cita.enlaceMeet);
+    destino.hidden = !enlace;
+    if (enlace) {
+      destino.href = enlace;
+      destino.textContent = cita.enlaceMapa ? t.mapa : t.meet;
     }
-    successBox?.classList.add('is-visible');
   }
 
-  try {
-    const prev = localStorage.getItem(lsKey);
-    if (prev) mostrarConfirmada(prev);
-  } catch {}
+  function mostrarErrorDeAcceso(mensaje) {
+    cita = null;
+    for (const id of ['ccDetalles', 'ccConfirmada', 'ccDestino', 'ccPreparacion', 'citasConfirmBtn']) el(id).hidden = true;
+    estado.hidden = false;
+    estado.textContent = mensaje;
+  }
 
-  fetch(`/api/public/citas?cita=${encodeURIComponent(cod)}&u=${encodeURIComponent(info.u)}`)
-    .then(r => (r.ok ? r.json() : null))
-    .then(data => {
-      if (data?.confirmada) {
-        const ts = data.confirmadaEn || new Date().toISOString();
-        try { localStorage.setItem(lsKey, ts); } catch {}
-        mostrarConfirmada(ts);
-      }
-    })
-    .catch(() => {});
+  function avisarConfirmacion() {
+    fetch(shell.dataset.worker || 'https://correo.consultorioamerica.com', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tipo: 'confirmacion-cita', nombre: cita.nombre,
+        asunto: `Asistencia confirmada · Cita #${cita.codigo}`,
+        mensaje: `El paciente confirmó la cita #${cita.codigo} para el ${cita.fecha} a las ${cita.hora}.`
+      })
+    }).catch(() => {});
+  }
 
-  btnConfirm?.addEventListener('click', async () => {
-    btnConfirm.disabled = true;
-    btnConfirm.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${lblConfirming}</span>`;
+  function pedirServidor(peticion) {
+    const headers = new Headers();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (peticion) headers.set('Content-Type', 'application/json');
+    const parametros = new URLSearchParams();
+    if (codigo != null) parametros.set('cita', codigo);
+    return fetch(`/api/public/citas/confirmacion?${parametros}`, {
+      method: peticion ? 'POST' : 'GET', headers,
+      ...(peticion ? { body: JSON.stringify(peticion) } : {})
+    });
+  }
+
+  async function consultar(confirmar = false) {
+    if (pasando) return;
+    pasando = true;
+    const peticion = confirmar ? { accion: 'confirmar' } : invitacion ? { accion: 'acceder', invitacion } : undefined;
+    if (confirmar) wiSpin(btn, true, t.enviando);
+    let fallo = false;
     try {
-      const r = await fetch('/api/public/citas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          accion: 'confirmar_paciente',
-          codigo: cod,
-          clienteUid: info.u,
-          fechaCita: fechaIso,
-          horaCita: horaRaw,
-          servicioNombre: servicio,
-          modalidad
-        })
-      });
-      if (!r.ok) throw new Error('Confirm error');
+      let res = await pedirServidor(peticion);
+      if (res.status === 401 && !peticion && !token && getls('wiSmile')?.uid) {
+        token = await tokenPaciente();
+        if (token) res = await pedirServidor();
+      }
 
-      const ahoraIso = new Date().toISOString();
-      try { localStorage.setItem(lsKey, ahoraIso); } catch {}
-
-      fetch(workerUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          tipo: 'confirmacion-cita',
-          app: 'Consultorio Psicológico América',
-          nombre: primerNombre || 'Paciente',
-          asunto: `Cita #${cod} Confirmada por Paciente`,
-          servicio,
-          fecha: fechaIso,
-          hora: horaRaw,
-          modalidad,
-          mensaje: `${primerNombre || 'El paciente'} confirmó su asistencia a la cita #${cod} (${servicio}) para el ${fechaIso} a las ${horaRaw}.`
-        })
-      }).catch(() => {});
-
-      mostrarConfirmada(ahoraIso);
+      if (res.status === 401 || res.status === 404) {
+        mostrarErrorDeAcceso(res.status === 404 ? t.vencida : t.abrirCorreo);
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok || !data.cita) throw new Error();
+      if (invitacion) {
+        codigo = data.cita.codigo;
+        invitacion = null;
+        const url = new URL(location.href);
+        url.hash = '';
+        url.searchParams.set('cita', codigo);
+        history.replaceState(history.state, '', url);
+        actualizarIdiomas();
+      }
+      mostrar(data.cita);
+      if (confirmar && cita.registrada) avisarConfirmacion();
     } catch {
-      btnConfirm.disabled = false;
-      btnConfirm.innerHTML = `<i class="fa-solid fa-circle-check"></i> <span>${lblRetry}</span>`;
+      estado.textContent = t.error;
+      estado.hidden = false;
+      fallo = true;
+      btn.hidden = false;
+    } finally {
+      pasando = false;
+      if (confirmar) wiSpin(btn, false);
+      btn.textContent = fallo ? t.reintentar : t.confirmar;
     }
-  });
+  }
 
+  btn.addEventListener('click', () => consultar(Boolean(cita)));
+  consultar();
   return true;
 }

@@ -2,7 +2,7 @@
 // nombre v10.8: Formateador de nombres y extracción de iniciales combinadas de perfil (Nombre + Primer Apellido -> "WV")
 
 // Capitaliza cada palabra
-export const Capit = (txt = '') => txt.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+export const Capit = (txt = '') => txt.toLowerCase().replace(/(^|[^\p{L}\p{M}\p{N}_])\p{L}/gu, c => c.toUpperCase());
 
 // "Primer Nombre + Primer Apellido" desde nombres completos
 export const NombreApellido = (nombres = '') => {

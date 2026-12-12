@@ -181,7 +181,41 @@
     "okDesc": "Registramos tu fecha y avisamos al consultorio por correo. Muy pronto te confirmaremos tu enlace de atención.",
     "btnWs": "Avisar por WhatsApp",
     "btnPrint": "Imprimir",
-    "btnNew": "Agendar otra cita"
+    "btnNew": "Agendar otra cita",
+    "seleccionarConsulta": "Selecciona una consulta…",
+    "seleccionarHorario": "Selecciona una fecha y horario disponible.",
+    "confirmacion": {
+      "titulo": "Tu cita",
+      "confirmar": "Confirmar cita",
+      "enviando": "Confirmando…",
+      "confirmada": "Tu cita está confirmada",
+      "cargando": "Cargando tu cita…",
+      "reintentar": "Reintentar",
+      "error": "No pudimos conectarnos. Vuelve a intentarlo.",
+      "vencida": "Este enlace ya no está disponible. Comunícate con el consultorio.",
+      "abrirCorreo": "Abre el enlace del último correo de tu cita o comunícate con el consultorio.",
+      "horaLima": "hora de Lima",
+      "virtual": "Google Meet",
+      "presencial": "Presencial",
+      "psicologa": "Tu psicóloga",
+      "prepararVirtual": "Si puedes, conéctate cinco minutos antes desde un lugar tranquilo.",
+      "prepararPresencial": "Si puedes, llega cinco minutos antes para instalarte con calma.",
+      "mapa": "Ver dirección",
+      "meet": "Abrir Google Meet"
+    },
+    "correo": {
+      "recordatorio": "Recordatorio de tu cita",
+      "solicitud": "Confirma tu asistencia",
+      "confirmada": "Tu cita está confirmada",
+      "invitar": "Esperamos que estés bien. Te recordamos tu cita con la {especialista}. ¿Nos confirmas tu asistencia?",
+      "recordar": "Esperamos que estés bien. Te compartimos los datos de tu cita con la {especialista}.",
+      "nota": "Nota del consultorio",
+      "online": "Online",
+      "portal": "Activar acceso al portal",
+      "whatsapp": "WhatsApp",
+      "web": "Sitio web",
+      "paciente": "Paciente"
+    }
   },
   "redes": {
     "titulo_prefix": "Redes Oficiales y Enlaces Directos",

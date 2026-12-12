@@ -69,12 +69,22 @@ export const formatearFechaParaInput = (ts) => {
 };
 
 // ── Timestamp → Hora automática de la PC del usuario ("08 dic 2026 20:54") ──
-export const formatearFechaHora = (ts, lang = '') => {
+export const formatearFechaHora = (ts, lang = '', opciones) => {
   const d = toDate(ts);
   if (!d) return '—';
   const locale = langwii.localeOf(lang);
+  if (opciones) return new Intl.DateTimeFormat(locale, opciones).format(d);
   return d.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
        + ' ' + d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+};
+
+// Presenta una fecha y hora de formulario sin convertirlas a la zona del navegador.
+export const formatearHorarioLocal = (fecha, hora, lang = '') => {
+  const ts = `${fecha}T${hora || '12:00'}:00Z`;
+  return {
+    fecha: formatearFechaHora(ts, lang, { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+    hora: hora ? formatearFechaHora(ts, lang, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true }) : ''
+  };
 };
 
 // ── Tiempo relativo i18n — "Hace 5 min" / "5 min ago" ──────────────────────

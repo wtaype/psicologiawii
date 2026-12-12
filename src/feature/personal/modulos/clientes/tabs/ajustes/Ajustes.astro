@@ -25,13 +25,21 @@ import ajustesCss from './ajustes.css?inline';
         <div class="sn-form-group">
           <label class="sn-label" for="ajModalidadDefecto">Modalidad por Defecto</label>
           <select id="ajModalidadDefecto" class="sn-select">
-            <option value="Virtual Vía Google Meet">Virtual Vía Google Meet</option>
-            <option value="Presencial Sede América">Presencial Sede América</option>
+            <option>Online</option>
+            <option>Presencial</option>
           </select>
         </div>
         <div class="sn-form-group aj-field-full">
-          <label class="sn-label" for="ajMeetBase">Enlace Google Meet Base (Opcional)</label>
+          <label class="sn-label" for="ajMeetBase">Enlace de Google Meet (opcional)</label>
           <input type="url" id="ajMeetBase" class="sn-input" placeholder="https://meet.google.com/..." />
+        </div>
+        <div class="sn-form-group">
+          <label class="sn-label" for="ajDireccionBase">Dirección de la sede</label>
+          <input type="text" id="ajDireccionBase" class="sn-input" maxlength="240" />
+        </div>
+        <div class="sn-form-group">
+          <label class="sn-label" for="ajMapaBase">Enlace de Google Maps</label>
+          <input type="url" id="ajMapaBase" class="sn-input" placeholder="https://maps.google.com/..." />
         </div>
       </div>
       <div class="aj-actions">

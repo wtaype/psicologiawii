@@ -10,8 +10,10 @@ const SALUDOS = {
   fr: ['Bonjour', 'Bon après-midi', 'Bonsoir']
 };
 
-export const Saludar = (nombre = '', lang = '') => {
-  const hrs = new Date().getHours();
+export const Saludar = (nombre = '', lang = '', { timeZone, fecha = new Date() } = {}) => {
+  const hrs = timeZone
+    ? Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(fecha))
+    : fecha.getHours();
   const code = langwii.get(lang);
   const tr = SALUDOS[code] || SALUDOS.es;
   const idx = hrs < 12 ? 0 : hrs < 18 ? 1 : 2;

@@ -5,6 +5,7 @@ import { Saludar } from '@widev/saludo.js';
 import { getls } from '@widev/storage.js';
 import { Notificacion } from '@widev/mensajes.js';
 import { wiSpin } from '@widev/spin.js';
+import { wiPath } from '@widev/navegador.js';
 import { cargarPortalCliente, solicitarCitaCliente, actualizarPasswordInicial, confirmarCitaPaciente } from '../../dataCliente.js';
 
 export async function inicializarCitasCliente(cambiarModuloFn) {
@@ -142,6 +143,10 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       if (citaVacia) citaVacia.style.display = 'none';
 
       const esPendiente = proxima.estado === 'pendiente';
+      const confirmada = proxima.estado === 'confirmada';
+      const mapa = wiPath.https(proxima.enlaceMapa);
+      const meet = /virtual|online|meet/i.test(proxima.modalidad || 'Virtual') ? wiPath.https(proxima.enlaceMeet) : '';
+      const enlace = mapa || meet;
       if (badge) badge.classList.toggle('is-pendiente', esPendiente);
       if (estadoTxt) {
         estadoTxt.textContent = esPendiente ? 'PENDIENTE DE CONFIRMAR' : 'CITA CONFIRMADA';
@@ -150,8 +155,8 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
 
       if (boxConfirmPend) boxConfirmPend.style.display = esPendiente ? 'flex' : 'none';
       if (boxMeetLista) {
-        boxMeetLista.style.display = (!esPendiente && proxima.enlaceMeet) ? 'flex' : 'none';
-        if (meetUrlTxt && proxima.enlaceMeet) meetUrlTxt.textContent = proxima.enlaceMeet;
+        boxMeetLista.style.display = confirmada && meet ? 'flex' : 'none';
+        if (meetUrlTxt) meetUrlTxt.textContent = meet;
       }
 
       const parts = String(proxima.fecha || '').split('-');
@@ -166,8 +171,10 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
 
       const btnMeet = document.getElementById('seBtnMeet');
       if (btnMeet) {
-        if (proxima.enlaceMeet) {
-          btnMeet.href = proxima.enlaceMeet;
+        if (confirmada && enlace) {
+          btnMeet.href = enlace;
+          btnMeet.querySelector('span').textContent = mapa ? 'Ver ubicación' : 'Entrar a Google Meet';
+          btnMeet.querySelector('i').className = mapa ? 'fa-solid fa-location-dot' : 'fa-solid fa-video';
           btnMeet.style.display = 'inline-flex';
         } else {
           btnMeet.style.display = 'none';
@@ -191,18 +198,22 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       if (!citasArr.length) {
         histLista.innerHTML = `<p style="color:var(--tx2); font-size:0.9rem;">Aún no tienes citas registradas en tu expediente.</p>`;
       } else {
-        histLista.innerHTML = citasArr.map(c => `
+        histLista.innerHTML = citasArr.map(c => {
+          const mapa = wiPath.https(c.enlaceMapa);
+          const destino = mapa || (/virtual|online|meet/i.test(c.modalidad || 'Virtual') ? wiPath.https(c.enlaceMeet) : '');
+          return `
           <div class="se-history-item">
             <div>
               <strong>#${c.codigo || 'CITA'} · ${c.servicio || 'Sesión'}</strong>
               <div style="font-size:0.8rem; color:var(--tx2);">${c.fecha} · ${c.hora} · ${c.modalidad}</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
-              ${c.enlaceMeet ? `<a href="${c.enlaceMeet}" target="_blank" style="font-size:0.8rem; color:var(--mco); font-weight:700;">Meet</a>` : ''}
+              ${c.estado === 'confirmada' && destino ? `<a href="${destino}" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem; color:var(--mco); font-weight:700;">${mapa ? 'Ubicación' : 'Meet'}</a>` : ''}
               <span class="se-badge-pulse ${c.estado === 'pendiente' ? 'is-pendiente' : ''}">${(c.estado || 'pendiente').toUpperCase()}</span>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
     }
   }

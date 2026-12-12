@@ -23,6 +23,7 @@ import {
   crearFormularioD1,
   normalizarFilaForm
 } from './src/semillas/tablas/tablas.js';
+import { accederCitaD1, codigoCitaValido, consultarCitaConAccesoD1, consultarEnlaceCitaD1, registrarEnlaceCitaD1 } from './src/semillas/tablas/citas.js';
 import negocioSemilla from './src/semillas/negocio.js';
 import serviciosSemilla from './src/semillas/servicios.js';
 import blogsSemilla from './src/semillas/blogs.js';
@@ -198,7 +199,7 @@ async function getGoogleCryptoKey(kid) {
   return key;
 }
 
-async function verificarGestorFirebase(request, projectId) {
+async function verificarUsuarioFirebase(request, projectId) {
   const authHdr = request.headers.get('Authorization') || '';
   const token = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
   if (!token) return null;
@@ -219,8 +220,8 @@ async function verificarGestorFirebase(request, projectId) {
     !header.kid ||
     payload.aud !== projectId ||
     payload.iss !== `https://securetoken.google.com/${projectId}` ||
-    !payload.sub ||
-    Number(payload.exp || 0) <= nowSec
+    typeof payload.sub !== 'string' || !payload.sub ||
+    !Number.isFinite(payload.exp) || payload.exp <= nowSec
   ) {
     return null;
   }
@@ -230,25 +231,31 @@ async function verificarGestorFirebase(request, projectId) {
 
   const okSig = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pubKey, b64uToBytes(partes[2]), new TextEncoder().encode(`${partes[0]}.${partes[1]}`));
   if (!okSig) return null;
+  return { uid: payload.sub, email: payload.email || '', token };
+}
 
+async function verificarGestorFirebase(request, projectId) {
+  const usuario = await verificarUsuarioFirebase(request, projectId);
+  if (!usuario) return null;
+  const { uid, email, token } = usuario;
   const now = Date.now();
-  const rolHit = _rolCache.get(payload.sub);
+  const rolHit = _rolCache.get(uid);
   if (rolHit && now < rolHit.exp) {
-    return ROLES_VALIDOS.has(rolHit.rol) ? { uid: payload.sub, rol: rolHit.rol, email: payload.email || '' } : null;
+    return ROLES_VALIDOS.has(rolHit.rol) ? { uid, rol: rolHit.rol, email } : null;
   }
 
   const appCheckToken = (request.headers.get('X-Firebase-AppCheck') || '').trim();
   const fsHeaders = { Authorization: `Bearer ${token}` };
   if (appCheckToken) fsHeaders['X-Firebase-AppCheck'] = appCheckToken;
 
-  const fsUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/smiles/${encodeURIComponent(payload.sub)}`;
+  const fsUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/smiles/${encodeURIComponent(uid)}`;
   const fsRes = await fetch(fsUrl, { headers: fsHeaders });
   if (!fsRes.ok) return null;
   const doc = await fsRes.json();
   const rol = String(doc?.fields?.rol?.stringValue || '').toLowerCase();
   if (_rolCache.size > 50) _rolCache.clear();
-  _rolCache.set(payload.sub, { rol, exp: now + 300_000 });
-  return ROLES_VALIDOS.has(rol) ? { uid: payload.sub, rol, email: payload.email || '' } : null;
+  _rolCache.set(uid, { rol, exp: now + 300_000 });
+  return ROLES_VALIDOS.has(rol) ? { uid, rol, email } : null;
 }
 
 // =============================================================================
@@ -582,24 +589,55 @@ async function handlePublicFormularios(request, env, url) {
   return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo } : { ok: false, error: res.error }, res.status);
 }
 
+async function handlePublicCitaConfirmacion(request, env, url) {
+  const codigo = url.searchParams.get('cita') || '';
+  const post = request.method === 'POST';
+  if (!post && request.method !== 'GET') return json({ ok: false }, 405);
+  if (post && !esMismoOrigen(request, url)) return json({ ok: false }, 403);
+  const body = post ? await request.json().catch(() => null) : null;
+  const desdeCorreo = post && body?.accion === 'acceder';
+  if (!codigoCitaValido(codigo) && (codigo || !desdeCorreo)) return json({ ok: false }, 404);
+  if (post && !desdeCorreo && body?.accion !== 'confirmar') return json({ ok: false }, 400);
+  if (!env.DB) return json({ ok: false }, 503);
+  await prepararBaseD1(env.DB);
+
+  if (desdeCorreo) {
+    const acceso = await accederCitaD1(env.DB, codigo, body.invitacion);
+    if (!acceso) return json({ ok: false }, 404);
+    const secure = url.protocol === 'https:' ? '; Secure' : '';
+    return json({ ok: true, cita: acceso.cita }, 200, {
+      'Set-Cookie': `cita_acceso_${acceso.cita.codigo}=${acceso.sesion}; Max-Age=${acceso.maxAge}; Path=/api/public/citas/confirmacion; HttpOnly; SameSite=Lax${secure}`
+    });
+  }
+
+  const cookie = `cita_acceso_${codigo}`;
+  const sesion = (request.headers.get('Cookie') || '').split(';').map(s => s.trim())
+    .find(s => s.startsWith(cookie + '='))?.slice(cookie.length + 1);
+  let cita = sesion ? await consultarCitaConAccesoD1(env.DB, codigo, sesion, null, post) : null;
+  if (!cita && request.headers.has('Authorization')) {
+    const usuario = await verificarUsuarioFirebase(request, env.FIREBASE_PROJECT_ID || 'psicologiawii').catch(() => null);
+    if (usuario) cita = await consultarCitaConAccesoD1(env.DB, codigo, null, usuario.uid, post);
+  }
+  return cita ? json({ ok: true, cita }) : json({ ok: false }, 401);
+}
+
 async function handlePublicCitaSolicitud(request, env, url) {
   if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
   await prepararBaseD1(env.DB);
 
+  const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
+  if (token) {
+    const confirmar = request.method === 'POST';
+    if (!confirmar && request.method !== 'GET') return json({ ok: false }, 405);
+    if (confirmar && !esMismoOrigen(request, url)) return json({ ok: false }, 403);
+    const cita = await consultarEnlaceCitaD1(env.DB, token, confirmar);
+    return cita ? json({ ok: true, cita }) : json({ ok: false }, 404);
+  }
+
   if (request.method === 'GET') {
-    const citaCod = String(url.searchParams.get('cita') || '').trim();
-    const clienteUid = String(url.searchParams.get('u') || '').trim();
-    if (citaCod && clienteUid) {
-      const rowId = `conf_${clienteUid}_${citaCod}`.slice(0, 80);
-      const row = await env.DB.prepare(
-        `SELECT estado, actualizado FROM citas WHERE id = ? OR (codigo = ? AND clienteUid = ?) LIMIT 1`
-      ).bind(rowId, citaCod, clienteUid).first().catch(() => null);
-      const confirmada = row?.estado === 'confirmada_paciente' || row?.estado === 'confirmada';
-      return json({ ok: true, confirmada, confirmadaEn: confirmada ? (row?.actualizado || '') : '' });
-    }
     const fecha = String(url.searchParams.get('fecha') || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ ok: false, error: 'Fecha inválida (YYYY-MM-DD)' }, 400);
-    const { results } = await env.DB.prepare(`SELECT horaCita FROM citas WHERE fechaCita = ? AND estado != 'descartada'`).bind(fecha).all();
+    const { results } = await env.DB.prepare(`SELECT horaCita FROM citas WHERE fechaCita = ? AND estado != 'descartada' AND confirmacion IS NULL`).bind(fecha).all();
     return json({ ok: true, fecha, ocupadas: [...new Set((results || []).map((r) => r.horaCita).filter(Boolean))] });
   }
 
@@ -609,28 +647,7 @@ async function handlePublicCitaSolicitud(request, env, url) {
     if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
     if (String(body.website || '').trim()) return json({ ok: true, id: 'ok', codigo: 'CITA-OK' }, 201);
 
-    if (body.accion === 'confirmar_paciente') {
-      const codigo = String(body.codigo || '').trim();
-      const clienteUid = String(body.clienteUid || '').trim();
-      if (!codigo || !clienteUid) return json({ ok: false, error: 'Datos de confirmación inválidos' }, 400);
-      const rowId = `conf_${clienteUid}_${codigo}`.slice(0, 80);
-      const ahora = ahoraUtc();
-      await env.DB.prepare(
-        `INSERT INTO citas (id, codigo, clienteUid, servicioNombre, fechaCita, horaCita, modalidad, estado, origen, creado, actualizado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmada_paciente', 'link-cita', ?, ?)
-         ON CONFLICT(id) DO UPDATE SET estado = 'confirmada_paciente', actualizado = ?`
-      ).bind(
-        rowId,
-        codigo,
-        clienteUid,
-        String(body.servicioNombre || 'Sesión Psicológica').slice(0, 120),
-        String(body.fechaCita || '').slice(0, 20),
-        String(body.horaCita || '').slice(0, 20),
-        String(body.modalidad || 'Virtual Vía Google Meet').slice(0, 80),
-        ahora, ahora, ahora
-      ).run();
-      return json({ ok: true, id: rowId, codigo, estado: 'confirmada_paciente' }, 200);
-    }
+    if (body.accion === 'confirmar_paciente') return json({ ok: false }, 401);
 
     const res = await crearSolicitudCitaD1(env.DB, body);
     return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo, fechaCita: res.fechaCita, horaCita: res.horaCita } : { ok: false, error: res.error }, res.status);
@@ -679,18 +696,24 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     if (request.method === 'GET') {
       const estado = String(url.searchParams.get('estado') || '').trim().toLowerCase();
       const stmt = ESTADOS_GESTION.has(estado)
-        ? env.DB.prepare(`SELECT * FROM citas WHERE estado = ? ORDER BY creado DESC LIMIT 200`).bind(estado)
-        : env.DB.prepare(`SELECT * FROM citas ORDER BY CASE estado WHEN 'pendiente' THEN 0 WHEN 'confirmada' THEN 1 ELSE 2 END, creado DESC LIMIT 200`);
+        ? env.DB.prepare(`SELECT * FROM citas WHERE estado = ? AND (confirmacion IS NULL OR estado = 'confirmada_paciente') ORDER BY creado DESC LIMIT 200`).bind(estado)
+        : env.DB.prepare(`SELECT * FROM citas WHERE confirmacion IS NULL ORDER BY CASE estado WHEN 'pendiente' THEN 0 WHEN 'confirmada' THEN 1 ELSE 2 END, creado DESC LIMIT 200`);
       const { results } = await stmt.all();
-      return json({ ok: true, solicitudes: results || [] });
+      return json({ ok: true, solicitudes: (results || []).map(({ confirmacion, ...cita }) => cita) });
     }
     if (request.method === 'POST') {
       const body = await request.json().catch(() => null);
+      if (body?.accion === 'registrar_enlace') {
+        const ok = await registrarEnlaceCitaD1(env.DB, body);
+        return ok ? json({ ok }) : json({ ok, error: 'El enlace necesita una cita futura con fecha y hora válidas.' }, 400);
+      }
       const id = String(body?.id || '').trim();
       const estado = String(body?.estado || 'confirmada').trim().toLowerCase();
       if (!id || !ESTADOS_GESTION.has(estado)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
       await env.DB.prepare(
-        `UPDATE citas SET estado = ?, clienteUid = COALESCE(NULLIF(?, ''), clienteUid), citaOficialId = COALESCE(NULLIF(?, ''), citaOficialId), actualizado = ? WHERE id = ?`
+        `UPDATE citas SET estado = ?, clienteUid = COALESCE(NULLIF(?, ''), clienteUid),
+         citaOficialId = COALESCE(NULLIF(?, ''), citaOficialId),
+         actualizado = CASE WHEN confirmacion IS NULL THEN ? ELSE actualizado END WHERE id = ?`
       ).bind(
         estado,
         String(body?.clienteUid ?? body?.cliente_uid ?? ''),
@@ -701,6 +724,13 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
       return json({ ok: true, id, estado });
     }
     if (request.method === 'DELETE') {
+      const citaOficialId = url.searchParams.get('citaOficialId');
+      const clienteUid = url.searchParams.get('clienteUid');
+      if (citaOficialId && clienteUid) {
+        await env.DB.prepare(`UPDATE citas SET estado = 'descartada' WHERE clienteUid = ? AND citaOficialId = ? AND confirmacion IS NOT NULL`)
+          .bind(clienteUid, citaOficialId).run();
+        return json({ ok: true });
+      }
       const id = String(url.searchParams.get('id') || '').trim();
       if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
       await env.DB.prepare(`DELETE FROM citas WHERE id = ?`).bind(id).run();
@@ -1009,6 +1039,7 @@ export default {
     if (path === '/api/public/blogs/stats') return handlePublicBlogStats(request, env, url, ctx);
     if (path === '/api/public/noticias/stats') return handlePublicNoticiaStats(request, env, url, ctx);
     if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
+    if (path === '/api/public/citas/confirmacion') return handlePublicCitaConfirmacion(request, env, url);
     if (path === '/api/public/citas' || path === '/api/public/cita-solicitud') return handlePublicCitaSolicitud(request, env, url);
 
     if (path === '/api/gestor/sembrar') return handleGestorSembrar(request, env, url);

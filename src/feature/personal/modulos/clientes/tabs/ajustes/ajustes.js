@@ -24,6 +24,8 @@ function bindFormGuardado(formId, btnId, onSave, okMsg) {
     try {
       await onSave();
       Notificacion(okMsg, 'success', 2500);
+    } catch (error) {
+      Notificacion(error.message || 'No se pudieron guardar los cambios.', 'error');
     } finally {
       if (wiSpin) wiSpin(btn, false);
     }
@@ -38,8 +40,10 @@ export function initAjustes() {
     setVal('ajTarifaDefecto', aj.tarifaDefecto ? Number(aj.tarifaDefecto).toFixed(2) : '');
     setVal('ajDuracionMin', aj.duracionMin || 50);
     setVal('ajHoraDefecto', aj.horaDefecto || '19:30');
-    setVal('ajModalidadDefecto', aj.modalidadDefecto || 'Virtual Vía Google Meet');
+    setVal('ajModalidadDefecto', aj.modalidadDefecto);
     setVal('ajMeetBase', aj.meetBase || '');
+    setVal('ajDireccionBase', aj.direccionBase);
+    setVal('ajMapaBase', aj.mapaBase);
 
     setVal('plCorreoAsunto', pl.correoAsunto || '');
     setVal('plCorreoSaludo', pl.correoSaludo || '');
@@ -50,23 +54,29 @@ export function initAjustes() {
     const ctMonto = document.getElementById('ctProMonto');
     const ctHora = document.getElementById('ctProHora');
     const ctMod = document.getElementById('ctProModalidad');
-    const ctMeet = document.getElementById('ctProMeet');
     if (ctMonto && !ctMonto.dataset.edited && aj.tarifaDefecto) ctMonto.value = Number(aj.tarifaDefecto).toFixed(2);
     if (ctHora && !ctHora.dataset.edited) ctHora.value = aj.horaDefecto || '19:30';
-    if (ctMod && aj.modalidadDefecto) ctMod.value = aj.modalidadDefecto;
-    if (ctMeet && aj.meetBase && !ctMeet.value) ctMeet.value = aj.meetBase;
+    if (ctMod && !ctMod.dataset.editada) {
+      ctMod.value = aj.modalidadDefecto;
+      ctMod.dispatchEvent(new Event('change'));
+    }
   }
 
   bindFormGuardado(
     'clFormAjustesDoc',
     'ajBtnGuardar',
-    () => guardarAjustesClientes({
-      tarifaDefecto: parseFloat(val('ajTarifaDefecto')) || '',
-      duracionMin: parseInt(val('ajDuracionMin'), 10) || 50,
-      horaDefecto: val('ajHoraDefecto') || '19:30',
-      modalidadDefecto: val('ajModalidadDefecto') || 'Virtual Vía Google Meet',
-      meetBase: val('ajMeetBase')
-    }),
+    async () => {
+      await guardarAjustesClientes({
+        tarifaDefecto: parseFloat(val('ajTarifaDefecto')) || '',
+        duracionMin: parseInt(val('ajDuracionMin'), 10) || 50,
+        horaDefecto: val('ajHoraDefecto') || '19:30',
+        modalidadDefecto: val('ajModalidadDefecto'),
+        meetBase: val('ajMeetBase'),
+        direccionBase: val('ajDireccionBase'),
+        mapaBase: val('ajMapaBase')
+      });
+      cargarFormulariosAjustesYPlantillas();
+    },
     'Ajustes guardados en cliente/ajustes.'
   );
 

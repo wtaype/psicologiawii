@@ -1,10 +1,17 @@
 // src/feature/personal/modulos/clientes/tabs/shared.js
 // Helpers compartidos entre todos los tabs del módulo Clientes (0 código duplicado)
 import { datosNegocio } from '@/negocio.js';
+import { buildRuta, getCoreLang } from '@idioma';
+import { wiPath } from '@widev/navegador.js';
+import { obtenerHeadersGestor } from '@servicios/firebase.js';
+import { enviarCorreo } from '../../correo/dataCorreo.js';
 import { generarPlantillaCita } from '../../correo/plantillas/citas.js';
 import {
   obtenerClientes,
+  obtenerAjustesClientesLocal,
+  normalizarModalidadCita,
   obtenerPlantillasClientesLocal,
+  PLANTILLAS_DEFAULT,
   generarSiguienteCodigoCita,
   generarTokenNuevo
 } from '../dataClientes.js';
@@ -29,20 +36,6 @@ export function construirLoginLinkPaciente(p, extras = {}) {
   if (!p) return '';
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
   const codigo = extras.codigo || generarSiguienteCodigoCita();
-  if (extras.modoPublico) {
-    const primerNombre = String(p.nombre || '').trim().split(/\s+/)[0] || '';
-    const tokenConf = generarTokenNuevo({
-      u: p.uid,
-      fn: primerNombre,
-      cid: extras.citaId || '',
-      cod: codigo,
-      f: extras.fecha || '',
-      h: extras.hora || '19:30',
-      s: extras.servicio || 'Psicoterapia Individual (TCC)',
-      mod: extras.modalidad || 'Virtual Vía Google Meet'
-    });
-    return `${origin}/citas?cita=${encodeURIComponent(codigo)}&t=${tokenConf}`;
-  }
   if (p.estado === 'sin-password') {
     const tokenPac = generarTokenNuevo({
       u: p.uid,
@@ -63,39 +56,94 @@ export function construirLoginLinkPaciente(p, extras = {}) {
   return `${origin}/cliente?confirmar=${encodeURIComponent(codigo)}`;
 }
 
-export function resolverNombreNegocio() {
-  return (
-    datosNegocio?.nombreComercial ||
-    (typeof datosNegocio?.identidad?.nombre === 'object' ? datosNegocio.identidad.nombre.es : datosNegocio?.identidad?.nombre) ||
-    datosNegocio?.nombre ||
-    'Consultorio Psicológico América'
-  );
+export function leerDestinoCita(modalidad, valor, direccion = '') {
+  const url = wiPath.https(valor);
+  return normalizarModalidadCita(modalidad) === 'Online'
+    ? { enlaceMeet: url, enlaceMapa: '', direccion: '' }
+    : { enlaceMeet: '', enlaceMapa: url, direccion };
+}
+
+export function enlazarModalidadCita(select, input, direccion) {
+  const label = input.labels[0];
+  const validar = () => input.setCustomValidity(input.value && !wiPath.https(input.value) ? 'Pega un enlace https:// válido.' : '');
+  function actualizar(cita) {
+    const ajustes = obtenerAjustesClientesLocal();
+    if (cita?.modalidad) select.value = normalizarModalidadCita(cita.modalidad);
+    const virtual = select.value === 'Online';
+    input.value = wiPath.https(virtual ? cita?.enlaceMeet ?? ajustes.meetBase : cita?.enlaceMapa ?? ajustes.mapaBase);
+    direccion.value = virtual ? '' : cita?.direccion ?? ajustes.direccionBase;
+    direccion.closest('.sn-form-group').style.display = virtual ? 'none' : '';
+    label.textContent = virtual ? 'Enlace de Google Meet' : 'Enlace del mapa';
+    input.placeholder = virtual ? 'https://meet.google.com/…' : 'Pega el enlace de Google Maps';
+    validar();
+  }
+  select.addEventListener('change', () => actualizar());
+  input.addEventListener('input', validar);
+  actualizar();
+  return actualizar;
+}
+
+export function prepararCorreoCita(d, form) {
+  if (d.confirmadaPorPaciente || (!d.recordatorio && d.estadoInicial !== 'pendiente')) return d;
+  const token = form.dataset.tokenConfirmacion ||= crypto.randomUUID();
+  return { ...d, token };
 }
 
 export function construirCorreoCita(d, citaCodigo) {
-  const nombreNegocio = resolverNombreNegocio();
-  const codigoFinal = citaCodigo || d.codigo || '200101';
+  const codigoFinal = citaCodigo || d.codigo || '';
   const plantillas = d.plantillas || obtenerPlantillasClientesLocal();
-  const asuntoBase = plantillas?.correoAsunto?.trim() || `Confirmación de citas en ${nombreNegocio}`;
-  const asunto = d.asuntoCustom?.trim() || `${asuntoBase} (#${codigoFinal})`;
+  const t = getCoreLang(d.idioma).citas.correo;
+  const linkConfirmacion = d.token && codigoFinal
+    ? `${location.origin}${buildRuta('/citas', d.idioma)}?${new URLSearchParams({ cita: codigoFinal })}#${new URLSearchParams({ confirmar: d.token })}`
+    : '';
+  const asuntoConfigurado = plantillas.correoAsunto !== PLANTILLAS_DEFAULT.correoAsunto ? plantillas.correoAsunto : '';
+  const titulo = d.recordatorio ? t.recordatorio : linkConfirmacion ? t.solicitud : t.confirmada;
+  const asunto = (d.asuntoCustom?.trim() || (!d.recordatorio && !linkConfirmacion && asuntoConfigurado) ||
+    `${titulo} · ${datosNegocio.nombre}`).replace(/[\r\n]+/g, ' ');
   const res = generarPlantillaCita({
-    cliente: d.nombre || 'Paciente',
+    cliente: d.nombre,
+    idioma: d.idioma,
     citaId: codigoFinal,
-    servicio: d.servicio,
-    fechaHora: `${d.fecha} · ${d.hora}`,
+    fecha: d.fecha,
+    hora: d.hora,
     modalidad: d.modalidad,
     enlaceMeet: d.enlaceMeet,
+    enlaceMapa: d.enlaceMapa,
+    direccion: d.direccion,
+    linkConfirmacion,
     linkPortal: d.linkPortal,
     estadoCita: d.estadoInicial || 'confirmada',
     esNuevoAcceso: Boolean(d.esNuevoAcceso),
-    usuario: d.usuario || '',
+    recordatorio: d.recordatorio,
+    asunto,
     precio: d.honorarioPEN > 0 ? d.honorarioPEN.toFixed(2) : '',
-    mensajeMarkdown: d.notas,
-    plantillaPersonalizada: plantillas,
+    notaPaciente: d.notas,
+    plantillaPersonalizada: {
+      ...plantillas,
+      correoRecordatorio: plantillas.correoRecordatorio === PLANTILLAS_DEFAULT.correoRecordatorio ? '' : plantillas.correoRecordatorio
+    },
     negocio: datosNegocio
   });
-  const html = typeof res === 'string' ? res : (res?.html || '');
-  return { html, asunto };
+  return { html: res, asunto };
+}
+
+export async function enviarCitaPorCorreo(d, cita) {
+  if (!d.email) return;
+  if (d.token) {
+    const headers = await obtenerHeadersGestor(true);
+    if (!headers) throw new Error('Vuelve a iniciar sesión para enviar el enlace.');
+    const res = await fetch('/api/gestor/citas', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        accion: 'registrar_enlace', token: d.token, clienteUid: cita.userId, citaOficialId: cita.id,
+        codigo: cita.codigo, nombre: d.nombre, servicio: d.servicio, modalidad: d.modalidad,
+        fecha: d.fecha, hora: d.hora, enlaceMapa: d.enlaceMapa, enlaceMeet: d.enlaceMeet, direccion: cita.direccion
+      })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) throw new Error(data?.error || 'No se pudo preparar el enlace de confirmación.');
+  }
+  await enviarCorreo({ ...construirCorreoCita(d, cita.codigo), para: d.email, nombre: d.nombre, tipo: 'citas' });
 }
 
 export function abrirModalPreviewCorreo(d) {
@@ -105,7 +153,7 @@ export function abrirModalPreviewCorreo(d) {
   if (asuntoEl) asuntoEl.textContent = `Asunto: ${res.asunto || `Confirmación de Cita (${d.fecha} · ${d.hora})`}`;
   const bodyEl = document.getElementById('ctMailModalBody');
   if (bodyEl) {
-    bodyEl.innerHTML = '<iframe class="cl-mail-modal-iframe" title="Vista previa del correo"></iframe>';
+    bodyEl.innerHTML = '<iframe sandbox class="cl-mail-modal-iframe" title="Vista previa del correo"></iframe>';
     const iframe = bodyEl.querySelector('iframe');
     if (iframe) iframe.srcdoc = res.html;
   }

@@ -13,6 +13,8 @@ import {
   eliminarCitaCliente,
   obtenerCitasConsolidadasLocal,
   exportarCitasCSV,
+  normalizarModalidadCita,
+  obtenerAjustesClientesLocal,
   obtenerPlantillasClientesLocal,
   generarSiguienteCodigoCita
 } from '../../dataClientes.js';
@@ -20,10 +22,22 @@ import {
   construirLoginLinkPaciente,
   construirCorreoCita,
   abrirModalPreviewCorreo,
+  enlazarModalidadCita,
+  leerDestinoCita,
+  prepararCorreoCita,
+  enviarCitaPorCorreo,
   setupBuscadorPaciente
 } from '../shared.js';
 
 export function initCitas(ctx = {}) {
+  const formPro = document.getElementById('ctFormProgramarPro');
+  const modalidadPro = document.getElementById('ctProModalidad');
+  const enlacePro = document.getElementById('ctProMeet');
+  const direccionPro = document.getElementById('ctProDireccion');
+  const actualizarModalidad = enlazarModalidadCita(modalidadPro, enlacePro, direccionPro);
+  formPro.addEventListener('input', e => {
+    if ([modalidadPro, enlacePro, direccionPro].includes(e.target)) modalidadPro.dataset.editada = 'true';
+  });
   let filtroCitas = 'todas';
   let busquedaCitas = '';
   let modoDestinatarioCita = 'registrado';
@@ -49,10 +63,8 @@ export function initCitas(ctx = {}) {
     });
     const boxReg = document.getElementById('ctBoxConRegistro');
     const boxInv = document.getElementById('ctBoxSinRegistro');
-    const wrapEsp = document.getElementById('ctWrapEsperarConf');
     if (boxReg) boxReg.style.display = modo === 'registrado' ? 'block' : 'none';
     if (boxInv) boxInv.style.display = modo === 'invitado' ? 'flex' : 'none';
-    if (wrapEsp) wrapEsp.style.display = modo === 'registrado' ? 'block' : 'none';
   }
 
   document.querySelectorAll('#ctModoToggle .ct-mode-btn').forEach(btn => {
@@ -79,8 +91,8 @@ export function initCitas(ctx = {}) {
         fecha: document.getElementById('ctProFecha')?.value || '',
         hora: document.getElementById('ctProHora')?.value || '19:30',
         servicio: document.getElementById('ctProServicio')?.value || 'Psicoterapia Individual (TCC)',
-        modalidad: document.getElementById('ctProModalidad')?.value || 'Virtual Vía Google Meet',
-        enlaceMeet: document.getElementById('ctProMeet')?.value?.trim() || ''
+        modalidad: modalidadPro.value,
+        ...leerDestinoCita(modalidadPro.value, enlacePro.value, direccionPro.value)
       });
       if (forzar) inp.dataset.manual = 'false';
     }
@@ -100,10 +112,10 @@ export function initCitas(ctx = {}) {
     document.getElementById('ctSelMeta').textContent = `${c.email || 'Sin correo'} · @${c.usuario || '-'} · Cel: ${c.celular || 'S/N'}`;
 
     const selServ = document.getElementById('ctProServicio');
-    const selMod = document.getElementById('ctProModalidad');
     const inpMonto = document.getElementById('ctProMonto');
     if (selServ && c.motivoConsulta) selServ.value = c.motivoConsulta;
-    if (selMod && c.modalidad) selMod.value = c.modalidad;
+    modalidadPro.dataset.editada = 'true';
+    actualizarModalidad({ modalidad: c.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
     if (inpMonto && c.honorarioPEN) inpMonto.value = Number(c.honorarioPEN).toFixed(2);
     actualizarLoginLinkEnCompositor(true);
   }
@@ -143,78 +155,40 @@ export function initCitas(ctx = {}) {
   setupBuscadorPaciente('ctPacienteSearch', 'ctAcList', seleccionarPacienteParaCita);
 
   function obtenerDatosFormularioCita() {
-    const plantillas = obtenerPlantillasClientesLocal();
-    const servicio = document.getElementById('ctProServicio')?.value || 'Psicoterapia Individual (TCC)';
-    const rawMonto = document.getElementById('ctProMonto')?.value?.trim() || '';
-    const montoNum = parseFloat(rawMonto);
-    const honorarioPEN = rawMonto !== '' && !isNaN(montoNum) && montoNum > 0 ? montoNum : 0;
-    const fecha = document.getElementById('ctProFecha')?.value || '';
-    const hora = document.getElementById('ctProHora')?.value || '19:30';
-    const modalidad = document.getElementById('ctProModalidad')?.value || 'Virtual Vía Google Meet';
-    const enlaceMeet = document.getElementById('ctProMeet')?.value?.trim() || '';
-    const notas = document.getElementById('ctProNota')?.value?.trim() || '';
-
-    const codigoProximo = generarSiguienteCodigoCita();
-
-    if (modoDestinatarioCita === 'invitado') {
-      const invMeet = document.getElementById('ctInvMeet')?.value?.trim() || '';
-      return {
-        esInvitado: true,
-        esNuevoAcceso: false,
-        estadoInicial: 'confirmada',
-        codigo: codigoProximo,
-        targetDoc: 'invitados',
-        nombre: document.getElementById('ctInvNombre')?.value?.trim() || '',
-        usuario: '',
-        email: document.getElementById('ctInvEmail')?.value?.trim() || '',
-        celular: document.getElementById('ctInvCelular')?.value?.trim() || '',
-        linkPortal: '',
-        servicio,
-        honorarioPEN,
-        fecha,
-        hora,
-        modalidad,
-        enlaceMeet: invMeet || enlaceMeet,
-        notas,
-        plantillas
-      };
-    }
-
-    const p = pacienteParaCita;
-    const esperarConfirmacion = document.getElementById('ctProEsperarConfirmacion')?.checked ?? true;
-    const manualLoginLink = document.getElementById('ctRegLoginLink')?.value?.trim() || '';
-    const linkPortal = p ? (manualLoginLink || construirLoginLinkPaciente(p, { codigo: codigoProximo, fecha, hora, servicio, modalidad, enlaceMeet })) : '';
-
-    return {
-      esInvitado: false,
+    const valor = id => document.getElementById(id)?.value.trim() || '';
+    const esInvitado = modoDestinatarioCita === 'invitado';
+    const p = esInvitado ? null : pacienteParaCita;
+    const modalidad = valor('ctProModalidad');
+    const cita = {
+      esInvitado,
+      estadoInicial: document.getElementById('ctProEsperarConfirmacion').checked ? 'pendiente' : 'confirmada',
+      codigo: generarSiguienteCodigoCita(),
+      targetDoc: esInvitado ? 'invitados' : p?.uid,
+      nombre: esInvitado ? valor('ctInvNombre') : p ? `${p.nombre} ${p.apellidos || ''}`.trim() : '',
+      email: esInvitado ? valor('ctInvEmail') : p?.email || '',
+      celular: esInvitado ? valor('ctInvCelular') : p?.celular || '',
+      idioma: p?.idiomaPreferido,
       esNuevoAcceso: p?.estado === 'sin-password',
-      estadoInicial: esperarConfirmacion ? 'pendiente' : 'confirmada',
-      codigo: codigoProximo,
-      targetDoc: p?.uid || '',
-      nombre: p ? `${p.nombre} ${p.apellidos || ''}`.trim() : '',
-      usuario: p?.usuario || '',
-      email: p?.email || '',
-      celular: p?.celular || '',
-      linkPortal,
-      servicio,
-      honorarioPEN,
-      fecha,
-      hora,
+      servicio: valor('ctProServicio'),
+      honorarioPEN: Number(valor('ctProMonto')),
+      fecha: valor('ctProFecha'),
+      hora: valor('ctProHora'),
       modalidad,
-      enlaceMeet,
-      notas,
-      plantillas
+      ...leerDestinoCita(modalidad, valor('ctProMeet'), valor('ctProDireccion')),
+      notas: valor('ctProNota'),
+      plantillas: obtenerPlantillasClientesLocal()
     };
+    cita.linkPortal = p ? valor('ctRegLoginLink') || construirLoginLinkPaciente(p, cita) : '';
+    return cita;
   }
 
   document.getElementById('ctBtnPreviewMail')?.addEventListener('click', () => {
-    abrirModalPreviewCorreo(obtenerDatosFormularioCita());
+    if (formPro.reportValidity()) abrirModalPreviewCorreo(prepararCorreoCita(obtenerDatosFormularioCita(), formPro));
   });
 
-  const formPro = document.getElementById('ctFormProgramarPro');
   formPro?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const d = obtenerDatosFormularioCita();
+    const d = prepararCorreoCita(obtenerDatosFormularioCita(), formPro);
 
     if (d.esInvitado) {
       if (!d.nombre || !d.email) {
@@ -240,6 +214,9 @@ export function initCitas(ctx = {}) {
         hora: d.hora,
         modalidad: d.modalidad,
         enlaceMeet: d.enlaceMeet,
+        enlaceMapa: d.enlaceMapa,
+        direccion: d.direccion,
+        idioma: d.idioma,
         notas: d.notas,
         estado: d.estadoInicial || 'confirmada',
         confirmadaPorPaciente: false,
@@ -249,21 +226,7 @@ export function initCitas(ctx = {}) {
         pacienteCelular: d.celular
       }, { nombre: d.nombre, email: d.email, celular: d.celular });
 
-      let correoError = '';
-      if (d.email) {
-        const mailObj = construirCorreoCita(d, cita.codigo);
-        try {
-          await enviarCorreo({
-            para: d.email,
-            asunto: mailObj.asunto,
-            html: mailObj.html,
-            nombre: d.nombre,
-            tipo: 'citas'
-          });
-        } catch (mailErr) {
-          correoError = mailErr?.message || 'Error al enviar correo';
-        }
-      }
+      const correoError = await enviarCitaPorCorreo(d, cita).then(() => '', err => err.message || 'Error al enviar correo');
 
       document.getElementById('ctProNota').value = '';
       const montoInp = document.getElementById('ctProMonto');
@@ -275,16 +238,15 @@ export function initCitas(ctx = {}) {
         document.getElementById('ctInvNombre').value = '';
         document.getElementById('ctInvEmail').value = '';
         document.getElementById('ctInvCelular').value = '';
-        const invMeetEl = document.getElementById('ctInvMeet');
-        if (invMeetEl) invMeetEl.value = '';
       }
+      actualizarModalidad();
       renderizarTablaCitas();
       if (correoError) {
         Notificacion(`Cita #${cita.codigo} guardada, pero falló el correo: ${correoError}`, 'warning', 4500);
       } else {
         Notificacion(
           d.email
-            ? `Cita #${cita.codigo} guardada y confirmación enviada por correo.`
+            ? `Cita #${cita.codigo} guardada y correo enviado.`
             : `Cita #${cita.codigo} guardada.`,
           'success',
           3200
@@ -293,6 +255,7 @@ export function initCitas(ctx = {}) {
     } catch (err) {
       Notificacion('Error al programar cita: ' + (err?.message || err), 'error', 3500);
     } finally {
+      delete formPro.dataset.tokenConfirmacion;
       if (wiSpin) wiSpin(btn, false);
     }
   });
@@ -308,7 +271,7 @@ export function initCitas(ctx = {}) {
       .replace(/\{nombre\}/g, d.nombre)
       .replace(/\{fecha\}/g, d.fecha)
       .replace(/\{hora\}/g, d.hora)
-      .replace(/\{meet\}/g, d.enlaceMeet ? ` Enlace de sala: ${d.enlaceMeet}` : '')
+      .replace(/\{meet\}/g, d.enlaceMeet ? ` Enlace de sala: ${d.enlaceMeet}` : d.enlaceMapa ? ` Ubicación: ${d.enlaceMapa}` : '')
       .replace(/\{link\}/g, d.linkPortal || 'https://consultorioamerica.com')
       .replace(/\{clave\}/g, d.claveTemporal || 'N/A');
 
@@ -411,6 +374,9 @@ export function initCitas(ctx = {}) {
             hora: cita.hora,
             modalidad: cita.modalidad,
             enlaceMeet: cita.enlaceMeet,
+            enlaceMapa: cita.enlaceMapa,
+            direccion: cita.direccion,
+            idioma: cita.idioma || pacObj?.idiomaPreferido,
             linkPortal: esInv ? '' : construirLoginLinkPaciente(pacObj || { uid, email: cita.pacienteEmail, celular: cita.pacienteCelular, nombre: cita.pacienteNombre, estado: 'activo' }, { codigo: cita.codigo, fecha: cita.fecha, hora: cita.hora, servicio: cita.servicio, modalidad: cita.modalidad, enlaceMeet: cita.enlaceMeet }),
             estadoInicial: 'confirmada',
             esNuevoAcceso: pacObj?.estado === 'sin-password',
@@ -460,7 +426,8 @@ export function initCitas(ctx = {}) {
         const item = obtenerCitasConsolidadasLocal().find(x => (x.userId || x.uid) === tr?.dataset.uid && x.id === tr?.dataset.cid);
         if (!item) return;
         const cel = (item.pacienteCelular || '').replace(/\D/g, '');
-        const txt = `Hola ${item.pacienteNombre}, confirmamos tu cita (${item.fecha} ${item.hora}).${item.enlaceMeet ? ' Link Meet: ' + item.enlaceMeet : ''}`;
+        const enlace = item.enlaceMapa || item.enlaceMeet;
+        const txt = `Hola ${item.pacienteNombre}, confirmamos tu cita (${item.fecha} ${item.hora}).${enlace ? ' Enlace: ' + enlace : ''}`;
         window.open(cel ? `https://wa.me/51${cel}?text=${encodeURIComponent(txt)}` : `https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
       });
     });
@@ -485,9 +452,17 @@ export function initCitas(ctx = {}) {
       btn.addEventListener('click', async () => {
         const tr = btn.closest('tr');
         const conf = await wiConfirmar('¿Eliminar esta cita del historial?', { titulo: 'Eliminar Cita', tipo: 'danger' });
-        if (conf) {
-          await eliminarCitaCliente(tr?.dataset.uid, tr?.dataset.cid);
+        if (!conf || !tr) return;
+        try {
+          const { uid: clienteUid, cid: citaOficialId } = tr.dataset;
+          const headers = await obtenerHeadersGestor();
+          if (!headers) throw new Error('Vuelve a iniciar sesión.');
+          const res = await fetch(`/api/gestor/citas?${new URLSearchParams({ clienteUid, citaOficialId })}`, { method: 'DELETE', headers });
+          if (!res.ok) throw new Error('No se pudo desactivar el enlace.');
+          await eliminarCitaCliente(clienteUid, citaOficialId);
           renderizarTablaCitas();
+        } catch (err) {
+          Notificacion('No se completó la eliminación. ' + err.message, 'error');
         }
       });
     });
@@ -528,9 +503,11 @@ export function initCitas(ctx = {}) {
         const dataConf = await resConf.json().catch(() => ({}));
         const confs = Array.isArray(dataConf?.solicitudes) ? dataConf.solicitudes : [];
         for (const cf of confs) {
-          const match = obtenerCitasConsolidadasLocal().find(x => (x.userId || x.uid) === cf.clienteUid && String(x.codigo) === String(cf.codigo));
-          if (match && match.estado !== 'confirmada') {
-            await cambiarEstadoCitaCliente(cf.clienteUid, match.id, 'confirmada');
+          const match = obtenerCitasConsolidadasLocal().find(x => (x.userId || x.uid) === cf.clienteUid &&
+            (cf.citaOficialId ? x.id === cf.citaOficialId : String(x.codigo) === String(cf.codigo)));
+          if (!match) continue;
+          if (['pendiente', 'confirmada'].includes(match.estado) && !match.confirmadoEn) {
+            await cambiarEstadoCitaCliente(cf.clienteUid, match.id, 'confirmada', cf.actualizado);
           }
           const postHdrs = await obtenerHeadersGestor(true);
           if (postHdrs) {
@@ -593,9 +570,10 @@ export function initCitas(ctx = {}) {
           setV('ctProServicio', s.servicioNombre);
           setV('ctProFecha', s.fechaCita);
           setV('ctProHora', s.horaCita);
-          setV('ctProModalidad', s.modalidad);
+          modalidadPro.dataset.editada = 'true';
+          actualizarModalidad({ modalidad: s.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
           setV('ctProNota', s.motivo);
-          Notificacion(`Solicitud ${s.codigo} cargada en el compositor. Añade el Meet si deseas y guarda.`, 'info', 3000);
+          Notificacion(`Solicitud ${s.codigo} cargada. Revisa la modalidad y guarda.`, 'info', 3000);
         });
       });
 
@@ -605,6 +583,9 @@ export function initCitas(ctx = {}) {
           if (!s) return;
           const targetDoc = s.clienteUid || 'invitados';
           const codigoOficial = generarSiguienteCodigoCita();
+          const ajustes = obtenerAjustesClientesLocal();
+          const modalidad = normalizarModalidadCita(s.modalidad || ajustes.modalidadDefecto);
+          const destino = leerDestinoCita(modalidad, modalidad === 'Online' ? ajustes.meetBase : ajustes.mapaBase, ajustes.direccionBase);
           const citaGuardada = await guardarCitaEnCliente(targetDoc, {
             codigo: codigoOficial,
             tipoRegistro: s.clienteUid ? 'registrado' : 'invitado',
@@ -612,8 +593,8 @@ export function initCitas(ctx = {}) {
             honorarioPEN: 0,
             fecha: s.fechaCita,
             hora: s.horaCita,
-            modalidad: s.modalidad || 'Virtual Vía Google Meet',
-            enlaceMeet: '',
+            modalidad,
+            ...destino,
             notas: s.motivo || '',
             estado: 'confirmada',
             confirmadaPorPaciente: false,
@@ -638,8 +619,8 @@ export function initCitas(ctx = {}) {
               servicio: s.servicioNombre,
               fecha: s.fechaCita,
               hora: s.horaCita,
-              modalidad: s.modalidad,
-              enlaceMeet: '',
+              modalidad,
+              ...destino,
               linkPortal: '',
               estadoInicial: 'confirmada',
               esNuevoAcceso: false,

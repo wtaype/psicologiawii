@@ -2,6 +2,17 @@
 // navegador v10.2: Controladores y limpiadores de rutas/URL agnósticos
 
 export const wiPath = {
+  https(valor, { local = false } = {}) {
+    try {
+      const url = new URL(valor);
+      const protocoloValido = url.protocol === 'https:' ||
+        (local && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+      return protocoloValido && !url.username && !url.password ? url.href : '';
+    } catch {
+      return '';
+    }
+  },
+
   // Limpia rutas especiales, por ejemplo, eliminando subdirectorios base redundantes
   limpiar(ruta) {
     const base = '/';
