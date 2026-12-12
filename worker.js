@@ -23,7 +23,7 @@ import {
   crearFormularioD1,
   normalizarFilaForm
 } from './src/semillas/tablas/tablas.js';
-import { accederCitaD1, codigoCitaValido, consultarCitaConAccesoD1, consultarEnlaceCitaD1, registrarEnlaceCitaD1 } from './src/semillas/tablas/citas.js';
+import { codigoCitaValido, consultarCitaPorCodigoD1, consultarEnlaceCitaD1, registrarEnlaceCitaD1 } from './src/semillas/tablas/citas.js';
 import negocioSemilla from './src/semillas/negocio.js';
 import serviciosSemilla from './src/semillas/servicios.js';
 import blogsSemilla from './src/semillas/blogs.js';
@@ -594,31 +594,16 @@ async function handlePublicCitaConfirmacion(request, env, url) {
   const post = request.method === 'POST';
   if (!post && request.method !== 'GET') return json({ ok: false }, 405);
   if (post && !esMismoOrigen(request, url)) return json({ ok: false }, 403);
-  const body = post ? await request.json().catch(() => null) : null;
-  const desdeCorreo = post && body?.accion === 'acceder';
-  if (!codigoCitaValido(codigo) && (codigo || !desdeCorreo)) return json({ ok: false }, 404);
-  if (post && !desdeCorreo && body?.accion !== 'confirmar') return json({ ok: false }, 400);
+  if (!codigoCitaValido(codigo)) return json({ ok: false }, 404);
+  if (post) {
+    const body = await request.json().catch(() => null);
+    if (body?.accion !== 'confirmar') return json({ ok: false }, 400);
+  }
   if (!env.DB) return json({ ok: false }, 503);
   await prepararBaseD1(env.DB);
 
-  if (desdeCorreo) {
-    const acceso = await accederCitaD1(env.DB, codigo, body.invitacion);
-    if (!acceso) return json({ ok: false }, 404);
-    const secure = url.protocol === 'https:' ? '; Secure' : '';
-    return json({ ok: true, cita: acceso.cita }, 200, {
-      'Set-Cookie': `cita_acceso_${acceso.cita.codigo}=${acceso.sesion}; Max-Age=${acceso.maxAge}; Path=/api/public/citas/confirmacion; HttpOnly; SameSite=Lax${secure}`
-    });
-  }
-
-  const cookie = `cita_acceso_${codigo}`;
-  const sesion = (request.headers.get('Cookie') || '').split(';').map(s => s.trim())
-    .find(s => s.startsWith(cookie + '='))?.slice(cookie.length + 1);
-  let cita = sesion ? await consultarCitaConAccesoD1(env.DB, codigo, sesion, null, post) : null;
-  if (!cita && request.headers.has('Authorization')) {
-    const usuario = await verificarUsuarioFirebase(request, env.FIREBASE_PROJECT_ID || 'psicologiawii').catch(() => null);
-    if (usuario) cita = await consultarCitaConAccesoD1(env.DB, codigo, null, usuario.uid, post);
-  }
-  return cita ? json({ ok: true, cita }) : json({ ok: false }, 401);
+  const cita = await consultarCitaPorCodigoD1(env.DB, codigo, post);
+  return cita ? json({ ok: true, cita }) : json({ ok: false }, 404);
 }
 
 async function handlePublicCitaSolicitud(request, env, url) {

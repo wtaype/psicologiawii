@@ -1,21 +1,11 @@
+// src/feature/citas/components/confirmar/confirmarCita.js
 import { buildRuta, getCoreLang } from '@idioma';
 import { formatearHorarioLocal } from '@widev/fecha.js';
 import { wiPath } from '@widev/navegador.js';
 import { getNombre } from '@widev/nombre.js';
 import { Saludar } from '@widev/saludo.js';
 import { wiSpin } from '@widev/spin.js';
-import { getls } from '@widev/storage.js';
 import { Capi } from '@widev/texto.js';
-
-async function tokenPaciente() {
-  try {
-    const { auth } = await import('@servicios/firebase.js');
-    await auth.authStateReady?.();
-    return await auth.currentUser?.getIdToken();
-  } catch {
-    return '';
-  }
-}
 
 export function initConfirmarCita() {
   const shell = document.getElementById('citasWizardShell');
@@ -23,10 +13,9 @@ export function initConfirmarCita() {
   if (!shell || !vista) return false;
   if (vista.dataset.bound) return true;
 
-  let codigo = wiPath.params().cita;
-  let invitacion = new URLSearchParams(location.hash.slice(1)).get('confirmar');
-  shell.toggleAttribute('data-vista-cita', codigo != null || Boolean(invitacion));
-  if (codigo == null && !invitacion) return false;
+  const codigo = wiPath.params().cita;
+  shell.toggleAttribute('data-vista-cita', codigo != null);
+  if (codigo == null) return false;
   vista.dataset.bound = '1';
 
   const lang = shell.dataset.lang;
@@ -37,18 +26,12 @@ export function initConfirmarCita() {
   const destino = el('ccDestino');
   let cita = null;
   let pasando = false;
-  let token = '';
 
-  function actualizarIdiomas() {
-    document.querySelectorAll('.header-pill-btn[data-lang]').forEach(link => {
-      const url = new URL(buildRuta('/citas', link.dataset.lang), location.origin);
-      if (codigo != null) url.searchParams.set('cita', codigo);
-      if (invitacion) url.hash = location.hash;
-      link.href = url.href;
-    });
-  }
-
-  actualizarIdiomas();
+  document.querySelectorAll('.header-pill-btn[data-lang]').forEach(link => {
+    const url = new URL(buildRuta('/citas', link.dataset.lang), location.origin);
+    url.searchParams.set('cita', codigo);
+    link.href = url.href;
+  });
 
   function mostrar(citaServidor) {
     cita = citaServidor;
@@ -76,7 +59,7 @@ export function initConfirmarCita() {
     }
   }
 
-  function mostrarErrorDeAcceso(mensaje) {
+  function mostrarError(mensaje) {
     cita = null;
     for (const id of ['ccDetalles', 'ccConfirmada', 'ccDestino', 'ccPreparacion', 'citasConfirmBtn']) el(id).hidden = true;
     estado.hidden = false;
@@ -85,55 +68,33 @@ export function initConfirmarCita() {
 
   function avisarConfirmacion() {
     fetch(shell.dataset.worker || 'https://correo.consultorioamerica.com', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        tipo: 'confirmacion-cita', nombre: cita.nombre,
+        tipo: 'confirmacion-cita',
+        nombre: cita.nombre,
         asunto: `Asistencia confirmada · Cita #${cita.codigo}`,
         mensaje: `El paciente confirmó la cita #${cita.codigo} para el ${cita.fecha} a las ${cita.hora}.`
       })
     }).catch(() => {});
   }
 
-  function pedirServidor(peticion) {
-    const headers = new Headers();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
-    if (peticion) headers.set('Content-Type', 'application/json');
-    const parametros = new URLSearchParams();
-    if (codigo != null) parametros.set('cita', codigo);
-    return fetch(`/api/public/citas/confirmacion?${parametros}`, {
-      method: peticion ? 'POST' : 'GET', headers,
-      ...(peticion ? { body: JSON.stringify(peticion) } : {})
-    });
-  }
-
   async function consultar(confirmar = false) {
     if (pasando) return;
     pasando = true;
-    const peticion = confirmar ? { accion: 'confirmar' } : invitacion ? { accion: 'acceder', invitacion } : undefined;
     if (confirmar) wiSpin(btn, true, t.enviando);
     let fallo = false;
     try {
-      let res = await pedirServidor(peticion);
-      if (res.status === 401 && !peticion && !token && getls('wiSmile')?.uid) {
-        token = await tokenPaciente();
-        if (token) res = await pedirServidor();
-      }
-
-      if (res.status === 401 || res.status === 404) {
-        mostrarErrorDeAcceso(res.status === 404 ? t.vencida : t.abrirCorreo);
+      const res = await fetch(`/api/public/citas/confirmacion?${new URLSearchParams({ cita: codigo })}`, {
+        method: confirmar ? 'POST' : 'GET',
+        ...(confirmar ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'confirmar' }) } : {})
+      });
+      if (res.status === 404) {
+        mostrarError(t.vencida);
         return;
       }
       const data = await res.json();
       if (!res.ok || !data.cita) throw new Error();
-      if (invitacion) {
-        codigo = data.cita.codigo;
-        invitacion = null;
-        const url = new URL(location.href);
-        url.hash = '';
-        url.searchParams.set('cita', codigo);
-        history.replaceState(history.state, '', url);
-        actualizarIdiomas();
-      }
       mostrar(data.cita);
       if (confirmar && cita.registrada) avisarConfirmacion();
     } catch {

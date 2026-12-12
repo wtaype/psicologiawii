@@ -194,46 +194,20 @@ async function resolverConfirmacionD1(db, id, confirmar) {
   if (!fila || ahora >= Date.parse(`${fila.fechaCita}T${fila.horaCita}:00-05:00`) + (fila.confirmadaEn ? 86400000 : 0)) return null;
 
   const { codigo, direccion = '', enlaceMapa, enlaceMeet } = JSON.parse(fila.confirmacion);
+  const primerNombre = String(fila.nombre || '').trim().split(/\s+/)[0] || '';
   return {
-    codigo, nombre: fila.nombre, servicio: fila.servicioNombre, modalidad: fila.modalidad,
+    codigo, nombre: primerNombre, servicio: fila.servicioNombre, modalidad: fila.modalidad,
     fecha: fila.fechaCita, hora: fila.horaCita, direccion, confirmada: Boolean(fila.confirmadaEn), registrada,
     enlaceMapa: fila.confirmadaEn ? enlaceMapa : '', enlaceMeet: fila.confirmadaEn ? enlaceMeet : ''
   };
 }
 
-export async function consultarCitaConAccesoD1(db, codigo, sesion, uid, confirmar) {
-  const [id, token] = String(sesion || '').split('.');
-  if (/^enlace_[0-9a-f]{64}$/.test(id) && uuidValido(token)) {
-    const fila = await db.prepare(`
-      SELECT 1 FROM citas WHERE id = ? AND confirmacion IS NOT NULL AND ${CODIGO} = ?
-        AND EXISTS (SELECT 1 FROM json_each(confirmacion, '$.sesiones') WHERE value = ?)
-    `).bind(id, codigo, await huellaCita(token)).first();
-    if (fila) return resolverConfirmacionD1(db, id, confirmar);
-  }
-  if (!uid || uid === 'invitados') return null;
-  const { results } = await db.prepare(`
-    SELECT id, MAX(creado) FROM citas WHERE confirmacion IS NOT NULL AND ${CODIGO} = ?
-      AND clienteUid = ? AND estado != 'descartada'
-    GROUP BY citaOficialId LIMIT 2
-  `).bind(codigo, uid).all();
-  // El correlativo puede repetirse. La sesión solo puede resolver una cita inequívoca.
-  return results.length === 1 ? resolverConfirmacionD1(db, results[0].id, confirmar) : null;
-}
-
-export async function accederCitaD1(db, codigo, invitacion) {
-  if (typeof invitacion !== 'string' || !uuidValido(invitacion)) return null;
-  const id = 'enlace_' + await huellaCita(invitacion);
-  const cita = await resolverConfirmacionD1(db, id, false);
-  if (!codigoCitaValido(cita?.codigo) || (codigo && cita.codigo !== codigo)) return null;
-  const token = crypto.randomUUID();
-  const res = await db.prepare(`
-    UPDATE citas SET confirmacion = json_insert(
-      CASE WHEN json_type(confirmacion, '$.sesiones') IS NULL THEN json_set(confirmacion, '$.sesiones', json_array())
-        WHEN json_array_length(confirmacion, '$.sesiones') >= 4 THEN json_remove(confirmacion, '$.sesiones[0]')
-        ELSE confirmacion END, '$.sesiones[#]', ?
-    ) WHERE id = ? AND estado != 'descartada'
-  `).bind(await huellaCita(token), id).run();
-  if (!res.meta.changes) return null;
-  const vence = Date.parse(`${cita.fecha}T${cita.hora}:00-05:00`) + 86400000;
-  return { cita, sesion: `${id}.${token}`, maxAge: Math.max(0, Math.floor((vence - Date.now()) / 1000)) };
+export async function consultarCitaPorCodigoD1(db, codigo, confirmar) {
+  if (!codigoCitaValido(codigo)) return null;
+  const fila = await db.prepare(`
+    SELECT id FROM citas WHERE confirmacion IS NOT NULL AND ${CODIGO} = ?
+      AND estado != 'descartada'
+    ORDER BY creado DESC LIMIT 1
+  `).bind(codigo).first();
+  return fila ? resolverConfirmacionD1(db, fila.id, confirmar) : null;
 }

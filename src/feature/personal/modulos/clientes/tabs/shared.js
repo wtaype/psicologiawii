@@ -94,7 +94,7 @@ export function construirCorreoCita(d, citaCodigo) {
   const plantillas = d.plantillas || obtenerPlantillasClientesLocal();
   const t = getCoreLang(d.idioma).citas.correo;
   const linkConfirmacion = d.token && codigoFinal
-    ? `${location.origin}${buildRuta('/citas', d.idioma)}?${new URLSearchParams({ cita: codigoFinal })}#${new URLSearchParams({ confirmar: d.token })}`
+    ? `${location.origin}${buildRuta('/citas', d.idioma)}?${new URLSearchParams({ cita: codigoFinal })}`
     : '';
   const asuntoConfigurado = plantillas.correoAsunto !== PLANTILLAS_DEFAULT.correoAsunto ? plantillas.correoAsunto : '';
   const titulo = d.recordatorio ? t.recordatorio : linkConfirmacion ? t.solicitud : t.confirmada;

@@ -220,7 +220,7 @@ export function initGeneral(ctx = {}) {
       `;
     }).join('');
 
-    const seleccionado = filtrados.find((c) => c.id === clienteSeleccionadoId) || filtrados[0];
+    const seleccionado = clienteSeleccionadoId ? filtrados.find((c) => c.id === clienteSeleccionadoId) : null;
     if (seleccionado) renderizarFichaCrm(seleccionado);
 
     tableBody.querySelectorAll('.cl-row').forEach((row) => {
@@ -298,6 +298,16 @@ export function initGeneral(ctx = {}) {
   });
 
   document.getElementById('crmRecLimpiarSinCuenta')?.addEventListener('click', () => {
+    clienteSeleccionadoId = null;
+    tableBody?.querySelectorAll('.cl-row.selected').forEach((r) => r.classList.remove('selected'));
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('clCrmNombre', 'Sin selección');
+    setTxt('clCrmDoc', 'SmileID: -');
+    setTxt('clCrmAvatarLetter', 'P');
+    const img = document.getElementById('clCrmAvatarImg');
+    const ltr = document.getElementById('clCrmAvatarLetter');
+    if (img) img.style.display = 'none';
+    if (ltr) ltr.style.display = 'flex';
     for (const id of ['crmRecNombre', 'crmRecEmail', 'crmRecNota']) document.getElementById(id).value = '';
     autocompletarCita('Rec', true);
     document.getElementById('crmRecNombre').focus();
