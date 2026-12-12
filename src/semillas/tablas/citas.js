@@ -198,7 +198,7 @@ async function resolverConfirmacionD1(db, id, confirmar) {
   return {
     codigo, nombre: primerNombre, servicio: fila.servicioNombre, modalidad: fila.modalidad,
     fecha: fila.fechaCita, hora: fila.horaCita, direccion, confirmada: Boolean(fila.confirmadaEn), registrada,
-    enlaceMapa: fila.confirmadaEn ? enlaceMapa : '', enlaceMeet: fila.confirmadaEn ? enlaceMeet : ''
+    enlaceMapa: enlaceMapa || '', enlaceMeet: fila.confirmadaEn ? enlaceMeet : ''
   };
 }
 

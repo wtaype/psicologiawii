@@ -45,23 +45,29 @@ export function initConfirmarCita() {
     el('ccModalidad').textContent = virtual ? t.virtual : t.presencial;
     el('ccDireccion').textContent = cita.direccion || '';
     el('ccDireccion').hidden = virtual || !cita.direccion;
+    const mapaUrl = !virtual && wiPath.https(cita.enlaceMapa);
+    const mapaLink = el('ccMapaLink');
+    if (mapaLink) {
+      mapaLink.hidden = !mapaUrl;
+      if (mapaUrl) mapaLink.href = mapaUrl;
+    }
     el('ccPreparacion').textContent = virtual ? t.prepararVirtual : t.prepararPresencial;
     el('ccPreparacion').hidden = false;
     el('ccDetalles').hidden = false;
     estado.hidden = true;
     btn.hidden = cita.confirmada;
     el('ccConfirmada').hidden = !cita.confirmada;
-    const enlace = cita.confirmada && wiPath.https(cita.enlaceMapa || cita.enlaceMeet);
+    const enlace = virtual && cita.confirmada && wiPath.https(cita.enlaceMeet);
     destino.hidden = !enlace;
     if (enlace) {
       destino.href = enlace;
-      destino.textContent = cita.enlaceMapa ? t.mapa : t.meet;
+      destino.textContent = t.meet;
     }
   }
 
   function mostrarError(mensaje) {
     cita = null;
-    for (const id of ['ccDetalles', 'ccConfirmada', 'ccDestino', 'ccPreparacion', 'citasConfirmBtn']) el(id).hidden = true;
+    for (const id of ['ccDetalles', 'ccConfirmada', 'ccDestino', 'ccMapaLink', 'ccPreparacion', 'citasConfirmBtn']) el(id).hidden = true;
     estado.hidden = false;
     estado.textContent = mensaje;
   }

@@ -25,6 +25,11 @@ const t = getCoreLang(idioma).citas.confirmacion;
         <p><strong id="ccHora"></strong> <span class="cc-secundario">· {t.horaLima}</span></p>
         <p id="ccModalidad"></p>
         <p id="ccDireccion" class="cc-secundario" hidden></p>
+        <a id="ccMapaLink" class="cc-mapa-link" target="_blank" rel="noopener noreferrer" hidden>
+          <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+          <span>{t.mapa}</span>
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
       </div>
       <div class="cc-psicologa">
         <img src={datosNegocio.fotoEspecialista} alt="" width="48" height="48" loading="lazy" />

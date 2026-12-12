@@ -38,6 +38,21 @@
 }
 .cc-accion:disabled { opacity: .7; }
 .cc-confirmada { margin: 10px 0; color: var(--mco); font-size: var(--fz_m4); font-weight: 700; }
+.cc-mapa-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: var(--r_m);
+  background: var(--wb);
+  border: 1px solid var(--brd);
+  color: var(--mco);
+  font-size: var(--fz_s4);
+  font-weight: 700;
+  text-decoration: none;
+}
+.cc-mapa-link:hover { border-color: var(--mco); }
 
 @media (min-width: 768px) {
   #ccDetalles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1.5rem; align-items: center; }
