@@ -37,8 +37,11 @@ export function initConfirmarCita() {
     cita = citaServidor;
     const horario = formatearHorarioLocal(cita.fecha, cita.hora, lang);
     const nombre = getNombre(cita.nombre || '');
-    el('ccNombre').textContent = nombre ? `${Saludar(nombre, lang, { timeZone: 'America/Lima' })}.` : '';
-    el('ccNombre').hidden = !nombre;
+    el('ccTitulo').textContent = nombre ? `${Saludar(nombre, lang, { timeZone: 'America/Lima' })}.` : t.titulo;
+    el('ccNombre').textContent = cita.confirmada
+      ? (lang === 'en' ? 'Here are your confirmed appointment details.' : 'Aquí tienes los detalles de tu cita confirmada.')
+      : (lang === 'en' ? 'Here are your appointment details, please confirm your attendance.' : 'Aquí tienes los detalles de tu cita, por favor confirma tu asistencia.');
+    el('ccNombre').hidden = false;
     el('ccFecha').textContent = Capi(horario.fecha);
     el('ccHora').textContent = horario.hora;
     const virtual = /virtual|online|meet/i.test(cita.modalidad);
@@ -67,6 +70,7 @@ export function initConfirmarCita() {
 
   function mostrarError(mensaje) {
     cita = null;
+    el('ccTitulo').textContent = t.titulo;
     for (const id of ['ccDetalles', 'ccConfirmada', 'ccDestino', 'ccMapaLink', 'ccPreparacion', 'citasConfirmBtn']) el(id).hidden = true;
     estado.hidden = false;
     estado.textContent = mensaje;
