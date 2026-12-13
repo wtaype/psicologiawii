@@ -369,6 +369,7 @@ export function initCitas(ctx = {}) {
           const montoCita = Number(cita.honorarioPEN || 0);
           const pacObj = esInv ? null : obtenerClientes().find(x => x.uid === uid);
           const mailObj = construirCorreoCita({
+            duracion: cita.duracion,
             token: cita.confirmadaPorPaciente ? null : cita.id,
             nombre: cita.pacienteNombre,
             servicio: cita.servicio,
@@ -584,6 +585,7 @@ export function initCitas(ctx = {}) {
               honorarioPEN: 0,
               notas: '',
               plantillas: obtenerPlantillasClientesLocal(),
+              duracion: citaGuardada.duracion,
               token: citaGuardada.id
             }, citaGuardada.citaId);
             await enviarCorreo({ para: s.pacienteEmail, cita: citaGuardada, ...mailObj })

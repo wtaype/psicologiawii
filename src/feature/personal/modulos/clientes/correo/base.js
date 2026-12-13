@@ -1,66 +1,46 @@
-// Envoltorio HTML base clínico con paleta oficial witema.css (#104356 / #1e5e75 / #f4f8fb)
-// Sin imágenes externas rotas ni etiquetas partidas para máxima entregabilidad (Inbox)
+import { linkweb } from '@wii';
 
-export function envoltorioBase({ contenidoHtml, asunto, vistaPreviaTexto = '', negocio = {}, compacto = false, idioma = 'es', whatsappTexto = 'WhatsApp del consultorio', webUrl = '', webTexto = '' }) {
-  const nombreComercial =
-    negocio?.nombreComercial ||
-    (typeof negocio?.identidad?.nombre === 'object' ? negocio.identidad.nombre.es : negocio?.identidad?.nombre) ||
-    negocio?.nombre ||
-    'Consultorio Psicológico América';
+export const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[c]);
 
-  const telefono = negocio?.telefono || negocio?.whatsapp || '+51 960 332 958';
-  const especialista = negocio?.especialista || negocio?.identidad?.especialista || 'Lic. Sofia Reynaga Pachas (C.Ps.P. 49425)';
-  const colorMarca = '#104356'; // --mco / --primary de witema.css
-  const colorSecundario = '#1e5e75'; // --brand-blue de witema.css
-  const pieDescripcion = negocio?.descripcionCorta || 'Atención psicológica presencial y virtual vía Google Meet.';
-  const whatsapp = String(negocio?.whatsappLimpio || telefono).replace(/\D/g, '');
+function marco(contenido, pie, web, idioma = 'es', previa = '') {
+  const subtitulo = idioma.startsWith('en') ? 'Psychological care and psychotherapy' : 'Atención Psicológica y Psicoterapia Integral';
+  return `<!doctype html><html lang="${idioma}"><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>@media(max-width:510px){.pad{padding:20px 16px!important}.marca{font-size:16px!important}.accion{display:block!important;margin:8px 0!important}}</style></head>
+  <body style="margin:0;background:#f4f8fb;color:#0f2735;font:16px/1.5 Arial,sans-serif">
+  <div style="display:none;max-height:0;overflow:hidden">${previa}</div>
+  <div style="padding:18px 8px">
+  <table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:auto;border:1px solid #dceaf2;border-radius:16px;background:#fff;overflow:hidden;border-spacing:0;font:16px/1.5 Arial,sans-serif;color:#0f2735">
+    <tr><td style="height:6px;background:#0d9488;background-image:linear-gradient(90deg,#104356,#38bdf8,#0d9488);font-size:1px">&nbsp;</td></tr>
+    <tr><td class="pad" style="padding:21px 28px;border-bottom:1px solid #dceaf2">
+      <table role="presentation" cellspacing="0" cellpadding="0"><tr>
+        <td width="60"><img src="${web}imgwii/logo.webp" width="48" height="48" alt="" style="display:block;border:0"></td>
+        <td style="font:13px/1.4 Arial,sans-serif;color:#486576"><strong class="marca" style="font-size:19px;color:#104356">Consultorio <span style="color:#087da6">Psicológico América</span></strong><br>${subtitulo}</td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="pad" style="padding:24px 28px;overflow-wrap:anywhere;word-break:break-word">${contenido}</td></tr>
+    <tr><td style="background:#f4f8fb;border-top:1px solid #dceaf2;text-align:center;padding:17px;color:#486576;font-size:13px;line-height:1.7">${pie}</td></tr>
+  </table></div></body></html>`;
+}
 
-  return `
-<!DOCTYPE html>
-<html lang="${idioma}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${asunto}</title>
-  <style>
-    body { margin: 0; padding: 0; background-color: #f4f8fb; font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f2735; -webkit-font-smoothing: antialiased; }
-    table { border-collapse: collapse; }
-    .card-wrap { max-width: 600px; margin: 24px auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #dceaf2; }
-    .email-header { background: #ffffff; padding: 22px 28px; border-bottom: 3px solid ${colorMarca}; text-align: left; }
-    .email-body { padding: 28px; line-height: 1.6; color: #0f2735; }
-    .email-footer { background: #f4f8fb; padding: 20px 28px; border-top: 1px solid #dceaf2; font-size: 12px; color: #486576; line-height: 1.5; text-align: center; }
-    @media only screen and (max-width: 620px) {
-      .card-wrap { margin: 10px auto !important; border-radius: 8px !important; }
-      .email-body { padding: 20px 16px !important; }
-      .email-header { padding: 18px 16px !important; }
-    }
-  </style>
-</head>
-<body>
-  <span style="display:none;font-size:1px;color:#f4f8fb;max-height:0;overflow:hidden;">${vistaPreviaTexto}</span>
-  <div class="card-wrap"${compacto ? ' style="max-width:520px;margin:12px auto;border:1px solid #dceaf2;border-radius:12px;background:#fff;"' : ''}>
-    <div class="email-header"${compacto ? ' style="padding:14px 16px;border-bottom:1px solid #dceaf2;"' : ''}>
-      <div style="font-size:18px;font-weight:800;color:${colorMarca};letter-spacing:0.01em;">
-        ${nombreComercial}
-      </div>
-      ${compacto ? '' : `<div style="font-size:12px;font-weight:600;color:${colorSecundario};margin-top:2px;">
-        ${especialista}
-      </div>`}
-    </div>
+export function boton(url, texto, secundario = false) {
+  return url ? `<a class="accion" href="${escapar(url)}" style="display:inline-block;margin:6px 8px 0 0;border:1px solid #104356;border-radius:10px;padding:11px 18px;text-align:center;font-weight:bold;text-decoration:none;background:${secundario ? '#fff' : '#104356'};color:${secundario ? '#104356' : '#fff'}">${escapar(texto)}</a>` : '';
+}
 
-    <div class="email-body"${compacto ? ' style="padding:16px;font:16px/1.5 Arial,sans-serif;color:#0f2735;"' : ''}>
-      ${contenidoHtml}
-    </div>
+export function destacado(etiqueta, valor, detalle) {
+  return `<div style="margin:18px 0;padding:18px 12px;text-align:center;background:#eaf5fa;border:1px solid #d1e8ef;border-radius:14px;color:#104356">
+    <strong style="font-size:16px">${escapar(etiqueta)}</strong>
+    <div style="font-size:34px;line-height:1.3;font-weight:800;margin:4px 0;font-variant-numeric:tabular-nums">${escapar(valor)}</div>
+    <div style="font-size:14px;color:#375c70">${escapar(detalle)}</div></div>`;
+}
 
-    <div class="email-footer"${compacto ? ' style="padding:12px 16px;background:#f4f8fb;color:#486576;font:13px/1.5 Arial,sans-serif;text-align:center;"' : ''}>
-      ${compacto ? `<strong>${especialista}</strong><br>
-      ${whatsapp ? `<a href="https://wa.me/${whatsapp}" style="color:#104356;display:inline-block;padding:6px 8px;">${whatsappTexto}</a>` : ''}
-      ${webUrl ? `<a href="${webUrl}" style="color:#104356;display:inline-block;padding:6px 8px;">${webTexto}</a>` : ''}` : `<p style="margin:0 0 4px 0;color:#0f2735;"><strong>${nombreComercial}</strong></p>
-      <p style="margin:0 0 6px 0;">${especialista}${telefono ? ` · WhatsApp: <strong>${telefono}</strong>` : ''}</p>
-      <p style="margin:0;font-size:11px;color:#486576;">${pieDescripcion}</p>`}
-    </div>
-  </div>
-</body>
-</html>
-  `.trim();
+export function envoltorioBase({ contenidoHtml, vistaPreviaTexto = '', negocio = {}, idioma = 'es', whatsappTexto = 'WhatsApp', webTexto = 'Sitio web' }) {
+  const telefono = String(negocio.whatsappLimpio || negocio.telefono || '').replace(/\D/g, '');
+  const especialista = negocio.especialista || 'Lic. Sofia Reynaga Pachas';
+  const pie = `<strong>${escapar(especialista)}</strong><br>
+    ${telefono ? `<a href="https://wa.me/${telefono}" style="color:#104356">${escapar(whatsappTexto)}</a> &nbsp; · &nbsp; ` : ''}
+    <a href="${linkweb}" style="color:#104356">${escapar(webTexto)}</a>`;
+  return marco(contenidoHtml, pie, linkweb, idioma, vistaPreviaTexto);
 }

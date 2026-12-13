@@ -19,7 +19,7 @@ import {
   generarTokenNuevo
 } from '../dataClientes.js';
 
-import { envoltorioBase } from '../correo/base.js';
+import { envoltorioBase, boton } from '../correo/base.js';
 
 export function paraHtml(datos) {
   const copia = { ...datos };
@@ -108,6 +108,7 @@ export function construirCorreoCita(d, citaCodigo) {
     citaId: codigoFinal,
     fecha: d.fecha,
     hora: d.hora,
+    duracion: d.duracion ?? obtenerAjustesClientesLocal().duracionMin,
     modalidad: d.modalidad,
     enlace: d.enlace,
     direccion: d.direccion,
@@ -151,7 +152,7 @@ export function mensajeAgendar(cita, idioma, enviado = false) {
 
 export async function enviarCitaPorCorreo(d, cita) {
   if (!d.email) return;
-  const mensaje = { ...d, token: cita.confirmadaPorPaciente ? null : cita.id };
+  const mensaje = { ...d, duracion: cita.duracion, token: cita.confirmadaPorPaciente ? null : cita.id };
   await enviarCorreo({ para: d.email, cita, ...construirCorreoCita(mensaje, cita.citaId) });
 }
 
@@ -162,8 +163,8 @@ export function correoGracias(d) {
   const contenidoHtml = `<h2>${escapar(t.gracias)}, ${escapar(getNombre(d.nombre))}</h2>
     ${d.notas ? '<p>' + escapar(d.notas).replace(/\n/g, '<br>') + '</p>' : ''}
     <p>${escapar(t.invitacionPortal)}</p>
-    <a href="${escapar(link)}">${escapar(t.abrirPortal)}</a>`;
-  return { asunto, html: envoltorioBase({ asunto: escapar(asunto), contenidoHtml, idioma: d.idioma, negocio: datosNegocio }) };
+    ${boton(link, t.abrirPortal)}`;
+  return { asunto, html: envoltorioBase({ asunto: escapar(asunto), contenidoHtml, idioma: d.idioma, whatsappTexto: t.whatsapp, webTexto: t.web, negocio: datosNegocio }) };
 }
 
 export function abrirModalPreviewCorreo(d) {
