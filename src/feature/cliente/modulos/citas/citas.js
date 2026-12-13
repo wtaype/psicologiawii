@@ -135,7 +135,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
     if (resumenCount) resumenCount.textContent = `${citasArr.length} Cita${citasArr.length === 1 ? '' : 's'}`;
 
     const matchCodigo = codigoConfirmarUrl
-      ? citasArr.find(c => String(c.codigo || '') === String(codigoConfirmarUrl))
+      ? citasArr.find(c => String(c.citaId || '') === String(codigoConfirmarUrl))
       : null;
     const proxima = matchCodigo || citasArr.find(c => c.estado !== 'cancelada') || citasArr[0];
     citaEnFocus = proxima || null;
@@ -146,14 +146,14 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
 
       const esPendiente = proxima.estado === 'pendiente';
       const confirmada = proxima.estado === 'confirmada';
-      const mapa = wiPath.https(proxima.enlaceMapa);
-      const meet = /virtual|online|meet/i.test(proxima.modalidad || 'Virtual') ? wiPath.https(proxima.enlaceMeet) : '';
+      const mapa = proxima.modalidad === 'Presencial' ? wiPath.https(proxima.enlace) : '';
+      const meet = /virtual|online|meet/i.test(proxima.modalidad || 'Virtual') ? wiPath.https(proxima.enlace) : '';
       const enlace = mapa || meet;
       if (badge) badge.classList.toggle('is-pendiente', esPendiente);
       if (estadoTxt) {
         estadoTxt.textContent = esPendiente ? 'PENDIENTE DE CONFIRMAR' : 'CITA CONFIRMADA';
       }
-      if (countdownTxt) countdownTxt.textContent = `#${proxima.codigo || 'CITA'}`;
+      if (countdownTxt) countdownTxt.textContent = `#${proxima.citaId || 'CITA'}`;
 
       if (boxConfirmPend) boxConfirmPend.style.display = esPendiente ? 'flex' : 'none';
       if (boxMeetLista) {
@@ -166,7 +166,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       const mesNum = parseInt(parts[1] || '1', 10) - 1;
       document.getElementById('seDateMes').textContent = meses[mesNum] || '-';
       document.getElementById('seDateDia').textContent = parts[2] || '-';
-      document.getElementById('seDateCodigo').textContent = proxima.codigo || 'CITA';
+      document.getElementById('seDateCodigo').textContent = proxima.citaId || 'CITA';
       document.getElementById('seCitaServicio').textContent = proxima.servicio || 'Sesión Psicológica';
       document.getElementById('seCitaHora').textContent = `${proxima.fecha} · ${proxima.hora || ''}`;
       document.getElementById('seCitaModalidad').textContent = proxima.modalidad || 'Virtual';
@@ -185,7 +185,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
 
       const btnWs = document.getElementById('seBtnWsCita');
       if (btnWs) {
-        const msg = `Hola Lic. Sofía, soy ${user?.nombre || 'paciente'}. Consulto sobre mi cita #${proxima.codigo} del ${proxima.fecha} (${proxima.hora}).`;
+        const msg = `Hola Lic. Sofía, soy ${user?.nombre || 'paciente'}. Consulto sobre mi cita #${proxima.citaId} del ${proxima.fecha} (${proxima.hora}).`;
         btnWs.href = `https://wa.me/51960332958?text=${encodeURIComponent(msg)}`;
       }
     } else {
@@ -201,12 +201,12 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
         histLista.innerHTML = `<p style="color:var(--tx2); font-size:0.9rem;">Aún no tienes citas registradas en tu expediente.</p>`;
       } else {
         histLista.innerHTML = citasArr.map(c => {
-          const mapa = wiPath.https(c.enlaceMapa);
-          const destino = mapa || (/virtual|online|meet/i.test(c.modalidad || 'Virtual') ? wiPath.https(c.enlaceMeet) : '');
+          const mapa = c.modalidad === 'Presencial' ? wiPath.https(c.enlace) : '';
+          const destino = mapa || (/virtual|online|meet/i.test(c.modalidad || 'Virtual') ? wiPath.https(c.enlace) : '');
           return `
           <div class="se-history-item">
             <div>
-              <strong>#${c.codigo || 'CITA'} · ${c.servicio || 'Sesión'}</strong>
+              <strong>#${c.citaId || 'CITA'} · ${c.servicio || 'Sesión'}</strong>
               <div style="font-size:0.8rem; color:var(--tx2);">${c.fecha} · ${c.hora} · ${c.modalidad}</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
@@ -228,7 +228,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       if (wiSpin) wiSpin(btnConfirmar, true, 'Confirmando...');
       try {
         await confirmarCitaPaciente(uid, citaEnFocus.id);
-        Notificacion(`¡Cita #${citaEnFocus.codigo || ''} confirmada con éxito!`, 'success', 3500);
+        Notificacion(`¡Cita #${citaEnFocus.citaId || ''} confirmada con éxito!`, 'success', 3500);
         await renderizarCitasReales(false);
       } catch (err) {
         Notificacion(err?.message || 'No se pudo confirmar la cita.', 'error', 3500);
@@ -242,8 +242,8 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
   if (btnCopyMeet && btnCopyMeet.dataset.bound !== 'true') {
     btnCopyMeet.dataset.bound = 'true';
     btnCopyMeet.addEventListener('click', async () => {
-      if (!citaEnFocus?.enlaceMeet) return;
-      await navigator.clipboard?.writeText(citaEnFocus.enlaceMeet).catch(() => {});
+      if (citaEnFocus?.modalidad !== 'Online' || !citaEnFocus.enlace) return;
+      await navigator.clipboard?.writeText(citaEnFocus.enlace).catch(() => {});
       Notificacion('Enlace de Google Meet copiado.', 'success', 2200);
     });
   }

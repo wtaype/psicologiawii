@@ -75,10 +75,10 @@ export function initGeneral(ctx = {}) {
     const gracias = tipo === 'agradecer';
     el('crmAccion').textContent = titulos[tipo];
     el('crmHorario').disabled = el('crmHorario').hidden = gracias;
-    el('crmTemaGrupo').hidden = gracias;
+    el('crmServicioGrupo').hidden = gracias;
     el('crmAsuntoGrupo').classList.toggle('cl-crm-full', gracias);
     el('crmGraciasInfo').hidden = !gracias;
-    el('crmServicioGrupo').hidden = el('crmMontoGrupo').hidden = tipo !== 'confirmar';
+    el('crmMontoGrupo').hidden = tipo !== 'confirmar';
     campo('Monto').disabled = tipo !== 'confirmar';
     campo('Email').required = gracias;
     el('crmEmailLabel').textContent = gracias ? 'Correo *' : 'Correo (opcional)';
@@ -119,7 +119,7 @@ export function initGeneral(ctx = {}) {
   function autocompletarCita(reiniciar = false) {
     const { cliente, existente } = citaDelFormulario();
     if (!reiniciar && existente?.id === citaCargada) return;
-    if (reiniciar || citaCargada || existente) campo('Tema').value = existente?.tema || '';
+    if (reiniciar || citaCargada || existente) campo('Servicio').value = existente?.servicio || '';
     citaCargada = existente?.id;
     actualizarModalidad(existente || { modalidad: cliente?.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
   }
@@ -320,7 +320,7 @@ export function initGeneral(ctx = {}) {
       tableBody.querySelector('.selected')?.classList.remove('selected');
       campo('Monto').value = campo('Nota').value = campo('Asunto').value = '';
       if (field === 'Nombre') campo('Email').value = '';
-      campo('Tema').value = campo('Servicio').value = '';
+      campo('Servicio').value = '';
     }
     actualizarBoton();
   };
@@ -335,11 +335,10 @@ export function initGeneral(ctx = {}) {
       nombre, email, fecha, hora, targetDoc, existente, modalidad,
       celular: cliente?.celular || existente?.pacienteCelular || '',
       idioma: cliente?.idiomaPreferido || 'es', asuntoCustom: valor('Asunto'), notas: valor('Nota'),
-      codigo: existente?.codigo || generarSiguienteCodigoCita(),
+      codigo: existente?.citaId || generarSiguienteCodigoCita(),
       confirmadaPorPaciente: existente?.confirmadaPorPaciente,
-      tema: valor('Tema'),
-      servicio: (!recordatorio && valor('Servicio')) || existente?.servicio || '',
-      honorarioPEN: recordatorio ? existente?.honorarioPEN || 0 : Number(valor('Monto')),
+      servicio: valor('Servicio'),
+      honorarioPEN: recordatorio ? existente?.honorarioPEN : valor('Monto') ? Number(valor('Monto')) : undefined,
       ...leerDestinoCita(modalidad, valor('Meet'), valor('Direccion'))
     };
   }
@@ -368,14 +367,14 @@ export function initGeneral(ctx = {}) {
         ctx.onCitasActualizadas?.();
         enlace = urlAgendar(cita, d.idioma);
         mensaje.textContent = mensajeAgendar(cita, d.idioma);
-        el('crmResultado').textContent = 'Cita #' + cita.codigo + ' guardada';
+        el('crmResultado').textContent = 'Cita #' + cita.citaId + ' guardada';
         const horario = formatearHorarioLocal(cita.fecha, cita.hora, 'es');
         el('crmPaciente').textContent = cita.pacienteNombre;
         el('crmFechaCita').textContent = horario.fecha;
         el('crmHoraCita').textContent = horario.hora + ' · Hora de Lima · ' + cita.duracion + ' min';
-        el('crmTemaCita').hidden = !cita.tema;
-        el('crmTemaCita').textContent = cita.tema ? 'Tema · ' + cita.tema : '';
-        el('crmLugarCita').textContent = [cita.modalidad, cita.direccion || (cita.enlaceMeet && 'Google Meet')].filter(Boolean).join(' · ');
+        el('crmServicioCita').hidden = !cita.servicio;
+        el('crmServicioCita').textContent = cita.servicio ? 'Servicio · ' + cita.servicio : '';
+        el('crmLugarCita').textContent = [cita.modalidad, cita.direccion || (cita.modalidad === 'Online' && cita.enlace && 'Google Meet')].filter(Boolean).join(' · ');
         el('crmEstadoCorreo').textContent = d.email ? 'Enviando correo…' : 'El mensaje está listo para compartir.';
         wiModal.open('crmRecCompartir');
         if (d.email) {

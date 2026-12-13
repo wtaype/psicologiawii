@@ -65,9 +65,7 @@ export function construirLoginLinkPaciente(p, extras = {}) {
 
 export function leerDestinoCita(modalidad, valor, direccion = '') {
   const url = wiPath.https(valor);
-  return normalizarModalidadCita(modalidad) === 'Online'
-    ? { enlaceMeet: url, enlaceMapa: '', direccion: '' }
-    : { enlaceMeet: '', enlaceMapa: url, direccion };
+  return { enlace: url, direccion: normalizarModalidadCita(modalidad) === 'Online' ? '' : direccion };
 }
 
 export function enlazarModalidadCita(select, input, direccion) {
@@ -77,7 +75,7 @@ export function enlazarModalidadCita(select, input, direccion) {
     const ajustes = obtenerAjustesClientesLocal();
     if (cita?.modalidad) select.value = normalizarModalidadCita(cita.modalidad);
     const virtual = select.value === 'Online';
-    input.value = wiPath.https(virtual ? cita?.enlaceMeet ?? ajustes.meetBase : cita?.enlaceMapa ?? ajustes.mapaBase);
+    input.value = wiPath.https(cita?.enlace ?? (virtual ? ajustes.meetBase : ajustes.mapaBase));
     direccion.value = virtual ? '' : cita?.direccion ?? ajustes.direccionBase;
     direccion.closest('.sn-form-group').style.display = virtual ? 'none' : '';
     label.textContent = virtual ? 'Enlace de Google Meet' : 'Enlace del mapa';
@@ -111,8 +109,7 @@ export function construirCorreoCita(d, citaCodigo) {
     fecha: d.fecha,
     hora: d.hora,
     modalidad: d.modalidad,
-    enlaceMeet: d.enlaceMeet,
-    enlaceMapa: d.enlaceMapa,
+    enlace: d.enlace,
     direccion: d.direccion,
     linkConfirmacion,
     linkPortal: d.linkPortal,
@@ -121,7 +118,7 @@ export function construirCorreoCita(d, citaCodigo) {
     recordatorio: d.recordatorio,
     asunto,
     precio: d.honorarioPEN > 0 ? d.honorarioPEN.toFixed(2) : '',
-    tema: d.tema,
+    servicio: d.servicio,
     notaPaciente: d.notas,
     plantillaPersonalizada: {
       ...plantillas,
@@ -133,7 +130,7 @@ export function construirCorreoCita(d, citaCodigo) {
 }
 
 export function urlAgendar(cita, idioma) {
-  const ref = typeof cita === 'string' ? cita : (cita?.id || cita?.codigo || '');
+  const ref = typeof cita === 'string' ? cita : cita.id;
   return new URL(buildRuta("/agendar", idioma) + "?" + new URLSearchParams({ cita: ref }), linkweb).href;
 }
 
@@ -146,7 +143,7 @@ export function mensajeAgendar(cita, idioma, enviado = false) {
     saludo: Saludar(nombre, idioma, { timeZone: 'America/Lima' }),
     aviso: enviado ? 'Te enviamos los detalles por correo. ' : '',
     ...formatearHorarioLocal(cita.fecha, cita.hora, idioma),
-    nombre, meet: cita.enlaceMeet || '', link };
+    nombre, meet: cita.modalidad === 'Online' ? cita.enlace || '' : '', link };
   if (cita.confirmadaPorPaciente && texto === PLANTILLAS_DEFAULT.whatsappCita) return campos.saludo + ". Tu cita está confirmada. Consulta los detalles aquí: " + link;
   const mensaje = texto.replace(/{(saludo|aviso|nombre|fecha|hora|meet|link)}/g, (_, campo) => campos[campo]);
   return mensaje.includes(link) ? mensaje : mensaje + '\n' + link;
@@ -155,7 +152,7 @@ export function mensajeAgendar(cita, idioma, enviado = false) {
 export async function enviarCitaPorCorreo(d, cita) {
   if (!d.email) return;
   const mensaje = { ...d, token: cita.confirmadaPorPaciente ? null : cita.id };
-  await enviarCorreo({ para: d.email, ...construirCorreoCita(mensaje, cita.codigo) });
+  await enviarCorreo({ para: d.email, cita, ...construirCorreoCita(mensaje, cita.citaId) });
 }
 
 export function correoGracias(d) {

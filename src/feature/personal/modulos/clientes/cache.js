@@ -1,7 +1,7 @@
 import { getls, savels, removels } from '@widev/storage.js';
 
 // La clave dura una pestaña. El directorio nunca se escribe en claro en localStorage.
-const nombre = 'wi_panel_pacientes';
+const nombre = 'wi_panel_pacientes_v2';
 const vigencia = 30 * 60_000;
 const bytes = valor => Uint8Array.from(atob(valor), c => c.charCodeAt(0));
 const base64 = valor => btoa(Array.from(new Uint8Array(valor), n => String.fromCharCode(n)).join(''));

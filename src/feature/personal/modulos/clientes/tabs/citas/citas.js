@@ -1,4 +1,3 @@
-import { auth } from '@servicios/firebase.js';
 import { listarSolicitudes, descartarSolicitud } from '@feature/agendar/citas.js';
 import { wicopy } from '@widev/copy.js';
 // src/feature/personal/modulos/clientes/tabs/citas/citas.js
@@ -97,7 +96,7 @@ export function initCitas(ctx = {}) {
       inp.value = construirLoginLinkPaciente(pacienteParaCita, {
         fecha: document.getElementById('ctProFecha')?.value || '',
         hora: document.getElementById('ctProHora')?.value || '19:30',
-        servicio: document.getElementById('ctProServicio')?.value || 'Psicoterapia Individual (TCC)',
+        servicio: document.getElementById('ctProServicio')?.value || '',
         modalidad: modalidadPro.value,
         ...leerDestinoCita(modalidadPro.value, enlacePro.value, direccionPro.value)
       });
@@ -170,14 +169,14 @@ export function initCitas(ctx = {}) {
       esInvitado,
       estadoInicial: document.getElementById('ctProEsperarConfirmacion').checked ? 'pendiente' : 'confirmada',
       codigo: generarSiguienteCodigoCita(),
-      targetDoc: esInvitado ? (auth.currentUser?.uid || null) : p?.uid,
+      targetDoc: esInvitado ? 'webuser' : p?.uid,
       nombre: esInvitado ? valor('ctInvNombre') : p ? `${p.nombre} ${p.apellidos || ''}`.trim() : '',
       email: esInvitado ? valor('ctInvEmail') : p?.email || '',
       celular: esInvitado ? valor('ctInvCelular') : p?.celular || '',
       idioma: p?.idiomaPreferido,
       esNuevoAcceso: p?.estado === 'sin-password',
       servicio: valor('ctProServicio'),
-      honorarioPEN: Number(valor('ctProMonto')),
+      honorarioPEN: valor('ctProMonto') ? Number(valor('ctProMonto')) : undefined,
       fecha: valor('ctProFecha'),
       hora: valor('ctProHora'),
       modalidad,
@@ -214,14 +213,12 @@ export function initCitas(ctx = {}) {
     try {
       const cita = await guardarCitaEnCliente(d.targetDoc, {
         solicitudId: formPro.dataset.solicitudId,
-        tipoRegistro: d.esInvitado ? 'invitado' : 'registrado',
         servicio: d.servicio,
         honorarioPEN: d.honorarioPEN,
         fecha: d.fecha,
         hora: d.hora,
         modalidad: d.modalidad,
-        enlaceMeet: d.enlaceMeet,
-        enlaceMapa: d.enlaceMapa,
+        enlace: d.enlace,
         direccion: d.direccion,
         idioma: d.idioma,
         notas: d.notas,
@@ -254,12 +251,12 @@ export function initCitas(ctx = {}) {
       actualizarModalidad();
       renderizarTablaCitas();
       if (correoError) {
-        Notificacion(`Cita #${cita.codigo} guardada, pero falló el correo: ${correoError}`, 'warning', 4500);
+        Notificacion(`Cita #${cita.citaId} guardada, pero falló el correo: ${correoError}`, 'warning', 4500);
       } else {
         Notificacion(
           d.email
-            ? `Cita #${cita.codigo} guardada y correo enviado.`
-            : `Cita #${cita.codigo} guardada.`,
+            ? `Cita #${cita.citaId} guardada y correo enviado.`
+            : `Cita #${cita.citaId} guardada.`,
           'success',
           3200
         );
@@ -308,7 +305,7 @@ export function initCitas(ctx = {}) {
     if (busquedaCitas.trim()) {
       const q = busquedaCitas.toLowerCase().trim();
       filtradas = filtradas.filter(c =>
-        (c.codigo || '').toLowerCase().includes(q) ||
+        String(c.citaId).includes(q) ||
         (c.pacienteNombre || '').toLowerCase().includes(q) ||
         (c.pacienteCelular || '').includes(q) ||
         (c.pacienteEmail || '').toLowerCase().includes(q)
@@ -326,8 +323,8 @@ export function initCitas(ctx = {}) {
       return `
       <tr data-uid="${docRef}" data-cid="${c.id}">
         <td>
-          <span class="ct-badge-code">${c.codigo || 'CITA'}</span>
-          ${c.tipoRegistro === 'invitado' ? '<div style="font-size:10px; color:var(--tx2); margin-top:2px;">Sin registro</div>' : ''}
+          <span class="ct-badge-code">${c.citaId || 'CITA'}</span>
+          ${c.userId === 'webuser' ? '<div style="font-size:10px; color:var(--tx2); margin-top:2px;">Sin registro</div>' : ''}
         </td>
         <td>
           <div style="font-weight:700;">${c.fecha || '-'}</div>
@@ -339,10 +336,11 @@ export function initCitas(ctx = {}) {
         </td>
         <td>
           <div style="font-weight:600; color:var(--mco);">${c.servicio || 'Sesión'}</div>
-          <div style="font-size:0.78rem; color:var(--tx2);">${c.modalidad || 'Virtual'} ${c.enlaceMeet ? `· <a href="${c.enlaceMeet}" target="_blank" style="color:#2563eb;">Meet</a>` : ''}</div>
+          <div style="font-size:0.78rem; color:var(--tx2);">${c.modalidad || 'Virtual'} ${c.modalidad === 'Online' && c.enlace ? `· <a href="${c.enlace}" target="_blank" style="color:#2563eb;">Meet</a>` : ''}</div>
         </td>
         <td>
           <span class="ct-badge-status ${c.estado || 'pendiente'}">${c.estado || 'pendiente'}</span>
+          ${c.correoEnviado ? '<div>Correo enviado</div>' : ''}
           ${c.confirmadaPorPaciente ? '<div style="font-size:10px; color:var(--mco); font-weight:700; margin-top:3px;">Confirmada por paciente</div>' : ''}
         </td>
         <td style="font-weight:700;">${Number(c.honorarioPEN) > 0 ? `S/ ${Number(c.honorarioPEN).toFixed(2)}` : '<span style="color:var(--tx2);font-weight:500;">Por WhatsApp</span>'}</td>
@@ -367,7 +365,7 @@ export function initCitas(ctx = {}) {
         let mailOk = true;
         let mailErrMsg = '';
         if (cita && cita.pacienteEmail) {
-          const esInv = cita.tipoRegistro === 'invitado' || cita.tipo === 'sin-registro' || cita.tipo === 'webuser';
+          const esInv = cita.userId === 'webuser';
           const montoCita = Number(cita.honorarioPEN || 0);
           const pacObj = esInv ? null : obtenerClientes().find(x => x.uid === uid);
           const mailObj = construirCorreoCita({
@@ -377,20 +375,19 @@ export function initCitas(ctx = {}) {
             fecha: cita.fecha,
             hora: cita.hora,
             modalidad: cita.modalidad,
-            enlaceMeet: cita.enlaceMeet,
-            enlaceMapa: cita.enlaceMapa,
+            enlace: cita.enlace,
             direccion: cita.direccion,
-            idioma: cita.idioma || pacObj?.idiomaPreferido,
-            linkPortal: esInv ? '' : construirLoginLinkPaciente(pacObj || { uid, email: cita.pacienteEmail, celular: cita.pacienteCelular, nombre: cita.pacienteNombre, estado: 'activo' }, { codigo: cita.codigo, fecha: cita.fecha, hora: cita.hora, servicio: cita.servicio, modalidad: cita.modalidad, enlaceMeet: cita.enlaceMeet }),
+            idioma: pacObj?.idiomaPreferido || 'es',
+            linkPortal: esInv ? '' : construirLoginLinkPaciente(pacObj || { uid, email: cita.pacienteEmail, celular: cita.pacienteCelular, nombre: cita.pacienteNombre, estado: 'activo' }, { codigo: cita.citaId, fecha: cita.fecha, hora: cita.hora, servicio: cita.servicio, modalidad: cita.modalidad, enlace: cita.enlace }),
             estadoInicial: 'confirmada',
             esNuevoAcceso: pacObj?.estado === 'sin-password',
             usuario: pacObj?.usuario || '',
             honorarioPEN: montoCita,
             notas: '',
             plantillas: obtenerPlantillasClientesLocal()
-          }, cita.codigo);
+          }, cita.citaId);
           try {
-            await enviarCorreo({ para: cita.pacienteEmail, ...mailObj });
+            await enviarCorreo({ para: cita.pacienteEmail, cita, ...mailObj });
           } catch (mailErr) {
             mailOk = false;
             mailErrMsg = mailErr?.message || 'Error al enviar correo';
@@ -424,11 +421,7 @@ export function initCitas(ctx = {}) {
         const item = obtenerCitasConsolidadasLocal().find(x => (x.userId || x.uid) === tr?.dataset.uid && x.id === tr?.dataset.cid);
         if (!item) return;
         if (item.activo === false) return Notificacion('La cita ya no está activa.', 'info');
-        if (item.id) { wicopy(mensajeAgendar(item, item.idioma), btn); return; }
-        const cel = (item.pacienteCelular || '').replace(/\D/g, '');
-        const enlace = item.enlaceMapa || item.enlaceMeet;
-        const txt = `Hola ${item.pacienteNombre}, confirmamos tu cita (${item.fecha} ${item.hora}).${enlace ? ' Enlace: ' + enlace : ''}`;
-        window.open(cel ? `https://wa.me/51${cel}?text=${encodeURIComponent(txt)}` : `https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+        wicopy(mensajeAgendar(item, obtenerClientes().find(p => p.uid === item.userId)?.idiomaPreferido || 'es', !!item.correoEnviado), btn);
       });
     });
 
@@ -455,7 +448,7 @@ export function initCitas(ctx = {}) {
         if (!conf || !tr) return;
         try {
           const { uid: clienteUid, cid: citaOficialId } = tr.dataset;
-          await cambiarEstadoCitaCliente(clienteUid, citaOficialId, 'descartada');
+          await cambiarEstadoCitaCliente(clienteUid, citaOficialId, 'cancelada');
           renderizarTablaCitas();
         } catch (err) {
           Notificacion('No se completó la eliminación. ' + err.message, 'error');
@@ -504,11 +497,11 @@ export function initCitas(ctx = {}) {
           <div style="min-width:220px;">
             <div style="font-weight:700;font-size:0.9rem;color:var(--tx);">
               <span class="ct-badge-code" style="margin-right:6px;">${s.codigo || 'CITA'}</span>
-              ${s.nombre} <span style="font-weight:500;color:var(--tx2);font-size:0.8rem;">· ${s.telefono || ''} ${s.email ? `· ${s.email}` : ''}</span>
+              ${s.pacienteNombre} <span style="font-weight:500;color:var(--tx2);font-size:0.8rem;">· ${s.pacienteCelular || ''} ${s.pacienteEmail ? `· ${s.pacienteEmail}` : ''}</span>
             </div>
             <div style="font-size:0.8rem;color:var(--tx2);margin-top:3px;">
-              <strong>${s.fechaCita} ${s.horaCita}</strong> · ${s.servicioNombre || 'Consulta'} · ${s.modalidad || ''}
-              ${s.motivo ? `<div style="font-style:italic;margin-top:2px;">"${s.motivo}"</div>` : ''}
+              <strong>${s.fecha} ${s.hora}</strong> · ${s.servicio || 'Consulta'} · ${s.modalidad || ''}
+              ${s.notas ? `<div style="font-style:italic;margin-top:2px;">"${s.notas}"</div>` : ''}
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -533,12 +526,12 @@ export function initCitas(ctx = {}) {
           formPro.dataset.solicitudId = s.id;
           toggleComposerCita(true);
           const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
-          setV('ctInvNombre', s.nombre);
-          setV('ctInvEmail', s.email);
-          setV('ctInvCelular', s.telefono);
-          setV('ctProServicio', s.servicioNombre);
-          setV('ctProFecha', s.fechaCita);
-          setV('ctProHora', s.horaCita);
+          setV('ctInvNombre', s.pacienteNombre);
+          setV('ctInvEmail', s.pacienteEmail);
+          setV('ctInvCelular', s.pacienteCelular);
+          setV('ctProServicio', s.servicio);
+          setV('ctProFecha', s.fecha);
+          setV('ctProHora', s.hora);
           modalidadPro.dataset.editada = 'true';
           actualizarModalidad({ modalidad: s.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
           setV('ctProNota', '');
@@ -550,7 +543,7 @@ export function initCitas(ctx = {}) {
         btn.addEventListener('click', async () => {
           const s = sols.find((x) => x.id === btn.getAttribute('data-sol-id'));
           if (!s) return;
-          const targetDoc = s.userId && s.userId !== 'webuser' ? s.userId : (auth.currentUser?.uid || null);
+          const targetDoc = s.userId && s.userId !== 'webuser' ? s.userId : 'webuser';
 
           const ajustes = obtenerAjustesClientesLocal();
           const modalidad = normalizarModalidadCita(s.modalidad || ajustes.modalidadDefecto);
@@ -558,32 +551,30 @@ export function initCitas(ctx = {}) {
           btn.disabled = true;
           const citaGuardada = await guardarCitaEnCliente(targetDoc, {
             solicitudId: s.id,
-            tipoRegistro: s.userId && s.userId !== 'webuser' ? 'registrado' : 'invitado',
-            servicio: s.servicioNombre || 'Psicoterapia Individual (TCC)',
-            honorarioPEN: 0,
-            fecha: s.fechaCita,
-            hora: s.horaCita,
+            servicio: s.servicio || '',
+            fecha: s.fecha,
+            hora: s.hora,
             modalidad,
             ...destino,
-            notas: s.motivo || '',
+            notas: s.notas || '',
             estado: 'confirmada',
             confirmadaPorPaciente: false,
             origen: s.origen || 'web',
-            pacienteNombre: s.nombre,
-            pacienteEmail: s.email,
-            pacienteCelular: s.telefono
-          }, { nombre: s.nombre, email: s.email, celular: s.telefono }).catch(error => {
+            pacienteNombre: s.pacienteNombre,
+            pacienteEmail: s.pacienteEmail,
+            pacienteCelular: s.pacienteCelular
+          }, { nombre: s.pacienteNombre, email: s.pacienteEmail, celular: s.pacienteCelular }).catch(error => {
             btn.disabled = false;
             Notificacion(error.message === 'horarioOcupado' ? 'Horario ocupado. Elige otra hora.' : 'No se pudo programar la cita. Revisa la solicitud.', 'error');
           });
           if (!citaGuardada) return;
 
-          if (s.email) {
+          if (s.pacienteEmail) {
             const mailObj = construirCorreoCita({
-              nombre: s.nombre,
-              servicio: s.servicioNombre,
-              fecha: s.fechaCita,
-              hora: s.horaCita,
+              nombre: s.pacienteNombre,
+              servicio: s.servicio,
+              fecha: s.fecha,
+              hora: s.hora,
               modalidad,
               ...destino,
               linkPortal: '',
@@ -594,12 +585,12 @@ export function initCitas(ctx = {}) {
               notas: '',
               plantillas: obtenerPlantillasClientesLocal(),
               token: citaGuardada.id
-            }, citaGuardada.codigo);
-            await enviarCorreo({ para: s.email, ...mailObj })
+            }, citaGuardada.citaId);
+            await enviarCorreo({ para: s.pacienteEmail, cita: citaGuardada, ...mailObj })
               .catch(() => Notificacion('Cita guardada. El correo no se pudo enviar.', 'warning'));
           }
 
-          Notificacion(`Solicitud aprobada -> Cita oficial #${citaGuardada.codigo}`, 'success', 3000);
+          Notificacion(`Solicitud aprobada -> Cita oficial #${citaGuardada.citaId}`, 'success', 3000);
           renderizarTablaCitas();
           cargarSolicitudesWeb();
         });

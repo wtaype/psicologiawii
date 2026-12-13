@@ -14,7 +14,7 @@ export const BASE_CODIGO_CITA = 10001;
 
 export function generarSiguienteCodigoCita() {
   const existentes = obtenerCitasConsolidadasLocal()
-    .map(c => parseInt(String(c.codigo || '').replace(/\D/g, ''), 10))
+    .map(c => parseInt(String(c.citaId || '').replace(/\D/g, ''), 10))
     .filter(n => !isNaN(n) && n >= BASE_CODIGO_CITA);
   return String(existentes.length ? Math.max(...existentes) + 1 : BASE_CODIGO_CITA);
 }
@@ -183,42 +183,36 @@ export async function guardarCliente(clienteData) {
  * Guarda o actualiza una cita en la agenda oficial de Firestore.
  */
 export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot = {}) {
-  const esInvitado = citaData.tipoRegistro === 'invitado' || !uidTarget;
-  const docId = uidTarget || auth.currentUser?.uid || 'webuser';
+  const docId = uidTarget || 'webuser';
   const modalidad = normalizarModalidadCita(citaData.modalidad);
 
   let citaObj = {
     id: citaData.id,
     citaId: citaData.citaId || null,
     userId: docId,
-    tipoRegistro: esInvitado ? 'invitado' : 'registrado',
     servicio: citaData.servicio ?? '',
-    tema: citaData.tema || '',
     fecha: citaData.fecha || new Date().toISOString().slice(0, 10),
     hora: citaData.hora || '19:30',
     duracion: citaData.duracion || obtenerAjustesClientesLocal().duracionMin || 50,
     modalidad,
-    enlaceMeet: citaData.enlaceMeet || '',
-    enlaceMapa: citaData.enlaceMapa || '',
+    enlace: citaData.enlace || '',
     direccion: modalidad === 'Presencial' ? String(citaData.direccion || '').trim().slice(0, 240) : '',
     estado: citaData.estado || 'confirmada',
     confirmadaPorPaciente: Boolean(citaData.confirmadaPorPaciente),
     ...(citaData.confirmadoEn ? { confirmadoEn: citaData.confirmadoEn } : {}),
     origen: citaData.origen || 'consultorio',
-    honorarioPEN: parseFloat(citaData.honorarioPEN) > 0 ? parseFloat(citaData.honorarioPEN) : 0,
+    honorarioPEN: citaData.honorarioPEN === 0 || Number(citaData.honorarioPEN) > 0 ? Number(citaData.honorarioPEN) : undefined,
     notas: citaData.notas || '',
     pacienteNombre: pacienteSnapshot.nombre ? `${pacienteSnapshot.nombre} ${pacienteSnapshot.apellidos || ''}`.trim() : (citaData.pacienteNombre || 'Paciente'),
     pacienteEmail: pacienteSnapshot.email || citaData.pacienteEmail || '',
     pacienteCelular: pacienteSnapshot.celular || citaData.pacienteCelular || '',
-    idioma: pacienteSnapshot.idiomaPreferido || citaData.idioma || 'es',
-    creado: citaData.creado || new Date().toISOString(),
-    actualizado: new Date().toISOString()
+
   };
 
   citaObj = await guardarCitaFirestore(citaObj, citaData.solicitudId);
   const lista = obtenerCitasConsolidadasLocal();
   const idx = lista.findIndex(x => x.id === citaObj.id);
-  if (idx >= 0) lista[idx] = { ...lista[idx], ...citaObj };
+  if (idx >= 0) lista[idx] = citaObj;
   else lista.unshift(citaObj);
 
   panel.citas = lista;
@@ -232,7 +226,7 @@ export async function cambiarEstadoCitaCliente(_docId, citaId, estado) {
   const cita = lista.find(c => c.id === citaId);
   if (!cita) throw new Error('Cita no disponible.');
   await actualizarCitaFirestore(citaId, estado);
-  if (estado === 'descartada') panel.citas = lista.filter(c => c !== cita);
+  if (estado === 'cancelada') panel.citas = lista.filter(c => c !== cita);
   Object.assign(cita, { estado, activo: !['atendida', 'cancelada', 'descartada'].includes(estado) });
   await guardarCache();
   return cita;
@@ -361,8 +355,8 @@ export function sincronizarClientesDesdeFirestore(forzar = false) {
 export function exportarCitasCSV(citas = []) {
   const headers = ['Codigo', 'Tipo', 'Fecha', 'Hora', 'Paciente', 'Celular', 'Correo', 'Servicio', 'Modalidad', 'Estado', 'Monto S/'];
   const rows = citas.map(c => [
-    c.codigo || '',
-    c.tipoRegistro || 'registrado',
+    c.citaId || '',
+    c.userId === 'webuser' ? 'invitado' : 'registrado',
     c.fecha || '',
     c.hora || '',
     `"${(c.pacienteNombre || '').replace(/"/g, '""')}"`,

@@ -236,21 +236,12 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
               <label class="sn-label" for="crmRecAsunto">Asunto (opcional)</label>
               <input type="text" id="crmRecAsunto" class="sn-input" placeholder="Recordatorio de tu cita · Consultorio Psicológico América" />
             </div>
-            <div class="sn-form-group" id="crmTemaGrupo">
-              <label class="sn-label" for="crmRecTema">Tema (opcional)</label>
-              <input id="crmRecTema" class="sn-input" maxlength="100" placeholder="Ej. Seguimiento" />
+            <div class="sn-form-group" id="crmServicioGrupo">
+              <label class="sn-label" for="crmRecServicio">Servicio (opcional)</label>
+              <input id="crmRecServicio" class="sn-input" maxlength="100" placeholder="Ej. Seguimiento" />
             </div>
           </div>
           <fieldset id="crmHorario" class="cl-crm-send-grid">
-            <div class="sn-form-group cl-crm-full" id="crmServicioGrupo" hidden>
-              <label class="sn-label" for="crmRecServicio">Servicio</label>
-              <select id="crmRecServicio" class="sn-select">
-                <option value="">Sin especificar</option>
-                {especialidadesOpciones.map((r: string) => (
-                  <option value={r}>{r}</option>
-                ))}
-              </select>
-            </div>
             <div class="sn-form-group">
               <label class="sn-label" for="crmRecFecha">Fecha *</label>
               <input type="date" id="crmRecFecha" class="sn-input" value={hoyIso} required />
@@ -307,7 +298,7 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
         <strong id="crmPaciente"></strong>
         <span id="crmFechaCita"></span>
         <b id="crmHoraCita"></b>
-        <span id="crmTemaCita" hidden></span>
+        <span id="crmServicioCita" hidden></span>
         <span id="crmLugarCita"></span>
       </div>
       <p id="crmEstadoCorreo" role="status"></p>

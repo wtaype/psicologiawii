@@ -3,10 +3,9 @@ import { buildRuta, getCoreLang } from '@idioma';
 import { formatearHorarioLocal } from '@widev/fecha.js';
 import { wiPath } from '@widev/navegador.js';
 import { wiSpin } from '@widev/spin.js';
-import { getls, savels } from '@widev/storage.js';
 import { Capi } from '@widev/texto.js';
 
-const CACHE_HORAS = 5 / 60;
+
 
 export function initConfirmarCita() {
   const shell = document.getElementById('citasWizardShell');
@@ -59,7 +58,7 @@ export function initConfirmarCita() {
     el('ccModalidad').textContent = virtual ? t.virtual : t.presencial;
     el('ccDireccion').textContent = cita.direccion || '';
     el('ccDireccion').hidden = virtual || !cita.direccion;
-    const mapaUrl = !virtual && wiPath.https(cita.enlaceMapa);
+    const mapaUrl = !virtual && wiPath.https(cita.enlace);
     const mapaLink = el('ccMapaLink');
     if (mapaLink) {
       mapaLink.hidden = !mapaUrl;
@@ -71,7 +70,7 @@ export function initConfirmarCita() {
     estado.hidden = true;
     btn.hidden = cita.confirmada;
     el('ccConfirmada').hidden = !cita.confirmada;
-    const enlace = virtual && cita.confirmada && wiPath.https(cita.enlaceMeet);
+    const enlace = virtual && cita.confirmada && wiPath.https(cita.enlace);
     destino.hidden = !enlace;
     if (enlace) {
       destino.href = enlace;
@@ -80,15 +79,9 @@ export function initConfirmarCita() {
   }
 
   async function consultar(confirmar = false) {
-    const cacheKey = 'wi_cita_' + codigo;
-    if (!confirmar) {
-      const cached = getls(cacheKey);
-      if (cached && Date.now() < limiteCita(cached)) return mostrar(cached);
-    }
     if (confirmar) wiSpin(btn, true, t.cargando);
     try {
       const res = await consultarInvitacion(codigo, confirmar);
-      savels(cacheKey, { ...res, inicio: null }, CACHE_HORAS);
       mostrar(res);
     } catch (error) {
       el('ccSkeleton').hidden = true;

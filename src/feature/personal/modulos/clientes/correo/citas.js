@@ -15,8 +15,8 @@ export const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({
 export function generarPlantillaCita({
   cliente = '', citaId = '', idioma = 'es',
   fechaHora = '', fecha, hora, modalidad = 'Virtual Vía Google Meet',
-  enlaceMeet, enlaceMapa, direccion, linkConfirmacion, linkPortal, esNuevoAcceso, estadoCita,
-  asunto, recordatorio, precio, notaPaciente, tema,
+  enlace, direccion, linkConfirmacion, linkPortal, esNuevoAcceso, estadoCita,
+  asunto, recordatorio, precio, notaPaciente, servicio,
   plantillaPersonalizada = {}, negocio = {}
 } = {}) {
   const { correo: t, confirmacion: ficha } = getCoreLang(idioma).citas;
@@ -25,7 +25,7 @@ export function generarPlantillaCita({
   const confirmar = wiPath.https(linkConfirmacion, { local: true }) ||
     (estadoCita === 'pendiente' ? wiPath.https(linkPortal) : '');
   const virtual = /virtual|online|meet/i.test(modalidad);
-  const destino = wiPath.https(virtual ? enlaceMeet : enlaceMapa);
+  const destino = wiPath.https(enlace);
   const destinoTexto = virtual ? ficha.meet : ficha.mapa;
   const titulo = recordatorio ? t.recordatorio : confirmar ? t.solicitud : t.confirmada;
   const horario = fecha ? formatearHorarioLocal(fecha, hora, idioma) : { fecha: fechaHora };
@@ -58,7 +58,7 @@ export function generarPlantillaCita({
         <tr><td style="padding:13px 15px;line-height:1.45;">
           <strong style="font-size:18px;">${escapar(Capi(horario.fecha))}</strong><br>
           ${horario.hora ? `<strong style="font-size:18px;">${escapar(horario.hora)}</strong> · <small>${ficha.horaLima}</small><br>` : ''}
-          ${tema ? `<strong>Tema</strong> · ${escapar(tema)}<br>` : ''}
+          ${servicio ? `<strong>Servicio</strong> · ${escapar(servicio)}<br>` : ''}
           <strong>${virtual ? `${t.online} · ${ficha.virtual}` : ficha.presencial}</strong>
           ${!virtual && direccion ? `<br>${escapar(direccion)}` : ''}
         </td></tr>

@@ -132,6 +132,7 @@ const { especialidadesOpciones, hoyIso } = Astro.props;
               <div class="sn-form-group">
                 <label class="sn-label" for="ctProServicio">Especialidad / Servicio</label>
                 <select id="ctProServicio" class="sn-select">
+                  <option value="">Sin especificar</option>
                   {especialidadesOpciones.map((r: string) => (
                     <option value={r}>{r}</option>
                   ))}
