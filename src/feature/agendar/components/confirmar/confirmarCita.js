@@ -3,7 +3,10 @@ import { buildRuta, getCoreLang } from '@idioma';
 import { formatearHorarioLocal } from '@widev/fecha.js';
 import { wiPath } from '@widev/navegador.js';
 import { wiSpin } from '@widev/spin.js';
+import { getls, savels } from '@widev/storage.js';
 import { Capi } from '@widev/texto.js';
+
+const CACHE_HORAS = 5 / 60;
 
 export function initConfirmarCita() {
   const shell = document.getElementById('citasWizardShell');
@@ -31,6 +34,7 @@ export function initConfirmarCita() {
   });
 
   function cerrarFicha() {
+    el('ccSkeleton').hidden = true;
     for (const id of ['ccDetalles', 'ccPreparacion', 'ccConfirmada', 'citasConfirmBtn', 'ccDestino']) el(id).hidden = true;
     destino.removeAttribute('href');
     el('ccMapaLink').removeAttribute('href');
@@ -40,6 +44,7 @@ export function initConfirmarCita() {
   }
 
   function mostrar(cita) {
+    el('ccSkeleton').hidden = true;
     clearTimeout(temporizador);
     const restante = limiteCita(cita) - Date.now();
     if (restante <= 0) return cerrarFicha();
@@ -75,10 +80,18 @@ export function initConfirmarCita() {
   }
 
   async function consultar(confirmar = false) {
+    const cacheKey = 'wi_cita_' + codigo;
+    if (!confirmar) {
+      const cached = getls(cacheKey);
+      if (cached && Date.now() < limiteCita(cached)) return mostrar(cached);
+    }
     if (confirmar) wiSpin(btn, true, t.cargando);
     try {
-      mostrar(await consultarInvitacion(codigo, confirmar));
+      const res = await consultarInvitacion(codigo, confirmar);
+      savels(cacheKey, { ...res, inicio: null }, CACHE_HORAS);
+      mostrar(res);
     } catch (error) {
+      el('ccSkeleton').hidden = true;
       const invalida = ['permission-denied', 'not-found'].includes(error.code) || error.message === 'citaNoDisponible';
       if (invalida) return cerrarFicha();
       estado.textContent = t.error;

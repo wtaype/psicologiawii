@@ -1,5 +1,6 @@
 import { auth, getDb } from '@servicios/firebase.js';
 import { wiRateLimit } from '@widev/ratelimit.js';
+import { getls, removels, savels } from '@widev/storage.js';
 import { collection, doc, getDocFromServer, getDocs, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 const idValido = /^[a-z0-9]{7}$/;
@@ -84,12 +85,17 @@ export async function solicitarCitaWeb(datos) {
 
 export async function consultarOcupadas(fecha) {
   if (!fechaValida(fecha)) return [];
+  const cacheKey = 'wi_ocupadas_' + fecha;
+  const cached = getls(cacheKey);
+  if (Array.isArray(cached)) return cached;
   const db = await dbActual();
   const snap = await getDocs(query(collection(db, 'citas'), where('fecha', '==', fecha), where('activo', '==', true)));
-  return snap.docs
+  const lista = snap.docs
     .map(d => d.data())
     .filter(d => d.hora && d.estado !== 'descartada')
     .map(d => ({ hora: d.hora, duracion: Number(d.duracion || 50) }));
+  savels(cacheKey, lista, 5 / 60);
+  return lista;
 }
 
 export async function listarSolicitudes() {
@@ -168,6 +174,7 @@ export async function guardarCitaFirestore(cita, solicitudId) {
     };
 
     tx.set(ref, oficial);
+    removels('wi_ocupadas_' + cita.fecha);
     return paraPanel(ref.id, oficial, confirmo);
   });
 }
@@ -180,6 +187,7 @@ export async function actualizarCitaFirestore(id, estado) {
     if (!cita || (!cita.activo && estado !== 'descartada')) throw new Error('citaNoDisponible');
     const activo = !['descartada', 'atendida', 'cancelada'].includes(estado);
     tx.update(ref, { estado, activo, actualizado: serverTimestamp() });
+    if (cita.fecha) removels('wi_ocupadas_' + cita.fecha);
   });
 }
 

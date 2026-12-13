@@ -59,4 +59,26 @@
   #ccNombre { grid-column: 1 / -1; }
   .cc-resumen, .cc-psicologa { margin-top: 0; }
   .cc-tarjeta > .cc-accion { width: fit-content; min-width: 12rem; }
+  .cc-sk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+  .cc-sk-btn { width: 12rem; }
 }
+
+/* Skeleton de carga */
+.cc-skeleton { margin-top: 8px; display: grid; gap: 14px; }
+.cc-sk-grid { display: grid; gap: 14px 1.5rem; }
+.cc-sk-box { padding: 14px; border-radius: var(--r_l); background: var(--mbg); display: grid; gap: 10px; }
+.cc-sk-doc { display: flex; align-items: center; gap: 12px; }
+.cc-sk-doc-lines { flex: 1; display: grid; gap: 8px; }
+.cc-sk-avatar { width: 48px; height: 48px; border-radius: var(--r_l); flex: none; }
+.cc-sk-line { height: 14px; border-radius: 999px; }
+.cc-sk-sub { width: 42%; height: 13px; }
+.cc-sk-lg { width: 72%; height: 18px; }
+.cc-sk-md { width: 52%; }
+.cc-sk-sm { width: 36%; height: 12px; }
+.cc-sk-btn { height: 46px; border-radius: var(--r_m); width: 100%; }
+.cc-sk-line, .cc-sk-avatar, .cc-sk-btn {
+  background: linear-gradient(90deg, var(--brd) 25%, var(--mbg) 50%, var(--brd) 75%);
+  background-size: 200% 100%;
+  animation: ccShimmer 1.3s ease-in-out infinite;
+}
+@keyframes ccShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }

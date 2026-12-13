@@ -16,7 +16,26 @@ const t = getCoreLang(idioma).citas.confirmacion;
 <div class="cc-view" id="ccConfirmView">
   <div class="cc-tarjeta" aria-labelledby="ccTitulo">
     <h1 id="ccTitulo">{t.titulo}</h1>
-    <p id="ccEstado" class="cc-secundario" role="status">{t.cargando}</p>
+    <p id="ccEstado" class="cc-secundario" role="status" hidden>{t.cargando}</p>
+
+    <div id="ccSkeleton" class="cc-skeleton" aria-hidden="true">
+      <div class="cc-sk-line cc-sk-sub"></div>
+      <div class="cc-sk-grid">
+        <div class="cc-sk-box">
+          <div class="cc-sk-line cc-sk-lg"></div>
+          <div class="cc-sk-line cc-sk-md"></div>
+          <div class="cc-sk-line cc-sk-sm"></div>
+        </div>
+        <div class="cc-sk-doc">
+          <div class="cc-sk-avatar"></div>
+          <div class="cc-sk-doc-lines">
+            <div class="cc-sk-line cc-sk-sm"></div>
+            <div class="cc-sk-line cc-sk-md"></div>
+          </div>
+        </div>
+      </div>
+      <div class="cc-sk-btn"></div>
+    </div>
 
     <div id="ccAyuda" hidden>
       <a class="cc-accion" href={`https://wa.me/${datosNegocio.whatsappLimpio}`} target="_blank" rel="noopener noreferrer">{t.contactar}</a>
