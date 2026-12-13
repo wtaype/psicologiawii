@@ -131,7 +131,17 @@
   font-size: 12px;
 }
 
+.pf-card .sn-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+#formPfDatos .sn-form-row { margin-bottom: 14px; }
+.pf-id-header { flex-wrap: wrap; gap: 8px; }
+.pf-id-card { overflow-wrap: anywhere; }
+.pf-id-meta-row > :last-child { text-align: right; }
 .pf-id-meta-row {
+  gap: 12px;
   display: flex;
   justify-content: space-between;
   color: var(--tx, #0f2735);
@@ -160,7 +170,7 @@
 /* Responsive */
 @media (max-width: 992px) {
   .pf-split-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .pf-id-wrap {
     position: static;

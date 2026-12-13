@@ -17,7 +17,7 @@ const { esActivo = false } = Astro.props;
   <div class="ps-section-header">
     <div class="ps-section-title-wrap">
       <h1 class="ps-section-title">
-        <i class="fa-solid fa-users sn-header-icon" style="color: var(--brand-primary, var(--mco, #104356));"></i>
+        <i class="fa-solid fa-users sn-header-icon"></i>
         Equipo de Trabajo & Colaboradores
       </h1>
       <p class="ps-section-sub">
@@ -86,7 +86,7 @@ const { esActivo = false } = Astro.props;
         <h3 class="cl-modal-title">
           <i class="fa-solid fa-user-plus sn-title-icon"></i> Registrar Colaborador en el Negocio
         </h3>
-        <button type="button" class="cl-modal-close" id="btnPeModalClose">
+        <button type="button" class="cl-modal-close" id="btnPeModalClose" aria-label="Cerrar registro">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
@@ -150,10 +150,10 @@ const { esActivo = false } = Astro.props;
 
   <!-- MODAL: EDITAR COLABORADOR & CONTROL DE ESTADO -->
   <div class="cl-modal-overlay" id="peModalEditarOverlay">
-    <div class="cl-modal pe-modal-editar">
+    <div class="cl-modal">
       <div class="cl-modal-head">
         <h3 class="cl-modal-title">
-          <i class="fa-solid fa-user-pen sn-title-icon" style="color: var(--brand-primary, #104356);"></i>
+          <i class="fa-solid fa-user-pen sn-title-icon"></i>
           Editar Colaborador
         </h3>
         <button type="button" class="cl-modal-close" id="btnPeEditClose" aria-label="Cerrar modal">
@@ -236,9 +236,9 @@ const { esActivo = false } = Astro.props;
         </div>
 
         <div class="cl-modal-row">
-          <div class="sn-form-group" style="width: 100%;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-              <label class="sn-label" for="peEditFechaIngreso" style="margin-bottom:0;">Fecha de Ingreso</label>
+          <div class="sn-form-group">
+            <div class="pe-fecha-label">
+              <label class="sn-label" for="peEditFechaIngreso">Fecha de Ingreso</label>
               <span class="pe-antiguedad-badge" id="peEditAntiguedadBadge">Indica fecha</span>
             </div>
             <input type="date" id="peEditFechaIngreso" class="sn-input" />
