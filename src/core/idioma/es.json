@@ -86,7 +86,7 @@
       "desc": "Artículos de psicología clínica basados en evidencia sobre ansiedad, terapia de pareja, crianza y bienestar emocional.",
       "keywords": "blog psicología clínica, guías ansiedad, terapia de pareja, salud mental Lima"
     },
-    "citas": {
+    "agendar": {
       "titulo": "Agendar Cita Psicológica",
       "desc": "Agenda tu sesión psicológica presencial en Villa El Salvador, Lima u online por Google Meet de forma rápida y confidencial.",
       "keywords": "agendar cita psicólogo, consulta psicológica online, psicóloga Villa El Salvador, terapia Meet"
@@ -184,7 +184,14 @@
     "btnNew": "Agendar otra cita",
     "seleccionarConsulta": "Selecciona una consulta…",
     "seleccionarHorario": "Selecciona una fecha y horario disponible.",
+    "esperaSolicitud": "Ya recibimos tu solicitud. Espera 30 segundos antes de enviar otra.",
+    "datosInvalidos": "Revisa el nombre, el correo y el teléfono antes de enviar la solicitud.",
     "confirmacion": {
+      "contactar": "Contactar por WhatsApp",
+      "agendarOtra": "Agendar otra cita",
+      "accesoInvalido": "Cita no disponible. Revisa el enlace o comunícate con el consultorio.",
+      "detallePendiente": "Revisa los datos y confirma tu asistencia.",
+      "detalleConfirmada": "Aquí tienes los detalles de tu cita confirmada.",
       "titulo": "Tu cita",
       "confirmar": "Confirmar cita",
       "enviando": "Confirmando…",
@@ -204,6 +211,9 @@
       "meet": "Abrir Google Meet"
     },
     "correo": {
+      "gracias": "Gracias por tu visita",
+      "invitacionPortal": "Gracias por confiar en nuestro equipo. Si deseas agendar tu próxima cita, puedes crear tu cuenta o ingresar al portal cuando quieras.",
+      "abrirPortal": "Ir al portal",
       "recordatorio": "Recordatorio de tu cita",
       "solicitud": "Confirma tu asistencia",
       "confirmada": "Tu cita está confirmada",

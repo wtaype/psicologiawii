@@ -175,7 +175,7 @@ export default defineConfig({
       serialize(item) {
         item.lastmod = new Date().toISOString().split('T')[0];
         const p = new URL(item.url).pathname.replace(/\/$/, '') || '/';
-        const pri = p === '/' || p === '/en' ? 1.0 : ['/citas', '/blog', '/acerca', '/contacto', '/redes'].some((x) => p.includes(x)) ? 0.8 : 0.6;
+        const pri = p === '/' || p === '/en' ? 1.0 : ['/agendar', '/blog', '/acerca', '/contacto', '/redes'].some((x) => p.includes(x)) ? 0.8 : 0.6;
         const freq = pri === 1.0 ? 'daily' : pri === 0.8 ? 'weekly' : 'monthly';
         return Object.assign(item, { priority: pri, changefreq: freq });
       }

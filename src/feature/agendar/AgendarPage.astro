@@ -1,10 +1,8 @@
 ---
-// src/feature/citas/CitasPage.astro
-// Flujo directo /citas en 2 columnas (.conwii 85vw), wiSelect premium, chips Sáb/Dom y ficha de especialista
 import { datosNegocio } from '@/negocio.js';
 import { getCoreLang, resolverTextoLang } from '@idioma';
 import ConfirmarCita from './components/confirmar/ConfirmarCita.astro';
-import citasCss from './citas.css?inline';
+import citasCss from './agendar.css?inline';
 
 interface Props {
   idioma?: string;
@@ -99,10 +97,13 @@ const t = {
   data-confirmed={t.confirmed}
   data-search-srv={t.searchSrv}
   data-consulta={tCitas.seleccionarConsulta}
-  data-horario={tCitas.seleccionarHorario}
+  data-datos-invalidos={tCitas.datosInvalidos}
+  data-seleccionar-horario={tCitas.seleccionarHorario}
+  data-espera-solicitud={tCitas.esperaSolicitud}
+  data-error-solicitud={tCitas.confirmacion.error}
 >
   <script is:inline>
-    if (new URLSearchParams(location.search).has('cita') || /^#confirmar=/.test(location.hash)) {
+    if (new URLSearchParams(location.search).has('cita')) {
       document.getElementById('citasWizardShell')?.setAttribute('data-vista-cita', '');
     }
   </script>
@@ -124,13 +125,13 @@ const t = {
     <!-- COLUMNA IZQUIERDA: FORMULARIO DIRECTO SIN TABS -->
     <div class="citas-card">
       <form id="formCitasDirecto" novalidate>
-        <input type="text" name="website" id="citasWebsiteTrap" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true" />
+        <input type="text" name="website" id="citasWebsiteTrap" tabindex="-1" autocomplete="off" aria-hidden="true" hidden />
 
         <h2 class="citas-block-title">
           <i class="fa-solid fa-calendar-days"></i> {t.sec1}
         </h2>
 
-        <div class="citas-form-grid" style="margin-bottom: 1.5rem;">
+        <div class="citas-horario citas-form-grid">
           <div class="citas-field is-full">
             <label for="citasServicioSelect">{t.lblServicio}</label>
             <select id="citasServicioSelect" name="servicio" class="citas-select" required>
@@ -198,7 +199,7 @@ const t = {
           <i class="fa-solid fa-user-check"></i> {t.sec2}
         </h2>
 
-        <div class="citas-auth-pill" id="citasAuthPill" style="display:none;">
+        <div class="citas-auth-pill" id="citasAuthPill" hidden>
           <i class="fa-solid fa-circle-check"></i>
           <span>{t.authMsg}</span>
         </div>
@@ -206,25 +207,25 @@ const t = {
         <div class="citas-form-grid">
           <div class="citas-field is-full">
             <label for="citasNombre">{t.lblNombre}</label>
-            <input type="text" id="citasNombre" name="nombre" class="citas-input" required placeholder={t.phNombre} />
+            <input type="text" id="citasNombre" name="nombre" maxlength="160" class="citas-input" required placeholder={t.phNombre} />
           </div>
 
           <div class="citas-field">
             <label for="citasEmail">{t.lblEmail}</label>
-            <input type="email" id="citasEmail" name="email" class="citas-input" required placeholder={t.phEmail} />
+            <input type="email" id="citasEmail" name="email" maxlength="254" class="citas-input" required placeholder={t.phEmail} />
           </div>
 
           <div class="citas-field">
             <label for="citasTelefono">{t.lblTel}</label>
-            <input type="tel" id="citasTelefono" name="telefono" class="citas-input" required placeholder={t.phTel} />
+            <input type="tel" id="citasTelefono" name="telefono" maxlength="35" class="citas-input" required placeholder={t.phTel} />
           </div>
 
           <div class="citas-field is-full">
             <label for="citasMensaje">{t.lblMensaje}</label>
-            <textarea id="citasMensaje" name="motivo" rows="3" class="citas-textarea" placeholder={t.phMensaje}></textarea>
+            <textarea id="citasMensaje" name="motivo" maxlength="800" rows="3" class="citas-textarea" placeholder={t.phMensaje}></textarea>
           </div>
 
-          <div class="citas-field is-full" style="margin-top: 0.35rem;">
+          <div class="citas-motivo citas-field is-full">
             <button type="submit" id="citasBtnEnviar" class="citas-submit-btn">
               <i class="fa-solid fa-paper-plane"></i>
               <span>{t.btnEnviar}</span>
@@ -235,21 +236,21 @@ const t = {
 
       <!-- TARJETA CONFIRMACIÓN -->
       <div class="citas-success-card" id="citasSuccessBox">
-        <div style="width:64px;height:64px;border-radius:50%;background:rgba(22,163,74,0.14);color:#16a34a;display:grid;place-items:center;font-size:1.9rem;margin:0 auto 0.9rem;">
+        <div class="citas-icono-ok">
           <i class="fa-solid fa-calendar-check"></i>
         </div>
-        <h2 style="font-family:var(--ff_O);font-size:1.5rem;font-weight:800;margin:0 0 0.45rem;color:var(--text-bright, var(--tx));">{t.okTitle}</h2>
-        <p style="font-size:0.92rem;color:var(--tx2);max-width:520px;margin:0 auto 0.75rem;">{t.okDesc}</p>
+        <h2 class="citas-titulo-ok">{t.okTitle}</h2>
+        <p class="citas-descripcion-ok">{t.okDesc}</p>
         <div class="citas-code-badge" id="citasConfirmCodigo">CITA-0000</div>
 
-        <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;margin-top:0.5rem;">
-          <a href="#" id="citasBtnWsConfirm" target="_blank" rel="noopener noreferrer" class="citas-submit-btn" style="width:auto;background:#25d366;box-shadow:none;padding:0.72rem 1.3rem;">
+        <div class="citas-acciones-ok">
+          <a href="#" id="citasBtnWsConfirm" target="_blank" rel="noopener noreferrer" class="citas-ws citas-submit-btn">
             <i class="fa-brands fa-whatsapp"></i> {t.btnWs}
           </a>
-          <button type="button" onclick="window.print()" class="citas-day-chip" style="padding:0.72rem 1.2rem;font-size:0.86rem;">
+          <button type="button" onclick="window.print()" class="citas-accion-ok citas-day-chip">
             <i class="fa-solid fa-print"></i> {t.btnPrint}
           </button>
-          <button type="button" id="citasBtnNueva" class="citas-day-chip" style="padding:0.72rem 1.2rem;font-size:0.86rem;">
+          <button type="button" id="citasBtnNueva" class="citas-accion-ok citas-day-chip">
             <i class="fa-solid fa-rotate-right"></i> {t.btnNew}
           </button>
         </div>
@@ -264,7 +265,7 @@ const t = {
           <div class="citas-esp-photo-wrap">
             <img src={fotoPsicologa} alt={datosNegocio.especialista} width="92" height="92" class="citas-esp-photo" />
             <span class="citas-esp-online">
-              <i class="fa-solid fa-circle" style="font-size:5px;"></i> {t.disponible}
+              <i class="citas-punto fa-solid fa-circle"></i> {t.disponible}
             </span>
           </div>
           <div>
@@ -278,7 +279,7 @@ const t = {
         <p class="citas-esp-bio">{bioPsicologa}</p>
         <div class="citas-esp-chips">
           {t.espChips.map((chip: string) => (
-            <span class="citas-esp-chip"><i class="fa-solid fa-check" style="color:#10b981;margin-right:4px;"></i>{chip}</span>
+            <span class="citas-esp-chip"><i class="citas-check fa-solid fa-check"></i>{chip}</span>
           ))}
         </div>
       </article>
@@ -286,14 +287,14 @@ const t = {
       <!-- PROGRESO EN VIVO -->
       <div class="citas-card citas-progress-card">
         <div class="citas-prog-header">
-          <h2 class="citas-block-title" style="margin:0;padding:0;border:none;">
+          <h2 class="citas-progreso-titulo citas-block-title">
             <i class="fa-solid fa-list-check"></i> {t.progTitle}
           </h2>
           <span class="citas-prog-pct" id="citasProgPct">50%</span>
         </div>
 
         <div class="citas-prog-track">
-          <div class="citas-prog-fill" id="citasProgFill" style="width:50%;"></div>
+          <div class="citas-prog-fill" id="citasProgFill" data-pct="50"></div>
         </div>
 
         <div class="citas-steps-live">
@@ -302,7 +303,7 @@ const t = {
             <div class="citas-live-info">
               <small>{t.step1}</small>
               <strong id="liveValServicio">{consultaDefault.nombre}</strong>
-              <span id="liveValModalidad" style="font-size:0.76rem;color:var(--tx2);">{t.modMeet}</span>
+              <span id="liveValModalidad" class="citas-modalidad-live">{t.modMeet}</span>
             </div>
           </div>
 
@@ -332,8 +333,8 @@ const t = {
         </div>
 
         <div class="citas-trust-box">
-          <div><i class="fa-solid fa-lock" style="color:#10b981;margin-right:6px;"></i> {t.trustPriv}</div>
-          <div><i class="fa-solid fa-phone" style="color:var(--mco);margin-right:6px;"></i> {datosNegocio.telefonoMostrado} · {datosNegocio.email}</div>
+          <div><i class="citas-privacidad fa-solid fa-lock"></i> {t.trustPriv}</div>
+          <div><i class="citas-contacto fa-solid fa-phone"></i> {datosNegocio.telefonoMostrado} · {datosNegocio.email}</div>
         </div>
       </div>
     </aside>
@@ -343,6 +344,7 @@ const t = {
 
 <script>
   import { wiSelect } from '@widev/wiselect.js';
+  import { consultarOcupadas, inicioValido, solicitarCitaWeb } from './citas.js';
   import { initConfirmarCita } from './components/confirmar/confirmarCita.js';
 
   function initCitasDirecto() {
@@ -404,7 +406,7 @@ const t = {
         if (u && (u.uid || u.email)) {
           userSmile = u;
           const pill = document.getElementById('citasAuthPill');
-          if (pill && u.uid) pill.style.display = 'flex';
+          if (pill && u.uid) pill.hidden = false;
           if (nomInp && !nomInp.value) nomInp.value = `${u.nombre || ''} ${u.apellidos || ''}`.trim() || (u.usuario || '');
           if (mailInp && !mailInp.value && u.email) mailInp.value = u.email;
           if (telInp && !telInp.value && (u.celular || u.telefono)) telInp.value = u.celular || u.telefono;
@@ -453,39 +455,32 @@ const t = {
 
       const pct = enviado ? 100 : (25 + (hasFechaHora ? 25 : 0) + (hasDatos ? 25 : 0));
       if (pctEl) pctEl.textContent = `${pct}%`;
-      if (fillEl) (fillEl as HTMLElement).style.width = `${pct}%`;
+      if (fillEl) fillEl.dataset.pct = String(pct);
     }
 
-    async function cargarDisponibilidad(fecha: string) {
-      if (!fecha) return;
-      let ocupadas: string[] = [];
-      try {
-        const r = await fetch(`/api/public/citas?fecha=${encodeURIComponent(fecha)}`);
-        if (r.ok) {
-          const out = await r.json();
-          if (Array.isArray(out?.ocupadas)) ocupadas = out.ocupadas;
-        }
-      } catch {}
+    const horas = Array.from(shell.querySelectorAll<HTMLButtonElement>('.citas-hour-btn'));
+    const minutos = (hh: string) => Number(hh.slice(0, 2)) * 60 + Number(hh.slice(3));
 
-      const btns = Array.from(shell.querySelectorAll('.citas-hour-btn')) as HTMLButtonElement[];
-      let valid = false;
-      btns.forEach(b => {
-        const hr = b.dataset.hour || '';
-        const taken = ocupadas.includes(hr);
-        b.disabled = taken;
-        if (taken && b.classList.contains('is-selected')) b.classList.remove('is-selected');
-        if (!taken && hr === horaInp.value) valid = true;
-      });
-      if (!valid) {
-        const firstFree = btns.find(b => !b.disabled);
-        btns.forEach(b => b.classList.remove('is-selected'));
-        if (firstFree) {
-          firstFree.classList.add('is-selected');
-          horaInp.value = firstFree.dataset.hour || '';
-        } else {
-          horaInp.value = '';
-        }
+    async function cargarDisponibilidad(fecha: string) {
+      horas.forEach(b => b.disabled = true);
+      if (!fecha) return;
+      const ocupadas = await consultarOcupadas(fecha).catch(() => null);
+      if (fecha !== fechaInp.value) return;
+      if (!ocupadas) {
+        horaInp.value = '';
+        alert(shell.dataset.errorSolicitud);
+        return;
       }
+      for (const b of horas) {
+        const hr = b.dataset.hour || '';
+        const inicio = minutos(hr);
+        b.disabled = !inicioValido(fecha, hr) || ocupadas.some(h =>
+          inicio < minutos(h.hora) + h.duracion && minutos(h.hora) < inicio + 50);
+      }
+      const libres = horas.filter(b => !b.disabled);
+      const elegida = libres.find(b => b.dataset.hour === horaInp.value) || libres[0];
+      horaInp.value = elegida?.dataset.hour || '';
+      horas.forEach(b => b.classList.toggle('is-selected', b === elegida));
       actualizarProgresoEnVivo();
     }
 
@@ -516,10 +511,10 @@ const t = {
       });
     });
 
-    shell.querySelectorAll('.citas-hour-btn').forEach((btn: any) => {
+    horas.forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.disabled) return;
-        shell.querySelectorAll('.citas-hour-btn').forEach(b => b.classList.remove('is-selected'));
+        horas.forEach(b => b.classList.remove('is-selected'));
         btn.classList.add('is-selected');
         horaInp.value = btn.dataset.hour || '';
         actualizarProgresoEnVivo();
@@ -536,8 +531,14 @@ const t = {
         form.reportValidity();
         return;
       }
-      if (!fechaInp?.value || !horaInp?.value) {
-        alert(shell.dataset.horario);
+      const trap = (document.getElementById('citasWebsiteTrap') as HTMLInputElement)?.value || '';
+      if (trap || btnEnviar?.disabled) return;
+      if (!nomInp.value.trim() || !telInp.value.trim()) {
+        alert(shell.dataset.datosInvalidos);
+        return;
+      }
+      if (!fechaInp.value || !horas.some(b => !b.disabled && b.dataset.hour === horaInp.value)) {
+        alert(shell.dataset.seleccionarHorario);
         return;
       }
 
@@ -546,9 +547,7 @@ const t = {
         btnEnviar.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${shell.dataset.sending || 'Enviando...'}</span>`;
       }
 
-      const trap = (document.getElementById('citasWebsiteTrap') as HTMLInputElement)?.value || '';
       const opt = srvSelect?.selectedOptions?.[0];
-      const servicioId = srvSelect?.value || '';
       const servicioNombre = opt?.dataset?.nombre || opt?.textContent || 'Consulta de Psicología';
       const modalidad = modInp?.value || 'Virtual Vía Google Meet';
       const fecha = fechaInp.value;
@@ -558,77 +557,16 @@ const t = {
       const telefono = telInp.value.trim();
       const motivo = motInp.value.trim();
 
-      let codigoFinal = `CITA-${fecha.replace(/-/g, '').slice(2)}-${Math.floor(1000 + Math.random() * 9000)}`;
-      let clienteUid = '';
-
-      if (userSmile?.uid) {
-        try {
-          const [{ auth, getDb }, { doc, setDoc, serverTimestamp }] = await Promise.all([
-            import('@servicios/firebase.js'),
-            import('firebase/firestore')
-          ]);
-          const db = await getDb();
-          if (auth?.currentUser?.uid === userSmile.uid && db) {
-            clienteUid = auth.currentUser.uid;
-            const citaId = `cita_${Date.now()}`;
-            await setDoc(doc(db, 'cliente', clienteUid), {
-              citas: {
-                [citaId]: {
-                  id: citaId,
-                  codigo: codigoFinal,
-                  servicio: servicioNombre,
-                  honorarioPEN: 0,
-                  fecha,
-                  hora,
-                  modalidad,
-                  enlaceMeet: '',
-                  notas: motivo,
-                  estado: 'pendiente',
-                  origen: 'web-citas',
-                  confirmadaPorPaciente: true,
-                  pacienteNombre: nombre,
-                  pacienteEmail: email,
-                  pacienteCelular: telefono,
-                  creado: new Date().toISOString(),
-                  actualizado: new Date().toISOString()
-                }
-              },
-              actualizado: serverTimestamp()
-            }, { merge: true });
-          }
-        } catch {}
-      }
-
+      let codigoFinal: string;
       try {
-        const resD1 = await fetch('/api/public/citas', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            servicioId,
-            servicioNombre,
-            modalidad,
-            fechaCita: fecha,
-            horaCita: hora,
-            nombre,
-            email,
-            telefono,
-            motivo,
-            clienteUid,
-            website: trap
-          })
-        });
-        const outD1 = await resD1.json().catch(() => ({}));
-        if (resD1.ok && outD1?.codigo) {
-          codigoFinal = outD1.codigo;
-        } else if (!resD1.ok && outD1?.error) {
-          alert(outD1.error);
-          if (btnEnviar) {
-            btnEnviar.disabled = false;
-            btnEnviar.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>${shell.dataset.btnTxt || 'Confirmar y Enviar Cita'}</span>`;
-          }
-          return;
-        }
-      } catch {}
+        const cita = await solicitarCitaWeb({ servicioNombre, modalidad, fechaCita: fecha, horaCita: hora, nombre, email, telefono, motivo });
+        codigoFinal = cita.codigo;
+      } catch (error) {
+        const tipo = error instanceof Error ? error.message : '';
+        alert(shell.dataset[tipo] || shell.dataset.errorSolicitud);
+        if (btnEnviar) { btnEnviar.disabled = false; btnEnviar.textContent = shell.dataset.btnTxt || ""; }
+        return;
+      }
 
       fetch(workerUrl, {
         method: 'POST',
@@ -668,7 +606,7 @@ const t = {
         btnWs.href = `https://wa.me/${wsNum}?text=${msgWs}`;
       }
 
-      form.style.display = 'none';
+      form.hidden = true;
       successBox.classList.add('is-visible');
       if (btnEnviar) {
         btnEnviar.disabled = false;
@@ -679,7 +617,7 @@ const t = {
     document.getElementById('citasBtnNueva')?.addEventListener('click', () => {
       enviado = false;
       motInp.value = '';
-      form.style.display = 'block';
+      form.hidden = false;
       successBox.classList.remove('is-visible');
       cargarDisponibilidad(fechaInp.value);
     });

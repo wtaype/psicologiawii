@@ -44,6 +44,7 @@ export const wiAuth = {
 
   logout(keep = []) {
     try {
+      sessionStorage.removeItem('wi_panel_pacientes:' + this.user?.uid);
       localStorage.removeItem('wi_theme_cliente');
     } catch {}
     removels.except(['wiTema', 'cookiesPrivacidad', 'wiSmart', ...keep]);

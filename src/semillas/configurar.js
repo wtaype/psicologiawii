@@ -20,7 +20,7 @@ export const configurarSistema = {
   navegacion: [
     { id: 'hero',      label: { es: 'Inicio',    en: 'Home' },     href: '#hero',      icono: 'fa-solid fa-house',          color: 'color-brand-blue' },
     { id: 'servicios', label: { es: 'Servicios', en: 'Services' }, href: '#servicios', icono: 'fa-solid fa-brain',          color: 'color-primary' },
-    { id: 'citas',     label: { es: 'Agendar',   en: 'Book' },     href: '/citas',     icono: 'fa-solid fa-calendar-check', color: 'color-primary', pin: true },
+    { id: 'agendar',   label: { es: 'Agendar',   en: 'Book' },     href: '/agendar',   icono: 'fa-solid fa-calendar-check', color: 'color-primary', pin: true },
     { id: 'blog',      label: { es: 'Blog',      en: 'Blog' },     href: '#blog',      icono: 'fa-solid fa-newspaper',      color: 'color-primary' },
     { id: 'wsp',       label: { es: 'WhatsApp',  en: 'WhatsApp' }, tipo: 'whatsapp',  icono: 'fa-brands fa-whatsapp',      color: 'color-emerald' }
   ],

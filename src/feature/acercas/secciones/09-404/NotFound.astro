@@ -18,7 +18,7 @@ const t = getFeatureLang(locales, idioma);
 
 const emojis = ['😊', '🌿', '🌸', '☀️', '💙'];
 const rutaInicio = buildRuta('/', idioma);
-const rutaCitas = buildRuta('/citas', idioma);
+const rutaCitas = buildRuta('/agendar', idioma);
 const enLinks = (enDict.links || []).map((item) => ({
   ...item,
   href: buildRuta(item.ruta, 'en')
@@ -42,7 +42,7 @@ const enLinks = (enDict.links || []).map((item) => ({
     tips: enDict.tips,
     links: enLinks,
     rutaInicio: buildRuta('/', 'en'),
-    rutaCitas: buildRuta('/citas', 'en')
+    rutaCitas: buildRuta('/agendar', 'en')
   })}
   data-tips={JSON.stringify(t.tips || [])}
   data-emojis={JSON.stringify(emojis)}

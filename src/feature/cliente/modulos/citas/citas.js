@@ -2,6 +2,7 @@
 // Controlador Real del Portal Principal del Paciente (Citas + Cambio de Clave + Link Meet)
 
 import { Saludar } from '@widev/saludo.js';
+import { getCoreLang } from '@idioma';
 import { getls } from '@widev/storage.js';
 import { Notificacion } from '@widev/mensajes.js';
 import { wiSpin } from '@widev/spin.js';
@@ -98,7 +99,8 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
         Notificacion('Solicitud de cita enviada. Queda en espera de confirmación.', 'success', 3500);
         await renderizarCitasReales(true);
       } catch (err) {
-        Notificacion(err?.message || 'No se pudo enviar tu solicitud.', 'error', 3000);
+        const t = getCoreLang(document.documentElement.lang || 'es').citas;
+        Notificacion(t[err?.message] || t.confirmacion.error, 'error', 3000);
       } finally {
         if (wiSpin) wiSpin(btn, false);
       }
@@ -110,7 +112,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
     ? new URLSearchParams(window.location.search).get('confirmar')
     : '';
 
-  // 4. Renderizar Datos Reales desde `cliente/{uid}`
+  // 4. Renderizar Datos Reales desde `citas`
   async function renderizarCitasReales(forzar = false) {
     if (!uid) return;
     const portal = await cargarPortalCliente(uid, forzar);
@@ -225,24 +227,7 @@ export async function inicializarCitasCliente(cambiarModuloFn) {
       if (!uid || !citaEnFocus?.id) return;
       if (wiSpin) wiSpin(btnConfirmar, true, 'Confirmando...');
       try {
-        await confirmarCitaPaciente(uid, citaEnFocus.id, citaEnFocus);
-        const workerCorreo = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com').trim().replace(/\/+$/, '');
-        fetch(workerCorreo, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            tipo: 'confirmacion-cita',
-            app: 'Consultorio Psicológico América',
-            nombre: citaEnFocus.pacienteNombre || 'Paciente',
-            correo: citaEnFocus.pacienteEmail || '',
-            asunto: `Cita #${citaEnFocus.codigo || ''} Confirmada por Paciente`,
-            servicio: citaEnFocus.servicio || 'Sesión Psicológica',
-            fecha: citaEnFocus.fecha || '',
-            hora: citaEnFocus.hora || '',
-            modalidad: citaEnFocus.modalidad || 'Virtual',
-            mensaje: `${citaEnFocus.pacienteNombre || 'El paciente'} confirmó su cita #${citaEnFocus.codigo || ''} (${citaEnFocus.fecha || ''} ${citaEnFocus.hora || ''}) desde el Portal de Paciente.`
-          })
-        }).catch(() => {});
+        await confirmarCitaPaciente(uid, citaEnFocus.id);
         Notificacion(`¡Cita #${citaEnFocus.codigo || ''} confirmada con éxito!`, 'success', 3500);
         await renderizarCitasReales(false);
       } catch (err) {

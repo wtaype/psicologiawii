@@ -96,6 +96,10 @@ export function initCertificados() {
   }
 
   setupBuscadorPaciente('cePacienteSearch', 'ceAcList', autocompletarCertificado);
+  // Un cambio manual de destinatario invalida la selección anterior.
+  for (const input of [inpCertNom, document.getElementById('cePacienteSearch')]) {
+    input?.addEventListener('input', () => { clienteUid = ''; });
+  }
 
   [selCertTipo, selCertIdioma, inpCertNom, selCertDocTipo, inpCertDocNum, inpCertCiudad, inpMascotaNom, selMascotaEsp, inpMascotaRaza, inpMascotaEdad, inpDiag, txtFundam].forEach(el => {
     el?.addEventListener('input', actualizarVistaPreviaCert);

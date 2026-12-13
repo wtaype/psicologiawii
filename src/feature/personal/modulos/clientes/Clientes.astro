@@ -45,63 +45,13 @@ const hoyIso = new Date().toISOString().slice(0, 10);
     </div>
 
     <div class="cl-top-actions">
+      <small id="clUltimaLectura" role="status"></small>
       <button type="button" class="cl-btn-outline" id="btnActualizarClientes" title="Sincronizar datos desde Firebase">
         <i class="fa-solid fa-arrows-rotate"></i> Actualizar
       </button>
       <a href="/cliente" target="_blank" rel="noopener" class="cl-btn-outline" id="btnWebPacientes" title="Abrir Portal del Paciente">
         <i class="fa-solid fa-globe"></i> Web Pacientes
       </a>
-    </div>
-  </div>
-
-  <!-- OMNIBOX GLOBAL + KPIS MINI EN LA MISMA FILA + ACCIÓN NUEVO PACIENTE -->
-  <div class="cl-omnibox-bar">
-    <div class="cl-omni-wrap" id="clOmniWrap">
-      <div class="cl-omni-input-box">
-        <i class="fa-solid fa-magnifying-glass cl-omni-icon"></i>
-        <input
-          type="text"
-          id="clOmniSearch"
-          class="cl-omni-input"
-          placeholder="Buscar por SmileID, nombre, celular o correo... (Ctrl+K)"
-          autocomplete="off"
-        />
-        <button type="button" id="clOmniClear" class="cl-omni-clear" title="Limpiar búsqueda" style="display:none;">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      <div class="cl-omni-list" id="clOmniList"></div>
-    </div>
-
-    <div class="cl-kpi-grid cl-kpi-grid--mini">
-      <div class="cl-kpi-card" title="Pacientes Registrados">
-        <i class="fa-solid fa-users"></i>
-        <strong class="cl-kpi-val" id="clKpiTotal">0</strong>
-        <span class="cl-kpi-lbl">Pacientes</span>
-      </div>
-      <div class="cl-kpi-card" title="Cuentas Activas">
-        <i class="fa-solid fa-user-check"></i>
-        <strong class="cl-kpi-val" id="clKpiMype">0</strong>
-        <span class="cl-kpi-lbl">Activas</span>
-      </div>
-      <div class="cl-kpi-card" title="Pendiente Cambio Clave">
-        <i class="fa-solid fa-key"></i>
-        <strong class="cl-kpi-val" id="clKpiIndependientes">0</strong>
-        <span class="cl-kpi-lbl">Sin clave</span>
-      </div>
-      <div class="cl-kpi-card" title="Honorarios Base">
-        <i class="fa-solid fa-wallet"></i>
-        <strong class="cl-kpi-val" id="clKpiFacturacion">S/ 0.00</strong>
-      </div>
-    </div>
-
-    <div class="cl-omni-quick-actions">
-      <button type="button" class="cl-quick-cta cl-quick-cta--primary" id="clQuickNuevoBtn">
-        <i class="fa-solid fa-user-plus"></i> Nuevo Paciente
-      </button>
-      <button type="button" class="cl-quick-cta cl-quick-cta--accent" id="clQuickCitaBtn">
-        <i class="fa-solid fa-paper-plane"></i> Ver Citas
-      </button>
     </div>
   </div>
 

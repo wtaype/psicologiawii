@@ -1,4 +1,4 @@
-/* src/feature/citas/citas.css — Diseño Full Width (.conwii 85vw) en 2 Columnas Sin Tabs (witema.css) */
+/* src/feature/agendar/agendar.css — Diseño Full Width (.conwii 85vw) en 2 Columnas Sin Tabs (witema.css) */
 .conwii.citas-conwii {
   width: 100%;
   max-width: 85vw;
@@ -604,3 +604,22 @@
     padding: 1.15rem 1rem;
   }
 }
+
+.citas-conwii [hidden] { display: none !important; }
+.citas-conwii .citas-horario { margin-bottom: 1.5rem; }
+.citas-conwii .citas-motivo { margin-top: 0.35rem; }
+.citas-conwii .citas-icono-ok { width:64px; height:64px; border-radius:50%; background:rgba(22,163,74,0.14); color:#16a34a; display:grid; place-items:center; font-size:1.9rem; margin:0 auto 0.9rem; }
+.citas-conwii .citas-titulo-ok { font-family:inherit; font-size:1.5rem; font-weight:800; margin:0 0 0.45rem; color:var(--text-bright, var(--tx)); }
+.citas-conwii .citas-descripcion-ok { font-size:0.92rem; color:var(--tx2); max-width:520px; margin:0 auto 0.75rem; }
+.citas-conwii .citas-acciones-ok { display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap; margin-top:0.5rem; }
+.citas-conwii .citas-ws { width:auto; background:#25d366; box-shadow:none; padding:0.72rem 1.3rem; }
+.citas-conwii .citas-accion-ok { padding:0.72rem 1.2rem; font-size:0.86rem; }
+.citas-conwii .citas-punto { font-size:5px; }
+.citas-conwii .citas-check { color:#10b981; margin-right:4px; }
+.citas-conwii .citas-progreso-titulo { margin:0; padding:0; border:none; }
+.citas-conwii .citas-modalidad-live { font-size:0.76rem; color:var(--tx2); }
+.citas-conwii .citas-privacidad { color:#10b981; margin-right:6px; }
+.citas-conwii .citas-contacto { color:var(--mco); margin-right:6px; }
+.citas-prog-fill[data-pct="50"] { width: 50%; }
+.citas-prog-fill[data-pct="75"] { width: 75%; }
+.citas-prog-fill[data-pct="100"] { width: 100%; }

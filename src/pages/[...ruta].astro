@@ -10,7 +10,7 @@ import CatalogoNoticias from '@feature/noticias/secciones/CatalogoNoticias.astro
 import BlogCatalog from '@feature/blogs/components/BlogCatalog.astro';
 import PostPage from '@feature/blogs/components/PostPage.astro';
 import PostSidebar from '@feature/blogs/components/PostSidebar.astro';
-import CitasPage from '@feature/citas/CitasPage.astro';
+import AgendarPage from '@feature/agendar/AgendarPage.astro';
 
 import { consultarBlogsFirestoreFresco, datosNegocio } from '@/negocio.js';
 import { IDIOMAS, DEFAULT_LANG, buildRuta, getCoreLang, type Idioma } from '@idioma';
@@ -23,7 +23,7 @@ export async function getStaticPaths() {
     { id: 'login', href: '/login' },
     { id: 'redes', href: '/redes' },
     { id: 'noticias', href: '/noticias' },
-    { id: 'citas', href: '/citas' },
+    { id: 'agendar', href: '/agendar' },
     { id: 'blog', href: '/blog' },
     ...MODULOS_ACERCAS.map((id) => ({ id, href: `/${id}` }))
   ];
@@ -148,6 +148,6 @@ const modSeo = tRutas[modulo] || {};
   >
     {modulo === 'noticias' && <CatalogoNoticias idioma={idioma} />}
     {modulo === 'blog' && <BlogCatalog posts={blogCatalogPosts} idioma={idioma} />}
-    {modulo === 'citas' && <CitasPage idioma={idioma} />}
+    {modulo === 'agendar' && <AgendarPage idioma={idioma} />}
   </Principal>
 )}

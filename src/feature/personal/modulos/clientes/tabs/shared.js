@@ -1,11 +1,12 @@
 // src/feature/personal/modulos/clientes/tabs/shared.js
 // Helpers compartidos entre todos los tabs del módulo Clientes (0 código duplicado)
+import { formatearHorarioLocal } from '@widev/fecha.js';
+import { getNombre } from '@widev/nombre.js';
 import { datosNegocio } from '@/negocio.js';
 import { buildRuta, getCoreLang } from '@idioma';
 import { wiPath } from '@widev/navegador.js';
-import { obtenerHeadersGestor } from '@servicios/firebase.js';
 import { enviarCorreo } from '../../correo/dataCorreo.js';
-import { generarPlantillaCita } from '../../correo/plantillas/citas.js';
+import { generarPlantillaCita, escapar } from '../../correo/plantillas/citas.js';
 import {
   obtenerClientes,
   obtenerAjustesClientesLocal,
@@ -15,6 +16,16 @@ import {
   generarSiguienteCodigoCita,
   generarTokenNuevo
 } from '../dataClientes.js';
+
+import { envoltorioBase } from '../../correo/plantillas/base.js';
+
+export function paraHtml(datos) {
+  const copia = { ...datos };
+  for (const [campo, valor] of Object.entries(datos)) {
+    if (typeof valor === 'string') copia[campo] = escapar(valor);
+  }
+  return copia;
+}
 
 export function generarLinkPortal(uid, email) {
   const base = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
@@ -43,13 +54,7 @@ export function construirLoginLinkPaciente(p, extras = {}) {
       usr: p.usuario || '',
       n: `${p.nombre} ${p.apellidos || ''}`.trim(),
       e: p.email || '',
-      c: p.celular || '',
-      cod: codigo,
-      f: extras.fecha ?? (document.getElementById('ctProFecha')?.value || ''),
-      h: extras.hora ?? (document.getElementById('ctProHora')?.value || '19:30'),
-      s: extras.servicio ?? (document.getElementById('ctProServicio')?.value || 'Psicoterapia Individual (TCC)'),
-      mod: extras.modalidad ?? (document.getElementById('ctProModalidad')?.value || 'Virtual Vía Google Meet'),
-      meet: extras.enlaceMeet ?? (document.getElementById('ctProMeet')?.value?.trim() || '')
+      c: p.celular || ''
     });
     return `${origin}/login?nuevo=${tokenPac}`;
   }
@@ -85,7 +90,7 @@ export function enlazarModalidadCita(select, input, direccion) {
 
 export function prepararCorreoCita(d, form) {
   if (d.confirmadaPorPaciente || (!d.recordatorio && d.estadoInicial !== 'pendiente')) return d;
-  const token = form.dataset.tokenConfirmacion ||= crypto.randomUUID();
+  const token = d.existente?.clave || (form.dataset.tokenConfirmacion ||= crypto.randomUUID());
   return { ...d, token };
 }
 
@@ -93,9 +98,7 @@ export function construirCorreoCita(d, citaCodigo) {
   const codigoFinal = citaCodigo || d.codigo || '';
   const plantillas = d.plantillas || obtenerPlantillasClientesLocal();
   const t = getCoreLang(d.idioma).citas.correo;
-  const linkConfirmacion = d.token && codigoFinal
-    ? `${location.origin}${buildRuta('/citas', d.idioma)}?${new URLSearchParams({ cita: codigoFinal })}`
-    : '';
+  const linkConfirmacion = d.token ? urlAgendar({ clave: d.token }, d.idioma) : '';
   const asuntoConfigurado = plantillas.correoAsunto !== PLANTILLAS_DEFAULT.correoAsunto ? plantillas.correoAsunto : '';
   const titulo = d.recordatorio ? t.recordatorio : linkConfirmacion ? t.solicitud : t.confirmada;
   const asunto = (d.asuntoCustom?.trim() || (!d.recordatorio && !linkConfirmacion && asuntoConfigurado) ||
@@ -127,28 +130,40 @@ export function construirCorreoCita(d, citaCodigo) {
   return { html: res, asunto };
 }
 
+export function urlAgendar(cita, idioma) {
+  return new URL(buildRuta("/agendar", idioma) + "?" + new URLSearchParams({ cita: cita.clave }), location.origin).href;
+}
+
+export function mensajeAgendar(cita, idioma) {
+  const link = urlAgendar(cita, idioma);
+  const plantilla = obtenerPlantillasClientesLocal().whatsappCita;
+  const texto = plantilla && !plantilla.includes('{clave}') ? plantilla : PLANTILLAS_DEFAULT.whatsappCita;
+  const campos = { ...formatearHorarioLocal(cita.fecha, cita.hora, idioma),
+    nombre: getNombre(cita.pacienteNombre), meet: cita.enlaceMeet || '', link };
+  const mensaje = texto.replace(/{(nombre|fecha|hora|meet|link)}/g, (_, campo) => campos[campo]);
+  return mensaje.includes(link) ? mensaje : mensaje + '\n' + link;
+}
+
 export async function enviarCitaPorCorreo(d, cita) {
   if (!d.email) return;
-  if (d.token) {
-    const headers = await obtenerHeadersGestor(true);
-    if (!headers) throw new Error('Vuelve a iniciar sesión para enviar el enlace.');
-    const res = await fetch('/api/gestor/citas', {
-      method: 'POST', headers,
-      body: JSON.stringify({
-        accion: 'registrar_enlace', token: d.token, clienteUid: cita.userId, citaOficialId: cita.id,
-        codigo: cita.codigo, nombre: d.nombre, servicio: d.servicio, modalidad: d.modalidad,
-        fecha: d.fecha, hora: d.hora, enlaceMapa: d.enlaceMapa, enlaceMeet: d.enlaceMeet, direccion: cita.direccion
-      })
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.ok) throw new Error(data?.error || 'No se pudo preparar el enlace de confirmación.');
-  }
-  await enviarCorreo({ ...construirCorreoCita(d, cita.codigo), para: d.email, nombre: d.nombre, tipo: 'citas' });
+  const mensaje = { ...d, token: cita.confirmadaPorPaciente ? null : cita.clave };
+  await enviarCorreo({ ...construirCorreoCita(mensaje, cita.codigo), para: d.email, nombre: d.nombre, tipo: "citas", guardarHistorial: !cita.clave });
+}
+
+export function correoGracias(d) {
+  const t = getCoreLang(d.idioma).citas.correo;
+  const asunto = (d.asuntoCustom || t.gracias).replace(/[\r\n]+/g, ' ');
+  const link = new URL(buildRuta('/login', d.idioma), location.origin).href;
+  const contenidoHtml = `<h2>${escapar(t.gracias)}, ${escapar(getNombre(d.nombre))}</h2>
+    ${d.notas ? '<p>' + escapar(d.notas).replace(/\n/g, '<br>') + '</p>' : ''}
+    <p>${escapar(t.invitacionPortal)}</p>
+    <a href="${escapar(link)}">${escapar(t.abrirPortal)}</a>`;
+  return { asunto, html: envoltorioBase({ asunto: escapar(asunto), contenidoHtml, idioma: d.idioma, negocio: datosNegocio }) };
 }
 
 export function abrirModalPreviewCorreo(d) {
   const modal = document.getElementById('ctMailPreviewModal');
-  const res = construirCorreoCita(d, d.codigo);
+  const res = d.agradecer ? correoGracias(d) : construirCorreoCita(d, d.codigo);
   const asuntoEl = document.getElementById('ctMailModalAsunto');
   if (asuntoEl) asuntoEl.textContent = `Asunto: ${res.asunto || `Confirmación de Cita (${d.fecha} · ${d.hora})`}`;
   const bodyEl = document.getElementById('ctMailModalBody');
@@ -180,7 +195,7 @@ export function setupBuscadorPaciente(inputId, listId, onSelect) {
     if (!matches.length) {
       list.innerHTML = `<div class="cl-ac-item"><span style="color:var(--tx2);">Sin coincidencias en el directorio</span></div>`;
     } else {
-      list.innerHTML = matches.slice(0, 10).map((c) => `
+      list.innerHTML = matches.slice(0, 10).map(paraHtml).map((c) => `
         <div class="cl-ac-item" data-uid="${c.uid}">
           <div class="cl-ac-item-meta">
             <strong>${c.nombre} ${c.apellidos || ''}</strong>

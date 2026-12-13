@@ -9,7 +9,7 @@ import { Capi } from '@widev/texto.js';
 import { envoltorioBase } from './base.js';
 import { mdToEmailHtml } from './parser.js';
 
-const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({
+export const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
 

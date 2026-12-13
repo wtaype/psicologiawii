@@ -153,10 +153,10 @@ const whatsappDirectLink = `https://wa.me/${wsNumeroHeader}?text=${encodeURIComp
         </div>
       </div>
 
-      <!-- Botón AGENDAR (/citas) -->
+      <!-- Botón AGENDAR (/agendar) -->
       {!esPersonal && (
         <a 
-          href={buildRuta('/citas', idioma)}
+          href={buildRuta('/agendar', idioma)}
           class="header-btn-order header-btn-agendar desktop-only" 
           title={t.agendar_titulo}
           style="display: inline-flex; cursor: pointer; text-decoration: none;"

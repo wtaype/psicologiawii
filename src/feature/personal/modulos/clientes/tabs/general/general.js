@@ -1,3 +1,5 @@
+import { enviarCorreo } from '../../../correo/dataCorreo.js';
+import { wicopy } from '@widev/copy.js';
 // src/feature/personal/modulos/clientes/tabs/general/general.js
 // Controlador del Tab General: Directorio CRM + Registro Inline + Enviar Cita Rápida
 import { Notificacion } from '@widev/mensajes.js';
@@ -23,14 +25,18 @@ import {
   leerDestinoCita,
   prepararCorreoCita,
   enviarCitaPorCorreo,
-  abrirModalPreviewCorreo
+  abrirModalPreviewCorreo,
+  correoGracias,
+  paraHtml,
+  urlAgendar,
+  mensajeAgendar
 } from '../shared.js';
 
 export function initGeneral(ctx = {}) {
-  let filtroActual = 'todos';
+  const filtro = document.getElementById('clFiltro');
   let busquedaActual = '';
   let clienteSeleccionadoId = null;
-  let clienteEnFicha = null;
+  let accion = 'recordatorio';
   let ultimoPacienteRegistrado = null;
 
   const regInlineWrap = document.getElementById('clTabRegistrar');
@@ -38,39 +44,75 @@ export function initGeneral(ctx = {}) {
   const kpiMype = document.getElementById('clKpiMype');
   const kpiIndependientes = document.getElementById('clKpiIndependientes');
   const kpiFacturacion = document.getElementById('clKpiFacturacion');
-  const filtersWrap = document.getElementById('clFiltersWrap');
-  const searchInput = document.getElementById('clSearchInput');
-  const tableBody = document.getElementById('clTableBody');
-  const formRec = document.getElementById('crmFormRecordatorio');
-  const formCita = document.getElementById('crmFormEnviarCita');
-  const campoCrm = (tipo, campo) => document.getElementById(`crm${tipo}${campo}`);
-  const valorCrm = (tipo, campo) => campoCrm(tipo, campo)?.value.trim() || '';
-  const actualizarModalidad = Object.fromEntries(['Rec', 'Cita'].map(tipo => [tipo, enlazarModalidadCita(
-    campoCrm(tipo, 'Modalidad'), campoCrm(tipo, 'Meet'), campoCrm(tipo, 'Direccion')
-  )]));
-  const citaCargada = { Rec: '', Cita: '' };
+  const el = id => document.getElementById(id);
+  const campo = nombre => el('crmRec' + nombre);
+  const valor = nombre => campo(nombre).value.trim();
+  const form = el('crmFormRecordatorio');
+  const tableBody = el('clTableBody');
+  const searchInput = el('clSearchInput');
+  const actualizarModalidad = enlazarModalidadCita(campo('Modalidad'), campo('Meet'), campo('Direccion'));
+  const compartir = campo('Compartir');
+  const mensaje = campo('Mensaje');
+  const tabs = el('clCrmTabs').querySelectorAll('button');
+  const titulos = { recordatorio: 'Recordatorio de cita', confirmar: 'Confirmación de cita', agradecer: 'Gracias por tu visita' };
+  let enlace = '';
+  let citaCargada;
+  campo('Copiar').onclick = e => wicopy(mensaje, e.currentTarget);
+  el('crmCopiarEnlace').onclick = e => wicopy(enlace, e.currentTarget);
 
-  function citaDelFormulario(tipo) {
-    const cliente = obtenerClientes().find(c => c.id === clienteSeleccionadoId);
-    const email = tipo === 'Rec' ? valorCrm(tipo, 'Email') : cliente?.email || '';
-    const destinatario = cliente && (tipo === 'Cita' || (email && email.toLowerCase() === cliente.email?.toLowerCase())) ? cliente : null;
-    const targetDoc = destinatario?.uid || 'invitados';
-    const fecha = valorCrm(tipo, 'Fecha');
-    const hora = valorCrm(tipo, 'Hora');
-    const existente = obtenerCitasConsolidadasLocal().find(cita =>
-      cita.fecha === fecha && cita.hora === hora && ['pendiente', 'confirmada'].includes(cita.estado) &&
-      (cita.userId || cita.uid) === targetDoc &&
-      (targetDoc !== 'invitados' || (email && cita.pacienteEmail?.toLowerCase() === email.toLowerCase()))
-    );
-    return { cliente, email, destinatario, targetDoc, fecha, hora, existente };
+  function mostrarAccion(tipo) {
+    accion = tipo;
+    for (const btn of tabs) btn.setAttribute('aria-pressed', String(btn.dataset.crmTab === tipo));
+    form.hidden = tipo === 'agregar';
+    regInlineWrap.classList.toggle('is-collapsed', !form.hidden);
+    if (form.hidden) return actualizarPreviewSiguienteSmileId();
+    const gracias = tipo === 'agradecer';
+    el('crmAccion').textContent = titulos[tipo];
+    el('crmHorario').disabled = el('crmHorario').hidden = gracias;
+    el('crmGraciasInfo').hidden = !gracias;
+    el('crmServicioGrupo').hidden = el('crmMontoGrupo').hidden = tipo !== 'confirmar';
+    campo('Monto').disabled = tipo !== 'confirmar';
+    campo('Email').required = gracias;
+    el('crmEmailLabel').textContent = gracias ? 'Correo *' : 'Correo (opcional)';
+    campo('Asunto').placeholder = titulos[tipo];
+    campo('Nota').placeholder = gracias ? 'Escribe un mensaje personal…' : 'Ej. Te esperamos 5 minutos antes de tu sesión…';
+    actualizarBoton();
   }
 
-  function autocompletarCita(tipo, reiniciar = false) {
-    const { destinatario, existente } = citaDelFormulario(tipo);
-    const id = existente?.id || '';
-    if (!reiniciar && id === citaCargada[tipo]) return;
-    citaCargada[tipo] = id;
-    actualizarModalidad[tipo](existente || { modalidad: destinatario?.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
+  function actualizarBoton() {
+    el('crmEnviarLabel').textContent = accion === 'agradecer' ? 'Enviar agradecimiento' :
+      !valor('Email') ? 'Guardar y compartir' : accion === 'confirmar' ? 'Enviar confirmación' : 'Enviar recordatorio';
+  }
+
+  for (const btn of tabs) btn.onclick = () => {
+    if (accion !== btn.dataset.crmTab) {
+      campo('Nota').value = campo('Asunto').value = '';
+      mostrarAccion(btn.dataset.crmTab);
+    }
+  };
+  function toggleRegistrarPanel(abrir = true) {
+    mostrarAccion(abrir ? 'agregar' : 'recordatorio');
+  }
+
+  function citaDelFormulario() {
+    const cliente = obtenerClientes().find(c => c.id === clienteSeleccionadoId);
+    const email = valor('Email');
+    const nombre = valor('Nombre');
+    const targetDoc = cliente?.uid || 'invitados';
+    const fecha = valor('Fecha');
+    const hora = valor('Hora');
+    const existente = obtenerCitasConsolidadasLocal().find(c =>
+      c.fecha === fecha && c.hora === hora && ['pendiente', 'confirmada'].includes(c.estado) &&
+      (c.userId || c.uid) === targetDoc && (cliente || (c.pacienteNombre?.toLowerCase() === nombre.toLowerCase() &&
+        (!c.pacienteEmail || c.pacienteEmail.toLowerCase() === email.toLowerCase()))));
+    return { cliente, email, nombre, targetDoc, fecha, hora, existente };
+  }
+
+  function autocompletarCita(reiniciar = false) {
+    const { cliente, existente } = citaDelFormulario();
+    if (!reiniciar && existente?.id === citaCargada) return;
+    citaCargada = existente?.id;
+    actualizarModalidad(existente || { modalidad: cliente?.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
   }
 
   function actualizarPreviewSiguienteSmileId() {
@@ -82,14 +124,10 @@ export function initGeneral(ctx = {}) {
     el.textContent = String(nums.length ? Math.max(...nums) + 1 : 70000011);
   }
 
-  function toggleRegistrarPanel(abrir = true) {
-    if (!regInlineWrap) return;
-    regInlineWrap.classList.toggle('is-collapsed', !abrir);
-    if (abrir) actualizarPreviewSiguienteSmileId();
-  }
-
   function actualizarKpis() {
     const metricas = calcularMetricasClientes(obtenerClientes());
+    const badge = document.getElementById('navBadge_clientes');
+    if (badge) badge.textContent = String(metricas.total);
     if (kpiTotal) kpiTotal.textContent = String(metricas.total);
     if (kpiMype) kpiMype.textContent = String(metricas.mype);
     if (kpiIndependientes) kpiIndependientes.textContent = String(metricas.independientes);
@@ -97,6 +135,7 @@ export function initGeneral(ctx = {}) {
   }
 
   function getClientesFiltrados() {
+    const filtroActual = filtro.value;
     let res = obtenerClientes();
     if (filtroActual !== 'todos') {
       res = res.filter((c) => (c.motivoConsulta || '').toLowerCase().includes(filtroActual) || c.categoria === filtroActual);
@@ -113,54 +152,34 @@ export function initGeneral(ctx = {}) {
     return res;
   }
 
-  function renderizarFichaCrm(c) {
-    if (!c) return;
-    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    const img = document.getElementById('clCrmAvatarImg');
-    const ltr = document.getElementById('clCrmAvatarLetter');
-    const ini = c.iniciales || (c.nombre || 'P').trim().charAt(0).toUpperCase();
-    if (ltr) ltr.textContent = ini;
-    if (img && ltr) {
-      if (c.avatar) {
-        img.onerror = () => { img.style.display = 'none'; ltr.style.display = 'flex'; };
-        img.src = c.avatar;
-        img.style.display = 'block';
-        ltr.style.display = 'none';
-      } else {
-        img.style.display = 'none';
-        ltr.style.display = 'flex';
-      }
-    }
-    setTxt('clCrmNombre', `${c.nombre} ${c.apellidos || ''}`.trim());
-    setTxt('clCrmDoc', `SmileID: ${c.smileId || '-'} · ${c.email || 'Sin correo'}`);
-    setTxt('clCrmRegimen', c.modalidad || 'Online');
-    setTxt('clCrmHonorario', `S/ ${(parseFloat(c.honorarioPEN) || 85).toFixed(2)}`);
-
-    if (clienteEnFicha === c.id) return;
-    clienteEnFicha = c.id;
-    const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
-    setVal('crmCitaServicio', c.motivoConsulta || 'Psicoterapia Individual (TCC)');
-    setVal('crmCitaMonto', c.honorarioPEN > 0 ? Number(c.honorarioPEN).toFixed(2) : '');
-    setVal('crmRecNombre', `${c.nombre || ''} ${c.apellidos || ''}`.trim());
-    setVal('crmRecEmail', c.email || '');
-    for (const tipo of ['Rec', 'Cita']) {
-      setVal('crm' + tipo + 'Nota', '');
-      autocompletarCita(tipo, true);
-    }
+  function seleccionar(c) {
+    clienteSeleccionadoId = c?.id || null;
+    if (accion === 'agregar') mostrarAccion('recordatorio');
+    form.reset();
+    delete form.dataset.tokenConfirmacion;
+    campo('Nombre').value = c ? [c.nombre, c.apellidos].filter(Boolean).join(' ') : '';
+    campo('Email').value = c?.email || '';
+    if (c?.motivoConsulta) campo('Servicio').value = c.motivoConsulta;
+    campo('Monto').value = c?.honorarioPEN || '';
+    tableBody.querySelectorAll('.cl-row').forEach(r => r.classList.toggle('selected', r.dataset.id === clienteSeleccionadoId));
+    autocompletarCita(true);
+    actualizarBoton();
+    if (c && matchMedia('(max-width: 992px)').matches) el('clCrmTabs').scrollIntoView({ block: 'center' });
   }
 
   function renderizarTabla() {
     if (!tableBody) return;
+    if (clienteSeleccionadoId && !obtenerClientes().some(c => c.id === clienteSeleccionadoId)) seleccionar(null);
     const filtrados = getClientesFiltrados();
 
     if (filtrados.length === 0) {
       tableBody.innerHTML = `
         <tr>
-          <td colspan="6" style="text-align:center; padding:34px 16px; color:var(--tx2);">
-            <i class="fa-solid fa-user-plus" style="font-size:26px; margin-bottom:8px; display:block; opacity:0.6;"></i>
-            <p style="margin:0 0 12px;">Aún no hay pacientes en esta vista. Registra el primero al instante.</p>
-            <button type="button" class="cl-quick-cta cl-quick-cta--primary" id="clBtnEmptyRegistrar">
-              <i class="fa-solid fa-user-plus"></i> Registrar Primer Paciente
+          <td colspan="6" class="cl-vacio">
+            <i class="fa-solid fa-user-plus"></i>
+            <p>No hay pacientes en esta vista.</p>
+            <button type="button" class="ps-btn ps-btn-primary" id="clBtnEmptyRegistrar">
+              <i class="fa-solid fa-user-plus"></i> Agregar paciente
             </button>
           </td>
         </tr>
@@ -172,11 +191,7 @@ export function initGeneral(ctx = {}) {
       return;
     }
 
-    if (!clienteSeleccionadoId || !filtrados.some((c) => c.id === clienteSeleccionadoId)) {
-      clienteSeleccionadoId = filtrados[0].id;
-    }
-
-    tableBody.innerHTML = filtrados.map((c) => {
+    tableBody.innerHTML = filtrados.map(paraHtml).map((c) => {
       const isSelected = c.id === clienteSeleccionadoId;
       const honorario = (parseFloat(c.honorarioPEN) || 85).toFixed(2);
       const avatarHtml = c.avatar
@@ -195,11 +210,11 @@ export function initGeneral(ctx = {}) {
             </div>
           </td>
           <td>
-            <div style="font-weight:600; color:var(--mco); font-size:12px;">${c.celular || 'S/N'}</div>
-            <div style="font-size:11px; color:var(--tx2);">${c.email || '-'}</div>
+            <div class="cl-telefono">${c.celular || 'S/N'}</div>
+            <div class="cl-email">${c.email || '-'}</div>
           </td>
-          <td style="font-size:12px; color:var(--tx);">${c.modalidad}</td>
-          <td style="text-align:center;">
+          <td>${c.modalidad}</td>
+          <td class="sn-text-center">
             <span class="cl-status-tag ${c.estado === 'activo' ? 'al_dia' : 'pendiente'}">${c.estado}</span>
           </td>
           <td class="cl-tarifa-cell">S/ ${honorario}</td>
@@ -219,22 +234,12 @@ export function initGeneral(ctx = {}) {
         </tr>
       `;
     }).join('');
-
-    const seleccionado = clienteSeleccionadoId ? filtrados.find((c) => c.id === clienteSeleccionadoId) : null;
-    if (seleccionado) renderizarFichaCrm(seleccionado);
-
-    tableBody.querySelectorAll('.cl-row').forEach((row) => {
-      row.addEventListener('click', (e) => {
-        if (e.target.closest('.cl-action-btn')) return;
-        const id = row.getAttribute('data-id');
-        clienteSeleccionadoId = id;
-        tableBody.querySelectorAll('.cl-row').forEach((r) => r.classList.remove('selected'));
-        row.classList.add('selected');
-        const c = obtenerClientes().find((x) => x.id === id);
-        if (c) renderizarFichaCrm(c);
-      });
+    tableBody.querySelectorAll('.cl-row').forEach(row => {
+      row.onclick = event => {
+        if (event.target.closest('button, a')) return;
+        seleccionar(obtenerClientes().find(c => c.id === row.dataset.id));
+      };
     });
-
     tableBody.querySelectorAll('.cl-btn-row-cita').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -272,123 +277,85 @@ export function initGeneral(ctx = {}) {
     });
   }
 
-  // Botones CRM + Enviar Cita Rápida
-  document.getElementById('btnCrmMail')?.addEventListener('click', () => {
-    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
-    if (!c?.email) {
-      Notificacion('Este paciente no tiene correo registrado.', 'warning', 2200);
-      return;
+  campo('LimpiarSinCuenta').onclick = () => {
+    seleccionar(null);
+    campo('Nombre').focus();
+  };
+  for (const field of ['Nombre', 'Email']) campo(field).oninput = () => {
+    if (clienteSeleccionadoId) {
+      clienteSeleccionadoId = null;
+      tableBody.querySelector('.selected')?.classList.remove('selected');
+      campo('Monto').value = campo('Nota').value = campo('Asunto').value = '';
+      if (field === 'Nombre') campo('Email').value = '';
+      campo('Servicio').selectedIndex = 0;
     }
-    window.open(`mailto:${encodeURIComponent(c.email)}`, '_blank');
-  });
+    actualizarBoton();
+  };
+  for (const field of ['Nombre', 'Email', 'Fecha', 'Hora']) campo(field).onchange = () => autocompletarCita();
 
-  document.getElementById('btnCrmWs')?.addEventListener('click', () => {
-    const c = obtenerClientes().find((x) => x.id === clienteSeleccionadoId);
-    if (c) abrirWhatsAppCliente(c);
-  });
-
-  // Los dos formularios comparten el mismo recorrido de vista previa y envío.
-  document.querySelectorAll('#clCrmTabs .cl-crm-tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const recordatorio = btn.dataset.crmTab === 'recordatorio';
-      document.querySelectorAll('#clCrmTabs .cl-crm-tab-btn').forEach(b => b.classList.toggle('is-active', b === btn));
-      formRec.style.display = recordatorio ? 'flex' : 'none';
-      formCita.style.display = recordatorio ? 'none' : 'flex';
-    });
-  });
-
-  document.getElementById('crmRecLimpiarSinCuenta')?.addEventListener('click', () => {
-    clienteSeleccionadoId = null;
-    tableBody?.querySelectorAll('.cl-row.selected').forEach((r) => r.classList.remove('selected'));
-    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setTxt('clCrmNombre', 'Sin selección');
-    setTxt('clCrmDoc', 'SmileID: -');
-    setTxt('clCrmAvatarLetter', 'P');
-    const img = document.getElementById('clCrmAvatarImg');
-    const ltr = document.getElementById('clCrmAvatarLetter');
-    if (img) img.style.display = 'none';
-    if (ltr) ltr.style.display = 'flex';
-    for (const id of ['crmRecNombre', 'crmRecEmail', 'crmRecNota']) document.getElementById(id).value = '';
-    autocompletarCita('Rec', true);
-    document.getElementById('crmRecNombre').focus();
-  });
-
-  for (const [tipo, form, previewId] of [
-    ['Rec', formRec, 'crmRecPreviewMail'],
-    ['Cita', formCita, 'crmBtnPreviewMail']
-  ]) {
-    const recordatorio = form === formRec;
-    const valor = campo => valorCrm(tipo, campo);
-    for (const campo of ['Fecha', 'Hora', 'Email']) {
-      campoCrm(tipo, campo)?.addEventListener('change', () => autocompletarCita(tipo));
-    }
-
-    function leerCorreo() {
-      const { cliente, email, destinatario, targetDoc, fecha, hora, existente } = citaDelFormulario(tipo);
-      if (!recordatorio && !cliente) {
-        Notificacion('Selecciona un paciente de la tabla.', 'warning');
-        return null;
-      }
-      const nombre = recordatorio ? valor('Nombre') : `${cliente.nombre} ${cliente.apellidos || ''}`.trim();
-      const modalidad = valor('Modalidad');
-      const d = prepararCorreoCita({
-        recordatorio, estadoInicial: 'pendiente', asuntoCustom: valor('Asunto'),
-        confirmadaPorPaciente: existente?.confirmadaPorPaciente && (existente.confirmadoEn || existente.origen !== 'web-citas'),
-        codigo: existente?.codigo || generarSiguienteCodigoCita(), nombre, email, fecha, hora, modalidad,
-        idioma: destinatario?.idiomaPreferido,
-        celular: destinatario?.celular || '',
-        servicio: valor('Servicio') || existente?.servicio || destinatario?.motivoConsulta || 'Psicoterapia individual',
-        honorarioPEN: recordatorio ? 0 : Number(valor('Monto')),
-        ...leerDestinoCita(modalidad, valor('Meet'), valor('Direccion')),
-        notas: valor('Nota')
-      }, form);
-      return { d, existente, targetDoc };
-    }
-
-    document.getElementById(previewId).addEventListener('click', () => {
-      if (!form.reportValidity()) return;
-      const correo = leerCorreo();
-      if (correo) abrirModalPreviewCorreo(correo.d);
-    });
-
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
-      const correo = leerCorreo();
-      if (!correo) return;
-      const { d, existente, targetDoc } = correo;
-      const btn = e.submitter || form.querySelector('button[type="submit"]');
-      wiSpin(btn, true, 'Enviando…');
-      let cita;
-      try {
-        cita = await guardarCitaEnCliente(targetDoc, {
-          ...existente, codigo: d.codigo, fecha: d.fecha, hora: d.hora, modalidad: d.modalidad,
-          servicio: d.servicio, enlaceMeet: d.enlaceMeet, enlaceMapa: d.enlaceMapa, direccion: d.direccion, idioma: d.idioma,
-          estado: existente?.estado || 'pendiente', origen: existente?.origen || 'consultorio-crm',
-          honorarioPEN: recordatorio ? existente?.honorarioPEN : d.honorarioPEN,
-          notas: recordatorio ? existente?.notas : d.notas
-        }, { nombre: d.nombre, email: d.email, celular: d.celular || existente?.pacienteCelular || '' });
-        ctx.onCitasActualizadas?.();
-        await enviarCitaPorCorreo(d, cita);
-        campoCrm(tipo, 'Nota').value = '';
-        Notificacion(d.email ? `Correo de la cita #${cita.codigo} enviado.` : `Cita #${cita.codigo} guardada.`, 'success', 3000);
-      } catch (err) {
-        Notificacion((cita ? 'Cita guardada. Falló el correo. ' : 'No se pudo guardar la cita. ') + (err?.message || ''), 'error', 4000);
-      } finally {
-        delete form.dataset.tokenConfirmacion;
-        wiSpin(btn, false);
-      }
-    });
+  function datosCorreo() {
+    const { cliente, existente, email, nombre, fecha, hora, targetDoc } = citaDelFormulario();
+    const modalidad = valor('Modalidad');
+    const recordatorio = accion === 'recordatorio';
+    return {
+      recordatorio, agradecer: accion === 'agradecer', estadoInicial: 'pendiente',
+      nombre, email, fecha, hora, targetDoc, existente, modalidad,
+      celular: cliente?.celular || existente?.pacienteCelular || '',
+      idioma: cliente?.idiomaPreferido || 'es', asuntoCustom: valor('Asunto'), notas: valor('Nota'),
+      codigo: existente?.codigo || generarSiguienteCodigoCita(),
+      confirmadaPorPaciente: existente?.confirmadaPorPaciente,
+      servicio: (!recordatorio && valor('Servicio')) || existente?.servicio || cliente?.motivoConsulta || 'Psicoterapia individual',
+      honorarioPEN: recordatorio ? existente?.honorarioPEN || 0 : Number(valor('Monto')),
+      ...leerDestinoCita(modalidad, valor('Meet'), valor('Direccion'))
+    };
   }
 
-  filtersWrap?.querySelectorAll('.cl-filter-pill').forEach((pill) => {
-    pill.addEventListener('click', () => {
-      filtersWrap.querySelectorAll('.cl-filter-pill').forEach((p) => p.classList.remove('active'));
-      pill.classList.add('active');
-      filtroActual = pill.getAttribute('data-filter') || 'todos';
-      renderizarTabla();
-    });
-  });
+  campo('PreviewMail').onclick = () => {
+    if (form.reportValidity()) abrirModalPreviewCorreo(prepararCorreoCita(datosCorreo(), form));
+  };
 
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const d = datosCorreo();
+    if (!d.nombre) return campo('Nombre').focus();
+    const btn = el('crmBtnEnviarRec');
+    if (btn.disabled) return;
+    wiSpin(btn, true, d.email ? 'Enviando…' : 'Guardando…');
+    let cita;
+    try {
+      if (d.agradecer) {
+        await enviarCorreo({ para: d.email, nombre: d.nombre, ...correoGracias(d), guardarHistorial: false });
+        Notificacion('Agradecimiento enviado.', 'success');
+      } else {
+        cita = await guardarCitaEnCliente(d.targetDoc, {
+          ...d.existente, ...d, estado: d.existente?.estado || 'pendiente',
+          notas: d.recordatorio ? d.existente?.notas : d.notas
+        }, { nombre: d.nombre, email: d.email, celular: d.celular });
+        ctx.onCitasActualizadas?.();
+        enlace = urlAgendar(cita, d.idioma);
+        mensaje.value = mensajeAgendar(cita, d.idioma);
+        el('crmResultado').textContent = 'Cita #' + cita.codigo + ' guardada';
+        el('crmEstadoCorreo').textContent = d.email ? 'Enviando correo…' : 'El mensaje está listo para compartir.';
+        compartir.showModal();
+        if (d.email) {
+          await enviarCitaPorCorreo(d, cita);
+          el('crmEstadoCorreo').textContent = 'Correo enviado a ' + d.email;
+        }
+      }
+      campo('Nota').value = '';
+    } catch (error) {
+      const aviso = cita ? 'Cita guardada. Falló el correo. Puedes compartir el enlace.' :
+        error.message === 'horarioOcupado' ? 'Horario ocupado. Elige otra hora.' :
+        error.message === 'datosInvalidos' ? 'Elige una fecha y hora futuras.' : error.message;
+      if (cita) el('crmEstadoCorreo').textContent = aviso;
+      if (!compartir.open) Notificacion(aviso, 'error', 4000);
+    } finally {
+      wiSpin(btn, false);
+      actualizarBoton();
+    }
+  };
+  mostrarAccion('recordatorio');
+  filtro.onchange = renderizarTabla;
   searchInput?.addEventListener('input', (e) => {
     busquedaActual = e.target.value;
     renderizarTabla();
@@ -399,6 +366,13 @@ export function initGeneral(ctx = {}) {
   const boxSuccessReg = document.getElementById('regTabSuccessBox');
   document.getElementById('regBtnCerrarInline')?.addEventListener('click', () => toggleRegistrarPanel(false));
 
+  function limpiarResultadoRegistro() {
+    boxSuccessReg.hidden = true;
+    ultimoPacienteRegistrado = null;
+    el('regResLinkPreview').textContent = '';
+  }
+  formRegTab.addEventListener('reset', limpiarResultadoRegistro);
+  formRegTab.addEventListener('input', limpiarResultadoRegistro);
   formRegTab?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nombre = document.getElementById('regTabNombre')?.value?.trim();
@@ -473,9 +447,10 @@ export function initGeneral(ctx = {}) {
       document.getElementById('regResUid').textContent = pacGuardado.uid;
       document.getElementById('regResEmail').textContent = email;
       document.getElementById('regResLinkPreview').textContent = linkAcceso;
-      if (boxSuccessReg) boxSuccessReg.style.display = 'flex';
+      boxSuccessReg.hidden = false;
 
-      clienteSeleccionadoId = pacGuardado.uid;
+      seleccionar(pacGuardado);
+      mostrarAccion("agregar");
       actualizarKpis();
       renderizarTabla();
       actualizarPreviewSiguienteSmileId();
@@ -490,9 +465,7 @@ export function initGeneral(ctx = {}) {
   document.getElementById('regBtnCopyAcceso')?.addEventListener('click', async () => {
     if (!ultimoPacienteRegistrado) return;
     const p = ultimoPacienteRegistrado;
-    const link = p.linkActivacion || generarLinkPortal(p.uid, p.email);
-    await navigator.clipboard?.writeText(`Activa tu Portal de Paciente aquí:\n${link}`).catch(() => {});
-    Notificacion('Enlace de activación ?nuevo= copiado.', 'success', 2500);
+    wicopy(p.linkActivacion || generarLinkPortal(p.uid, p.email), el('regBtnCopyAcceso'));
   });
 
   document.getElementById('regBtnWsAcceso')?.addEventListener('click', () => {
@@ -504,12 +477,10 @@ export function initGeneral(ctx = {}) {
   });
 
   return {
+    autocompletarCita,
     actualizarKpis,
     renderizarTabla,
-    renderizarFichaCrm,
     toggleRegistrarPanel,
     actualizarPreviewSiguienteSmileId,
-    seleccionarPacientePorId(id) { clienteSeleccionadoId = id; renderizarTabla(); },
-    estaRegistrarAbierto() { return !regInlineWrap?.classList.contains('is-collapsed'); }
   };
 }

@@ -1,23 +1,16 @@
-// src/feature/personal/modulos/clientes/dataClientes.js
-// Gestor Canónico Local-First para Pacientes, Citas, Certificados, Ajustes y Plantillas
-// Colección 'smiles/{uid}' (identidad y estado) + Colección única 'cliente' (cliente/{uid}, invitados, ajustes, plantillas)
-
+import { guardarCitaFirestore, actualizarCitaFirestore, citasOficiales } from '@feature/agendar/citas.js';
+import { auth, getDb } from '@servicios/firebase.js';
+import { collection, doc, getDocFromServer, getDocsFromServer, query, where, writeBatch, setDoc, serverTimestamp } from 'firebase/firestore';
+import { leerPanel, guardarPanel } from './cache.js';
 import { datosNegocio } from '@/negocio.js';
 import { wiPath } from '@widev/navegador.js';
-import { getls, savels } from '@widev/storage.js';
+import { removels } from '@widev/storage.js';
 import { avatar as calcIniciales } from '@widev/nombre.js';
 import { generarSiguienteSmileId } from '@feature/auth/lib/smileId.js';
 
-export const STORAGE_KEY = 'wi_crm_clientes';
-export const STORAGE_KEY_CITAS = 'wi_citas_consolidadas';
-export const STORAGE_KEY_CERTIFICADOS = 'wi_certificados_consolidados';
-export const STORAGE_KEY_AJUSTES_CL = 'wi_cliente_ajustes';
-export const STORAGE_KEY_PLANTILLAS_CL = 'wi_cliente_plantillas';
+const COLECCION_SMILES = 'smiles';
+export const BASE_CODIGO_CITA = 10001;
 
-export const COLECCION_SMILES = 'smiles';
-export const COLECCION_CLIENTE = 'cliente';
-export const BASE_CODIGO_CITA = 200101;
-const CACHE_TTL_MS = 10 * 60 * 1000;
 
 export function generarSiguienteCodigoCita() {
   const existentes = obtenerCitasConsolidadasLocal()
@@ -38,9 +31,11 @@ export function generarTokenNuevo(payload = {}) {
   }
 }
 
-let _memoriaClientes = null;
-let _memoriaCitas = null;
-let _memoriaCertificados = null;
+let panel = {};
+let pendiente;
+const sesion = () => panel.uid && panel.uid === auth.currentUser?.uid ? panel : {};
+const guardarCache = () => sesion().uid && guardarPanel(panel.uid, panel);
+export const ultimaSincronizacion = () => sesion().sincronizado;
 
 export const AJUSTES_DEFAULT = {
   tarifaDefecto: '',
@@ -57,7 +52,7 @@ export const PLANTILLAS_DEFAULT = {
   correoSaludo: 'Confirmamos con éxito tu sesión terapéutica con la especialista Lic. Sofia Reynaga.',
   correoRecordatorio: 'Tu espacio terapéutico está protegido bajo estricto secreto profesional. Te recomendamos conectarte o presentarte 5 minutos antes.',
   correoFirma: 'Consultorio Psicológico América · C.Ps.P. 49425',
-  whatsappCita: 'Hola {nombre}, confirmamos tu cita psicológica para el {fecha} a las {hora}.{meet} Accede a tu portal: {link} (Clave inicial: {clave}).'
+  whatsappCita: 'Hola, {nombre}. Te esperamos el {fecha} a las {hora} (hora de Lima). Revisa tu cita aquí:\n{link}'
 };
 
 export function generarUsername(nombre = '', apellidos = '', email = '') {
@@ -109,7 +104,7 @@ export function normalizarCliente(c = {}) {
     estado: estadoValido,
     avatar: avatarUrl,
     iniciales,
-    // Datos clínicos (viven en cliente/{uid}.perfil)
+    // Datos clínicos (viven en pacientes/{uid}.perfil)
     documentoTipo: c.documentoTipo || 'DNI',
     documento: String(c.documento || '').trim(),
     pais: c.pais || 'Perú',
@@ -126,99 +121,56 @@ export function normalizarCliente(c = {}) {
   };
 }
 
-export function obtenerClientes() {
-  if (_memoriaClientes) return _memoriaClientes;
-  try {
-    const local = getls(STORAGE_KEY);
-    if (local) {
-      if (local.fuente === 'semilla') {
-        _memoriaClientes = [];
-        return [];
-      }
-      const datos = Array.isArray(local) ? local : (local.datos || []);
-      _memoriaClientes = datos.map(normalizarCliente);
-      return _memoriaClientes;
-    }
-  } catch (e) {}
-  _memoriaClientes = [];
-  return [];
-}
+export const obtenerClientes = () => sesion().clientes || [];
 
-/**
- * Guarda paciente:
- * - En 'smiles/{uid}': SOLO identidad (uid, smileId, usuario, nombre, apellidos, email, celular, rol, estado, avatar, iniciales)
- * - En 'cliente/{uid}': userId + smileId + perfil (documento, pais, ciudad, gustos, motivoConsulta, modalidad)
- */
 export async function guardarCliente(clienteData) {
-  let clientes = obtenerClientes();
-  const { getDb } = await import('@core/servicios/firebase.js');
+  const clientes = obtenerClientes();
   const db = await getDb();
+  const smileId = clienteData.smileId || await generarSiguienteSmileId(db, 'cliente', COLECCION_SMILES);
+  const normalizado = normalizarCliente({ ...clienteData, smileId });
+  const index = clientes.findIndex(c => c.id === normalizado.id);
+  const payloadSmiles = {
+    uid: normalizado.uid,
+    smileId: normalizado.smileId,
+    usuario: normalizado.usuario,
+    nombre: normalizado.nombre,
+    apellidos: normalizado.apellidos,
+    email: normalizado.email,
+    celular: normalizado.celular,
+    rol: 'cliente',
+    estado: normalizado.estado,
+    avatar: normalizado.avatar,
+    iniciales: normalizado.iniciales,
+    actualizado: serverTimestamp(),
+    ...(index < 0 ? { creado: serverTimestamp() } : {})
+  };
 
-  let smileId = clienteData.smileId;
-  if (!smileId && db) {
-    smileId = await generarSiguienteSmileId(db, 'cliente', COLECCION_SMILES);
-  }
+  // 2. Expediente en pacientes/{uid} con userId heredado
+  const payloadCliente = {
+    userId: normalizado.uid,
+    smileId: normalizado.smileId,
+    perfil: {
+      documentoTipo: normalizado.documentoTipo,
+      documento: normalizado.documento,
+      pais: normalizado.pais,
+      ciudad: normalizado.ciudad,
+      idiomaPreferido: normalizado.idiomaPreferido,
+      motivoConsulta: normalizado.motivoConsulta,
+      modalidad: normalizado.modalidad,
+      horarioFavorito: normalizado.horarioFavorito,
+      gustos: normalizado.gustos,
+      honorarioPEN: normalizado.honorarioPEN
+    },
+    actualizado: serverTimestamp()
+  };
 
-  const normalizado = normalizarCliente({ ...clienteData, smileId: smileId || '' });
-  const index = clientes.findIndex(c => c.id === normalizado.id || (c.email && normalizado.email && c.email.toLowerCase() === normalizado.email.toLowerCase()));
-
-  if (index >= 0) {
-    clientes[index] = { ...clientes[index], ...normalizado };
-  } else {
-    clientes.unshift(normalizado);
-  }
-
-  _memoriaClientes = clientes;
-  savels(STORAGE_KEY, { timestamp: Date.now(), fuente: 'firestore', datos: clientes });
-
-  if (db) {
-    try {
-      const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-
-      // 1. Esquema mínimo en smiles/{uid}
-      const payloadSmiles = {
-        uid: normalizado.uid,
-        smileId: normalizado.smileId,
-        usuario: normalizado.usuario,
-        nombre: normalizado.nombre,
-        apellidos: normalizado.apellidos,
-        email: normalizado.email,
-        celular: normalizado.celular,
-        rol: 'cliente',
-        estado: normalizado.estado,
-        avatar: normalizado.avatar,
-        iniciales: normalizado.iniciales,
-        actualizado: serverTimestamp(),
-        ...(index < 0 ? { creado: serverTimestamp() } : {})
-      };
-
-      // 2. Expediente en cliente/{uid} con userId heredado
-      const payloadCliente = {
-        userId: normalizado.uid,
-        smileId: normalizado.smileId,
-        perfil: {
-          documentoTipo: normalizado.documentoTipo,
-          documento: normalizado.documento,
-          pais: normalizado.pais,
-          ciudad: normalizado.ciudad,
-          idiomaPreferido: normalizado.idiomaPreferido,
-          motivoConsulta: normalizado.motivoConsulta,
-          modalidad: normalizado.modalidad,
-          horarioFavorito: normalizado.horarioFavorito,
-          gustos: normalizado.gustos,
-          honorarioPEN: normalizado.honorarioPEN
-        },
-        actualizado: serverTimestamp()
-      };
-
-      await Promise.all([
-        setDoc(doc(db, COLECCION_SMILES, normalizado.uid), payloadSmiles, { merge: true }),
-        setDoc(doc(db, COLECCION_CLIENTE, normalizado.uid), payloadCliente, { merge: true })
-      ]);
-    } catch (err) {
-      console.error('[dataClientes] Error sincronizando con Firestore:', err?.message || err);
-    }
-  }
+  const lote = writeBatch(db);
+  lote.set(doc(db, 'smiles', normalizado.uid), payloadSmiles, { merge: true });
+  lote.set(doc(db, 'pacientes', normalizado.uid), payloadCliente, { merge: true });
+  await lote.commit();
+  if (index < 0) clientes.unshift(normalizado);
+  else clientes[index] = normalizado;
+  await guardarCache();
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('wi:cliente-guardado', { detail: normalizado }));
@@ -228,23 +180,22 @@ export async function guardarCliente(clienteData) {
 }
 
 /**
- * Guarda o actualiza una cita en `cliente/{uid}.citas` (o `cliente/invitados.citas` si es Sin Registro)
+ * Guarda o actualiza una cita en la agenda oficial de Firestore.
  */
 export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot = {}) {
   const docId = uidTarget || 'invitados';
   const esInvitado = docId === 'invitados' || citaData.tipoRegistro === 'invitado';
-  const citaId = citaData.id || `cita_${esInvitado ? 'inv_' : ''}${Date.now()}`;
-  const codigo = citaData.codigo || generarSiguienteCodigoCita();
   const modalidad = normalizarModalidadCita(citaData.modalidad);
 
-  const citaObj = {
-    id: citaId,
-    codigo,
+  let citaObj = {
+    id: citaData.id,
+    citaId: citaData.citaId || null,
     userId: docId,
     tipoRegistro: esInvitado ? 'invitado' : 'registrado',
     servicio: citaData.servicio || 'Psicoterapia Individual (TCC)',
     fecha: citaData.fecha || new Date().toISOString().slice(0, 10),
     hora: citaData.hora || '19:30',
+    duracion: citaData.duracion || obtenerAjustesClientesLocal().duracionMin || 50,
     modalidad,
     enlaceMeet: citaData.enlaceMeet || '',
     enlaceMapa: citaData.enlaceMapa || '',
@@ -263,106 +214,38 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
     actualizado: new Date().toISOString()
   };
 
+  citaObj = await guardarCitaFirestore(citaObj, citaData.solicitudId);
   const lista = obtenerCitasConsolidadasLocal();
-  const idx = lista.findIndex(x => x.id === citaId && (x.userId || x.uid) === docId);
+  const idx = lista.findIndex(x => x.id === citaObj.id);
   if (idx >= 0) lista[idx] = { ...lista[idx], ...citaObj };
   else lista.unshift(citaObj);
 
-  _memoriaCitas = lista;
-  savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
-
-  const { getDb } = await import('@core/servicios/firebase.js');
-  const db = await getDb();
-  if (db) {
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-    await setDoc(doc(db, COLECCION_CLIENTE, docId), {
-      userId: docId,
-      citas: { [citaId]: citaObj },
-      actualizado: serverTimestamp()
-    }, { merge: true });
-  }
+  panel.citas = lista;
+  await guardarCache();
 
   return citaObj;
 }
 
-export async function cambiarEstadoCitaCliente(docId, citaId, nuevoEstado, confirmadoEn) {
-  const targetDoc = docId || 'invitados';
+export async function cambiarEstadoCitaCliente(docId, citaId, estado) {
   const lista = obtenerCitasConsolidadasLocal();
-  const item = lista.find(c => (c.userId || c.uid) === targetDoc && c.id === citaId);
-  const cambios = {
-    estado: nuevoEstado, actualizado: new Date().toISOString(),
-    ...(confirmadoEn ? { confirmadoEn, confirmadaPorPaciente: true } : {})
-  };
-
-  const { getDb } = await import('@core/servicios/firebase.js');
-  const db = await getDb();
-  if (confirmadoEn && !db) throw new Error('No se pudo guardar la confirmación en el expediente.');
-  if (db) {
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-    await setDoc(doc(db, COLECCION_CLIENTE, targetDoc), {
-      citas: {
-        [citaId]: cambios
-      },
-      actualizado: serverTimestamp()
-    }, { merge: true });
-  }
-  if (item) {
-    Object.assign(item, cambios);
-    _memoriaCitas = lista;
-    savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
-  }
-  return item;
-}
-
-export async function eliminarCitaCliente(docId, citaId) {
-  const targetDoc = docId || 'invitados';
-  let lista = obtenerCitasConsolidadasLocal().filter(c => !((c.userId || c.uid) === targetDoc && c.id === citaId));
-  _memoriaCitas = lista;
-  savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
-
-  const { getDb } = await import('@core/servicios/firebase.js');
-  const db = await getDb();
-  if (db) {
-    const { doc, updateDoc, deleteField } = await import('firebase/firestore');
-    await updateDoc(doc(db, COLECCION_CLIENTE, targetDoc), {
-      [`citas.${citaId}`]: deleteField()
-    }).catch(() => {});
-  }
-  return lista;
+  const cita = lista.find(c => c.id === citaId && c.userId === (docId || 'invitados'));
+  if (!cita) throw new Error('Cita no disponible.');
+  await actualizarCitaFirestore(citaId, estado);
+  if (estado === 'descartada') panel.citas = lista.filter(c => c !== cita);
+  Object.assign(cita, { estado, activo: !['atendida', 'cancelada', 'descartada'].includes(estado) });
+  await guardarCache();
+  return cita;
 }
 
 export async function guardarCertificadoEnCliente(uid, certData) {
-  const targetDoc = uid || 'invitados';
-  const certId = certData.id || `cert_${Date.now()}`;
-  const certObj = {
-    ...certData,
-    id: certId,
-    userId: targetDoc,
-    creado: certData.creado || new Date().toISOString()
-  };
-
-  const lista = obtenerCertificadosConsolidadosLocal();
-  const idx = lista.findIndex(c => c.id === certId);
-  if (idx >= 0) lista[idx] = certObj;
-  else lista.unshift(certObj);
-
-  _memoriaCertificados = lista;
-  savels(STORAGE_KEY_CERTIFICADOS, { timestamp: Date.now(), fuente: 'firestore', datos: lista });
-
-  const { getDb } = await import('@core/servicios/firebase.js');
   const db = await getDb();
-  if (db) {
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-    await setDoc(doc(db, COLECCION_CLIENTE, targetDoc), {
-      userId: targetDoc,
-      certificados: { [certId]: certObj },
-      actualizado: serverTimestamp()
-    }, { merge: true });
-  }
-  return certObj;
+  const ref = doc(collection(db, 'certificados'));
+  const certificado = { ...certData, certificadoId: ref.id, uid: uid === 'invitados' ? null : uid,
+    uidCertificado: auth.currentUser.uid, emitido: serverTimestamp() };
+  await setDoc(ref, certificado);
+  return certificado;
 }
 
-// ── AJUSTES & PLANTILLAS (cliente/ajustes y cliente/plantillas) ──
 function completarAjustes(guardados = {}) {
   return {
     ...AJUSTES_DEFAULT,
@@ -373,12 +256,15 @@ function completarAjustes(guardados = {}) {
   };
 }
 
-export function obtenerAjustesClientesLocal() {
-  try {
-    const local = getls(STORAGE_KEY_AJUSTES_CL);
-    if (local && typeof local === 'object') return completarAjustes(local);
-  } catch (e) {}
-  return completarAjustes();
+export const obtenerAjustesClientesLocal = () => completarAjustes(sesion().ajustes);
+export const obtenerPlantillasClientesLocal = () => ({ ...PLANTILLAS_DEFAULT, ...sesion().plantillas });
+export const obtenerCitasConsolidadasLocal = () => sesion().citas || [];
+
+async function guardarConfiguracion(id, datos) {
+  await setDoc(doc(await getDb(), 'cliente', id), { ...datos, actualizado: serverTimestamp() }, { merge: true });
+  panel[id] = datos;
+  await guardarCache();
+  return datos;
 }
 
 export async function guardarAjustesClientes(ajustesPayload = {}) {
@@ -388,87 +274,21 @@ export async function guardarAjustesClientes(ajustesPayload = {}) {
     if (finalObj[campo] && !enlace) throw new Error('Pega enlaces HTTPS válidos para Meet y Google Maps.');
     finalObj[campo] = enlace;
   }
-  const { getDb } = await import('@core/servicios/firebase.js');
-  const db = await getDb();
-  if (db) {
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-    await setDoc(doc(db, COLECCION_CLIENTE, 'ajustes'), {
-      ...finalObj,
-      actualizado: serverTimestamp()
-    }, { merge: true });
-  }
-  savels(STORAGE_KEY_AJUSTES_CL, finalObj);
-  return finalObj;
+  return guardarConfiguracion('ajustes', finalObj);
 }
 
-export function obtenerPlantillasClientesLocal() {
-  try {
-    const local = getls(STORAGE_KEY_PLANTILLAS_CL);
-    if (local && typeof local === 'object') return { ...PLANTILLAS_DEFAULT, ...local };
-  } catch (e) {}
-  return { ...PLANTILLAS_DEFAULT };
-}
-
-export async function guardarPlantillasClientes(plantillasPayload = {}) {
-  const finalObj = { ...PLANTILLAS_DEFAULT, ...plantillasPayload };
-  savels(STORAGE_KEY_PLANTILLAS_CL, finalObj);
-  const { getDb } = await import('@core/servicios/firebase.js');
-  const db = await getDb();
-  if (db) {
-    const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-    await setDoc(doc(db, COLECCION_CLIENTE, 'plantillas'), {
-      ...finalObj,
-      actualizado: serverTimestamp()
-    }, { merge: true });
-  }
-  return finalObj;
-}
-
-export function obtenerCitasConsolidadasLocal() {
-  if (_memoriaCitas) return _memoriaCitas;
-  try {
-    const local = getls(STORAGE_KEY_CITAS);
-    if (local && Array.isArray(local.datos)) {
-      _memoriaCitas = local.datos;
-      return _memoriaCitas;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export function obtenerCertificadosConsolidadosLocal() {
-  if (_memoriaCertificados) return _memoriaCertificados;
-  try {
-    const local = getls(STORAGE_KEY_CERTIFICADOS);
-    if (local && Array.isArray(local.datos)) {
-      _memoriaCertificados = local.datos;
-      return _memoriaCertificados;
-    }
-  } catch (e) {}
-  return [];
-}
+export const guardarPlantillasClientes = datos => guardarConfiguracion('plantillas', { ...PLANTILLAS_DEFAULT, ...datos });
 
 export async function eliminarCliente(id) {
-  let clientes = obtenerClientes().filter(c => c.id !== id);
-  _memoriaClientes = clientes;
-  savels(STORAGE_KEY, { timestamp: Date.now(), fuente: 'firestore', datos: clientes });
-
-  try {
-    const { getDb } = await import('@core/servicios/firebase.js');
   const db = await getDb();
-    if (db) {
-      const { doc, deleteDoc } = await import('firebase/firestore');
-      await deleteDoc(doc(db, COLECCION_SMILES, id));
-      await deleteDoc(doc(db, COLECCION_CLIENTE, id)).catch(() => {});
-    }
-  } catch (err) {
-    console.debug('[dataClientes] Eliminación en Firestore:', err?.message || err);
-  }
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:cliente-eliminado', { detail: { id } }));
-  }
-  return clientes;
+  const lote = writeBatch(db);
+  lote.delete(doc(db, 'smiles', id));
+  lote.delete(doc(db, 'pacientes', id));
+  await lote.commit();
+  panel.clientes = obtenerClientes().filter(c => c.id !== id);
+  await guardarCache();
+  window.dispatchEvent(new CustomEvent('wi:cliente-eliminado', { detail: { id } }));
+  return panel.clientes;
 }
 
 export function calcularMetricasClientes(clientes = []) {
@@ -485,99 +305,49 @@ export function calcularMetricasClientes(clientes = []) {
   };
 }
 
-export async function sincronizarClientesDesdeFirestore(forzar = false) {
-  try {
-    if (!forzar) {
-      const cache = getls(STORAGE_KEY);
-      if (cache && cache.fuente === 'firestore' && cache.timestamp && (Date.now() - cache.timestamp < CACHE_TTL_MS)) {
-        if (Array.isArray(cache.datos)) {
-          _memoriaClientes = cache.datos.map(normalizarCliente);
-          return _memoriaClientes;
-        }
-      }
+async function cargarPanel(forzar) {
+  await auth.authStateReady();
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Inicia sesi\u00f3n para continuar.');
+  const db = await getDb();
+  removels('wi_crm_clientes', 'wi_certificados_consolidados', 'wi_citas_consolidadas', 'wi_cliente_ajustes', 'wi_cliente_plantillas');
+  const copia = !forzar && await leerPanel(uid);
+  if (copia) {
+    const personal = await getDocFromServer(doc(db, 'smiles', uid));
+    if (!['personal', 'gestor', 'admin'].includes(personal.data()?.rol) || uid !== auth.currentUser?.uid) {
+      panel = {};
+      removels('wi_panel_pacientes');
+      throw new Error('Acceso denegado');
     }
-
-    const { getDb, auth } = await import('@core/servicios/firebase.js');
-    const db = await getDb();
-    if (!db) return obtenerClientes();
-
-    const usuarioAuth = auth?.currentUser;
-    const usuarioLocal = getls('wiSmile');
-    if (!usuarioAuth && (!usuarioLocal || !['personal', 'gestor', 'admin'].includes(usuarioLocal.rol))) {
-      return obtenerClientes();
-    }
-
-    const { collection, getDocs, query, where, limit } = await import('firebase/firestore');
-    const q = query(collection(db, COLECCION_SMILES), where('rol', '==', 'cliente'), limit(150));
-    const snap = await getDocs(q);
-
-    const smilesRemotos = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-    const snapClientes = await getDocs(query(collection(db, COLECCION_CLIENTE), limit(150)));
-    const todasCitas = [];
-    const todosCerts = [];
-    const perfilesMap = {};
-
-    snapClientes.forEach(docSnap => {
-      const data = docSnap.data() || {};
-      const docId = docSnap.id;
-
-      if (docId === 'ajustes') {
-        savels(STORAGE_KEY_AJUSTES_CL, { ...AJUSTES_DEFAULT, ...data });
-        return;
-      }
-      if (docId === 'plantillas') {
-        savels(STORAGE_KEY_PLANTILLAS_CL, { ...PLANTILLAS_DEFAULT, ...data });
-        return;
-      }
-
-      if (data.perfil && typeof data.perfil === 'object') {
-        perfilesMap[docId] = data.perfil;
-      }
-
-      const pac = smilesRemotos.find(r => (r.uid || r.id) === docId) || {};
-
-      if (data.citas && typeof data.citas === 'object') {
-        Object.values(data.citas).forEach(ct => {
-          if (ct && typeof ct === 'object') {
-            todasCitas.push({
-              ...ct,
-              userId: docId,
-              uid: docId,
-              pacienteNombre: ct.pacienteNombre || `${pac.nombre || ''} ${pac.apellidos || ''}`.trim() || 'Paciente',
-              pacienteEmail: ct.pacienteEmail || pac.email || '',
-              pacienteCelular: ct.pacienteCelular || pac.celular || ''
-            });
-          }
-        });
-      }
-
-      if (data.certificados && typeof data.certificados === 'object') {
-        Object.values(data.certificados).forEach(cert => {
-          if (cert && typeof cert === 'object') {
-            todosCerts.push({ ...cert, userId: docId });
-          }
-        });
-      }
-    });
-
-    const combinados = smilesRemotos.map(s => normalizarCliente({ ...s, ...(perfilesMap[s.uid || s.id] || {}) }));
-    _memoriaClientes = combinados;
-    savels(STORAGE_KEY, { timestamp: Date.now(), fuente: 'firestore', datos: combinados });
-
-    todasCitas.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
-    _memoriaCitas = todasCitas;
-    savels(STORAGE_KEY_CITAS, { timestamp: Date.now(), fuente: 'firestore', datos: todasCitas });
-
-    todosCerts.sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || '')));
-    _memoriaCertificados = todosCerts;
-    savels(STORAGE_KEY_CERTIFICADOS, { timestamp: Date.now(), fuente: 'firestore', datos: todosCerts });
-
-    return combinados;
-  } catch (err) {
-    console.debug('[dataClientes] Error sincronizando con Firestore:', err?.message || err);
+    panel = copia;
+    return panel.clientes;
   }
-  return obtenerClientes();
+
+  const [usuarios, perfiles, ajustes, plantillas, citas] = await Promise.all([
+    getDocsFromServer(query(collection(db, 'smiles'), where('rol', '==', 'cliente'))),
+    getDocsFromServer(collection(db, 'pacientes')),
+    getDocFromServer(doc(db, 'cliente', 'ajustes')),
+    getDocFromServer(doc(db, 'cliente', 'plantillas')),
+    citasOficiales()
+  ]);
+  if (auth.currentUser?.uid !== uid) throw new Error('Sesi\u00f3n finalizada.');
+  const fichas = new Map(perfiles.docs.map(d => [d.id, d.data().perfil]));
+  const clientes = usuarios.docs.map(d => normalizarCliente({ ...d.data(), ...fichas.get(d.id), uid: d.id }));
+  citas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  panel = { uid, clientes, citas, ajustes: ajustes.data(), plantillas: plantillas.data(), sincronizado: Date.now() };
+  await guardarCache();
+  return clientes;
+}
+
+export function sincronizarClientesDesdeFirestore(forzar = false) {
+  if (!pendiente) pendiente = cargarPanel(forzar).catch(error => {
+    if (error.code === 'permission-denied') {
+      panel = {};
+      removels('wi_panel_pacientes');
+    }
+    throw error;
+  }).finally(() => { pendiente = null; });
+  return pendiente;
 }
 
 export function exportarCitasCSV(citas = []) {

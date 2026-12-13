@@ -1,6 +1,7 @@
 // src/feature/cliente/modulos/documentos/documentos.js
 import { getls } from '@widev/storage.js';
-import { cargarPortalCliente } from '../../dataCliente.js';
+import { getDb } from '@servicios/firebase.js';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 
 export async function inicializarDocumentosCliente() {
   const wrap = document.getElementById('moduloDocumentosCliente');
@@ -10,8 +11,9 @@ export async function inicializarDocumentosCliente() {
   const user = getls('wiSmile') || {};
   if (!user?.uid) return;
 
-  const portal = await cargarPortalCliente(user.uid, false);
-  const certs = Object.values(portal.certificados || {});
+  const db = await getDb();
+  const docs = await getDocs(query(collection(db, 'certificados'), where('uid', '==', user.uid)));
+  const certs = docs.docs.map(d => d.data());
 
   if (!certs.length) {
     grid.innerHTML = `

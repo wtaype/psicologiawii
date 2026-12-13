@@ -225,7 +225,8 @@ export const registrarUsuario = async (btn) => {
     }
   }
 
-  if (!wiRateLimit('registro', 3, 60)) return Mensaje(txt.err_too_many, 'error');
+  const limite = wiRateLimit('registro', 3, 60_000);
+  if (!limite.ok) return Mensaje(txt.err_too_many, 'error');
 
   wiSpin(btn, true, txt.btn_registro + '...');
   try {
@@ -260,15 +261,17 @@ export const registrarUsuario = async (btn) => {
       terminosFecha: serverTimestamp()
     };
 
-    // updateProfile y setDoc en paralelo (smiles + cliente/{uid})
+    // updateProfile y setDoc en paralelo (smiles + pacientes/{uid})
     await Promise.all([
       updateProfile(user, { displayName: nombreCompleto }),
       setDoc(doc(db, getColeccionUsuarios(), user.uid), { ...profile, creado: serverTimestamp(), actualizado: serverTimestamp() }),
-      setDoc(doc(db, 'cliente', user.uid), { userId: user.uid, smileId, actualizado: serverTimestamp() }, { merge: true })
+      setDoc(doc(db, 'pacientes', user.uid), { userId: user.uid, smileId, actualizado: serverTimestamp() }, { merge: true })
     ]);
 
+    limite.reset();
     entrar(profile);
   } catch (e) {
+    limite.fail();
     console.error('Registro error:', e);
     Mensaje(mapearErrorAuth(e), 'error');
   } finally {

@@ -194,14 +194,7 @@ export function inicializarPersonal() {
 export function actualizarBadgesSidebar() {
   const badgeClientes = document.getElementById('navBadge_clientes') || document.querySelector('[data-badge-target="clientes"]');
   if (!badgeClientes) return;
-  try {
-    const clientes = getls('wi_crm_clientes');
-    if (Array.isArray(clientes)) {
-      badgeClientes.textContent = String(clientes.length);
-      return;
-    }
-  } catch {}
-  badgeClientes.textContent = '3';
+  badgeClientes.textContent = document.getElementById('clKpiTotal')?.textContent || '';
 }
 
 inicializarPersonal();

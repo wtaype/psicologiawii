@@ -19,11 +19,9 @@ import {
   filaGaleriaADto,
   guardarGaleriaD1,
   guardarGaleriaLoteD1,
-  crearSolicitudCitaD1,
   crearFormularioD1,
   normalizarFilaForm
 } from './src/semillas/tablas/tablas.js';
-import { codigoCitaValido, consultarCitaPorCodigoD1, consultarEnlaceCitaD1, registrarEnlaceCitaD1 } from './src/semillas/tablas/citas.js';
 import negocioSemilla from './src/semillas/negocio.js';
 import serviciosSemilla from './src/semillas/servicios.js';
 import blogsSemilla from './src/semillas/blogs.js';
@@ -33,7 +31,7 @@ import galeriaSemilla from './src/semillas/galeria.js';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
 const ESTADOS_GESTION = new Set(['pendiente', 'confirmada', 'confirmada_paciente', 'atendido', 'resuelto', 'descartada']);
-const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms', 'citas', 'citas-solicitudes']);
+const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms']);
 const RECURSOS_REDEPLOY_SEO = new Set(['negocio', 'servicios', 'blogs', 'noticias']);
 const PUB_CACHE_CC = 'public, max-age=0, s-maxage=300, must-revalidate';
 const MEDIA_CACHE_CC = 'public, max-age=31536000, immutable';
@@ -589,57 +587,6 @@ async function handlePublicFormularios(request, env, url) {
   return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo } : { ok: false, error: res.error }, res.status);
 }
 
-async function handlePublicCitaConfirmacion(request, env, url) {
-  const codigo = url.searchParams.get('cita') || '';
-  const post = request.method === 'POST';
-  if (!post && request.method !== 'GET') return json({ ok: false }, 405);
-  if (post && !esMismoOrigen(request, url)) return json({ ok: false }, 403);
-  if (!codigoCitaValido(codigo)) return json({ ok: false }, 404);
-  if (post) {
-    const body = await request.json().catch(() => null);
-    if (body?.accion !== 'confirmar') return json({ ok: false }, 400);
-  }
-  if (!env.DB) return json({ ok: false }, 503);
-  await prepararBaseD1(env.DB);
-
-  const cita = await consultarCitaPorCodigoD1(env.DB, codigo, post);
-  return cita ? json({ ok: true, cita }) : json({ ok: false }, 404);
-}
-
-async function handlePublicCitaSolicitud(request, env, url) {
-  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
-  await prepararBaseD1(env.DB);
-
-  const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
-  if (token) {
-    const confirmar = request.method === 'POST';
-    if (!confirmar && request.method !== 'GET') return json({ ok: false }, 405);
-    if (confirmar && !esMismoOrigen(request, url)) return json({ ok: false }, 403);
-    const cita = await consultarEnlaceCitaD1(env.DB, token, confirmar);
-    return cita ? json({ ok: true, cita }) : json({ ok: false }, 404);
-  }
-
-  if (request.method === 'GET') {
-    const fecha = String(url.searchParams.get('fecha') || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ ok: false, error: 'Fecha inválida (YYYY-MM-DD)' }, 400);
-    const { results } = await env.DB.prepare(`SELECT horaCita FROM citas WHERE fechaCita = ? AND estado != 'descartada' AND confirmacion IS NULL`).bind(fecha).all();
-    return json({ ok: true, fecha, ocupadas: [...new Set((results || []).map((r) => r.horaCita).filter(Boolean))] });
-  }
-
-  if (request.method === 'POST') {
-    if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
-    if (String(body.website || '').trim()) return json({ ok: true, id: 'ok', codigo: 'CITA-OK' }, 201);
-
-    if (body.accion === 'confirmar_paciente') return json({ ok: false }, 401);
-
-    const res = await crearSolicitudCitaD1(env.DB, body);
-    return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo, fechaCita: res.fechaCita, horaCita: res.horaCita } : { ok: false, error: res.error }, res.status);
-  }
-  return json({ ok: false, error: 'Method Not Allowed' }, 405);
-}
-
 // =============================================================================
 // 2. ENDPOINTS DE GESTIÓN PRIVADA (/api/gestor/*)
 // =============================================================================
@@ -673,52 +620,6 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
       const id = String(url.searchParams.get('id') || '').trim();
       if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
       await env.DB.prepare(`DELETE FROM forms WHERE id = ?`).bind(id).run();
-      return json({ ok: true, id });
-    }
-  }
-
-  if (recurso === 'citas-solicitudes' || recurso === 'citas') {
-    if (request.method === 'GET') {
-      const estado = String(url.searchParams.get('estado') || '').trim().toLowerCase();
-      const stmt = ESTADOS_GESTION.has(estado)
-        ? env.DB.prepare(`SELECT * FROM citas WHERE estado = ? AND (confirmacion IS NULL OR estado = 'confirmada_paciente') ORDER BY creado DESC LIMIT 200`).bind(estado)
-        : env.DB.prepare(`SELECT * FROM citas WHERE confirmacion IS NULL ORDER BY CASE estado WHEN 'pendiente' THEN 0 WHEN 'confirmada' THEN 1 ELSE 2 END, creado DESC LIMIT 200`);
-      const { results } = await stmt.all();
-      return json({ ok: true, solicitudes: (results || []).map(({ confirmacion, ...cita }) => cita) });
-    }
-    if (request.method === 'POST') {
-      const body = await request.json().catch(() => null);
-      if (body?.accion === 'registrar_enlace') {
-        const ok = await registrarEnlaceCitaD1(env.DB, body);
-        return ok ? json({ ok }) : json({ ok, error: 'El enlace necesita una cita futura con fecha y hora válidas.' }, 400);
-      }
-      const id = String(body?.id || '').trim();
-      const estado = String(body?.estado || 'confirmada').trim().toLowerCase();
-      if (!id || !ESTADOS_GESTION.has(estado)) return json({ ok: false, error: 'Parámetros inválidos' }, 400);
-      await env.DB.prepare(
-        `UPDATE citas SET estado = ?, clienteUid = COALESCE(NULLIF(?, ''), clienteUid),
-         citaOficialId = COALESCE(NULLIF(?, ''), citaOficialId),
-         actualizado = CASE WHEN confirmacion IS NULL THEN ? ELSE actualizado END WHERE id = ?`
-      ).bind(
-        estado,
-        String(body?.clienteUid ?? body?.cliente_uid ?? ''),
-        String(body?.citaOficialId ?? body?.cita_oficial_id ?? ''),
-        ahoraUtc(),
-        id
-      ).run();
-      return json({ ok: true, id, estado });
-    }
-    if (request.method === 'DELETE') {
-      const citaOficialId = url.searchParams.get('citaOficialId');
-      const clienteUid = url.searchParams.get('clienteUid');
-      if (citaOficialId && clienteUid) {
-        await env.DB.prepare(`UPDATE citas SET estado = 'descartada' WHERE clienteUid = ? AND citaOficialId = ? AND confirmacion IS NOT NULL`)
-          .bind(clienteUid, citaOficialId).run();
-        return json({ ok: true });
-      }
-      const id = String(url.searchParams.get('id') || '').trim();
-      if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
-      await env.DB.prepare(`DELETE FROM citas WHERE id = ?`).bind(id).run();
       return json({ ok: true, id });
     }
   }
@@ -1024,8 +925,6 @@ export default {
     if (path === '/api/public/blogs/stats') return handlePublicBlogStats(request, env, url, ctx);
     if (path === '/api/public/noticias/stats') return handlePublicNoticiaStats(request, env, url, ctx);
     if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
-    if (path === '/api/public/citas/confirmacion') return handlePublicCitaConfirmacion(request, env, url);
-    if (path === '/api/public/citas' || path === '/api/public/cita-solicitud') return handlePublicCitaSolicitud(request, env, url);
 
     if (path === '/api/gestor/sembrar') return handleGestorSembrar(request, env, url);
     if (path === '/api/gestor/redeploy') return handleGestorRedeploy(request, env, url, ctx);

@@ -2,16 +2,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Comprueba si el usuario tiene el rol de personal, gestor o administrador.
     function esPersonal() {
       return request.auth != null &&
         get(/databases/$(database)/documents/smiles/$(request.auth.uid)).data.rol in ['personal', 'gestor', 'admin'];
     }
 
+    // Comprueba si el UID indicado coincide con el de la sesión.
     function esDueno(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    // 1. Usuarios y Perfiles de Acceso (smiles) — Bóveda privada (App Check Enforced)
+    // Verifica que el paciente solo cambie los campos permitidos de su perfil.
+    function perfilEditable(antes, despues) {
+      return despues.diff(antes).affectedKeys().hasOnly(['documentoTipo', 'documento', 'pais', 'ciudad',
+        'idiomaPreferido', 'modalidad', 'gustos', 'horarioFavorito']);
+    }
+
+    // Valida el origen, el estado inicial y los datos de la solicitud de cita.
+    function solicitud(d) {
+      return d.clase == 'solicitud' && d.estado == 'solicitada' && d.creado == request.time &&
+        (d.clienteUid == null ? d.origen == 'web' : d.origen == 'portal' && esDueno(d.clienteUid)) &&
+        d.keys().hasOnly(['clase', 'estado', 'origen', 'clienteUid', 'creado', 'nombre', 'email', 'telefono',
+          'servicioNombre', 'modalidad', 'motivo', 'fechaCita', 'horaCita']) &&
+        d.nombre.size() <= 160 && d.nombre.matches('.*[^[:space:]].*') &&
+        d.email.matches('.{0,254}') && d.telefono.matches('.{0,35}') && d.motivo.matches('(?s).{0,800}') &&
+        d.servicioNombre.matches('.{0,160}') && d.modalidad.matches('.{0,160}') &&
+        d.fechaCita.matches('.{10}') && d.horaCita.matches('([01][0-9]|2[0-3]):[0-5][0-9]');
+    }
+
+    // Permite confirmar una vez antes del inicio y consultar la cita confirmada hasta 24 h después del inicio.
+    function enlace(d) {
+      let pendiente = d.confirmo == null;
+      return d.clase == 'acceso' && d.activo && request.time < (pendiente ? d.inicio : d.inicio + duration.value(24, 'h')) &&
+        (request.method == 'get' || (pendiente && request.resource.data.confirmo == request.time &&
+          request.resource.data.diff(d).affectedKeys().hasOnly(['confirmo'])));
+    }
+
+    // El personal gestiona las cuentas, cada usuario edita la suya y las consultas con límite 1 admiten invitados.
     match /smiles/{uid} {
       allow get: if esDueno(uid) || esPersonal();
       allow list: if esPersonal() || request.query.limit == 1;
@@ -24,14 +52,39 @@ service cloud.firestore {
       allow delete: if esPersonal();
     }
 
-    // 2. Portal Consolidado del Paciente (cliente/{uid}: perfil, citas, certificados, invitados, ajustes, plantillas)
-    match /cliente/{uid} {
-      allow read: if esDueno(uid) || esPersonal();
-      allow create, update: if esPersonal() || esDueno(uid);
-      allow delete: if esPersonal();
+    // Solo el personal puede leer y modificar los ajustes y las plantillas.
+    match /cliente/{id} {
+      allow read, write: if id in ['ajustes', 'plantillas'] && esPersonal();
     }
 
-    // Todo lo demás queda cerrado explícitamente en Firestore (vive ahora en D1 + Edge Worker)
+    // El personal gestiona todas las fichas y cada paciente puede crear, consultar y editar la suya con restricciones.
+    match /pacientes/{uid} {
+      allow read, write: if esPersonal();
+      allow get: if esDueno(uid);
+      allow create: if esDueno(uid) && request.resource.data.userId == uid && request.resource.data.actualizado == request.time &&
+        request.resource.data.keys().hasOnly(['userId', 'smileId', 'perfil', 'actualizado']) &&
+        perfilEditable({}, request.resource.data.get('perfil', {}));
+      allow update: if esDueno(uid) && request.resource.data.actualizado == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['perfil', 'actualizado']) &&
+        perfilEditable(resource.data.get('perfil', {}), request.resource.data.get('perfil', {}));
+    }
+
+    // El personal gestiona la agenda, la web recibe solicitudes y cada paciente consulta sus citas activas.
+    match /citas/{id} {
+      allow read, write: if esPersonal();
+      allow create: if id.matches('[a-zA-Z0-9]{20}') && solicitud(request.resource.data);
+      allow get: if id.matches('dia_.{10}') && (resource == null || resource.data.clase == 'disponibilidad');
+      allow list: if resource.data.clase == 'acceso' && resource.data.activo && esDueno(resource.data.pacienteUid);
+      allow get, update: if id.matches('[A-F0-9]{32}') && enlace(resource.data);
+    }
+
+    // El personal gestiona los certificados y cada paciente solo puede consultar los suyos.
+    match /certificados/{id} {
+      allow read, write: if esPersonal();
+      allow read: if esDueno(resource.data.uid);
+    }
+
+    // Cualquier otra ruta queda cerrada.
     match /{document=**} {
       allow read, write: if false;
     }

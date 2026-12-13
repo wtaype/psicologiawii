@@ -98,7 +98,8 @@ export async function enviarCorreo({
   pedidoId = '',
   clienteId = '',
   desde = '',
-  responderA = ''
+  responderA = '',
+  guardarHistorial = true
 } = {}) {
   const ajustes = obtenerAjustesCorreo();
   const endpoint = resolverEndpointCorreo(ajustes.workerUrl);
@@ -179,7 +180,7 @@ export async function enviarCorreo({
     creado: timestamp
   };
 
-  guardarCorreoLocal(registroCorreo);
+  if (guardarHistorial) guardarCorreoLocal(registroCorreo);
   return registroCorreo;
 }
 

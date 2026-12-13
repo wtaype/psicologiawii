@@ -86,7 +86,7 @@
       "desc": "Evidence-based clinical psychology articles on anxiety, couples therapy, parenting, and emotional well-being.",
       "keywords": "clinical psychology blog, anxiety guides, couples therapy, mental health"
     },
-    "citas": {
+    "agendar": {
       "titulo": "Schedule Psychological Appointment",
       "desc": "Schedule your confidential in-person psychology consultation in Lima or online via Google Meet in seconds.",
       "keywords": "book psychologist appointment, online therapy Google Meet, Lima psychologist"
@@ -184,7 +184,14 @@
     "btnNew": "Schedule another",
     "seleccionarConsulta": "Choose a consultation…",
     "seleccionarHorario": "Select an available date and time.",
+    "esperaSolicitud": "We received your request. Please wait 30 seconds before sending another one.",
+    "datosInvalidos": "Check the name, email and phone number before sending your request.",
     "confirmacion": {
+      "contactar": "Contact us on WhatsApp",
+      "agendarOtra": "Book another appointment",
+      "accesoInvalido": "Appointment unavailable. Check your link or contact the office.",
+      "detallePendiente": "Review the details and confirm your attendance.",
+      "detalleConfirmada": "Here are your confirmed appointment details.",
       "titulo": "Your appointment",
       "confirmar": "Confirm appointment",
       "enviando": "Confirming…",
@@ -204,6 +211,9 @@
       "meet": "Open Google Meet"
     },
     "correo": {
+      "gracias": "Thank you for your visit",
+      "invitacionPortal": "Thank you for trusting our team. You can sign up or sign in to the patient portal whenever you want to book your next appointment.",
+      "abrirPortal": "Open patient portal",
       "recordatorio": "Your appointment reminder",
       "solicitud": "Please confirm your appointment",
       "confirmada": "Your appointment is confirmed",

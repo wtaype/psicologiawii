@@ -144,7 +144,7 @@ export const tplActivarCuenta = () => {
   return `
   <div class="wilg_head">
     <img src="${getLogoFull()}" alt="Logo" class="wilg_brand_logo" onerror="this.src='/favicon.ico'">
-    <h2>${data.cod ? `Activar Acceso · Cita #${data.cod}` : 'Activar Portal de Paciente'}</h2>
+    <h2>Activar Portal de Paciente</h2>
     <p>Define tu usuario y crea tu contraseña para ingresar y confirmar tu cita.</p>
   </div>
   ${data.e || data.n ? `
@@ -230,7 +230,7 @@ export const activarCuentaDesdeToken = async (btn) => {
 
     const [snapSmiles, snapCliente] = await Promise.all([
       getDoc(doc(db, getColeccionUsuarios(), user.uid)).catch(() => null),
-      getDoc(doc(db, 'cliente', user.uid)).catch(() => null)
+      getDoc(doc(db, 'pacientes', user.uid)).catch(() => null)
     ]);
     const docSmiles = snapSmiles?.exists?.() ? snapSmiles.data() : {};
     const docCliente = snapCliente?.exists?.() ? snapCliente.data() : {};
@@ -257,30 +257,6 @@ export const activarCuentaDesdeToken = async (btn) => {
       terminos: true
     };
 
-    const citasExistentes = Object.values(docCliente.citas || {});
-    const yaExisteCita = data.cod && citasExistentes.some(ct => String(ct?.codigo || '') === String(data.cod));
-
-    const citaId = `cita_${Date.now()}`;
-    const citaPayload = (data.cod && !yaExisteCita) ? {
-      [citaId]: {
-        id: citaId,
-        codigo: String(data.cod),
-        userId: user.uid,
-        tipoRegistro: 'registrado',
-        servicio: data.s || 'Psicoterapia Individual (TCC)',
-        fecha: data.f || new Date().toISOString().slice(0, 10),
-        hora: data.h || '19:30',
-        modalidad: data.mod || 'Virtual Vía Google Meet',
-        enlaceMeet: data.meet || '',
-        estado: 'pendiente',
-        confirmadaPorPaciente: false,
-        pacienteNombre: data.n || nombre,
-        pacienteEmail: data.e,
-        pacienteCelular: data.c || '',
-        creado: new Date().toISOString()
-      }
-    } : {};
-
     await Promise.all([
       updateProfile(user, { displayName: data.n || nombre }),
       setDoc(doc(db, getColeccionUsuarios(), user.uid), {
@@ -288,16 +264,14 @@ export const activarCuentaDesdeToken = async (btn) => {
         ...(!snapSmiles?.exists?.() ? { creado: serverTimestamp() } : {}),
         actualizado: serverTimestamp()
       }, { merge: true }),
-      setDoc(doc(db, 'cliente', user.uid), {
+      setDoc(doc(db, 'pacientes', user.uid), {
         userId: user.uid,
         smileId,
-        ...(Object.keys(citaPayload).length ? { citas: citaPayload } : {}),
         actualizado: serverTimestamp()
       }, { merge: true })
     ]);
 
-    const destinoPortal = data.cod ? `/cliente?confirmar=${encodeURIComponent(data.cod)}` : '/cliente';
-    entrar(profile, true, destinoPortal);
+    entrar(profile, true, '/cliente');
   } catch (e) {
     console.error('Error activando cuenta:', e);
     Mensaje(mapearErrorAuth(e), 'error');
