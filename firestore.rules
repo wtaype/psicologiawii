@@ -85,3 +85,4 @@ service cloud.firestore {
     } // El personal gestiona los certificados y cada paciente puede leer los suyos.
   }
 }
+
