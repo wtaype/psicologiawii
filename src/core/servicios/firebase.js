@@ -85,6 +85,10 @@ export async function obtenerHeadersGestor(conJson = false) {
   const headers = { Authorization: `Bearer ${token}` };
   if (conJson) headers['Content-Type'] = 'application/json';
 
+  return agregarAppCheck(headers);
+}
+
+export async function agregarAppCheck(headers) {
   const instanciaAc = appCheck || initAppCheck();
   if (instanciaAc) {
     try {

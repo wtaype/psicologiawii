@@ -1,3 +1,5 @@
+import { linkweb } from '@wii';
+import { formatearHorarioLocal } from '@widev/fecha.js';
 import { enviarCorreo } from '../../correo/enviar.js';
 import { wicopy } from '@widev/copy.js';
 // src/feature/personal/modulos/clientes/tabs/general/general.js
@@ -73,6 +75,8 @@ export function initGeneral(ctx = {}) {
     const gracias = tipo === 'agradecer';
     el('crmAccion').textContent = titulos[tipo];
     el('crmHorario').disabled = el('crmHorario').hidden = gracias;
+    el('crmTemaGrupo').hidden = gracias;
+    el('crmAsuntoGrupo').classList.toggle('cl-crm-full', gracias);
     el('crmGraciasInfo').hidden = !gracias;
     el('crmServicioGrupo').hidden = el('crmMontoGrupo').hidden = tipo !== 'confirmar';
     campo('Monto').disabled = tipo !== 'confirmar';
@@ -115,6 +119,7 @@ export function initGeneral(ctx = {}) {
   function autocompletarCita(reiniciar = false) {
     const { cliente, existente } = citaDelFormulario();
     if (!reiniciar && existente?.id === citaCargada) return;
+    if (reiniciar || citaCargada || existente) campo('Tema').value = existente?.tema || '';
     citaCargada = existente?.id;
     actualizarModalidad(existente || { modalidad: cliente?.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
   }
@@ -163,7 +168,7 @@ export function initGeneral(ctx = {}) {
     delete form.dataset.tokenConfirmacion;
     campo('Nombre').value = c ? [c.nombre, c.apellidos].filter(Boolean).join(' ') : '';
     campo('Email').value = c?.email || '';
-    if (c?.motivoConsulta) campo('Servicio').value = c.motivoConsulta;
+    campo('Servicio').value = '';
     campo('Monto').value = c ? tarifaCliente(c) : '';
     tableBody.querySelectorAll('.cl-row').forEach(r => r.classList.toggle('selected', r.dataset.id === clienteSeleccionadoId));
     autocompletarCita(true);
@@ -315,7 +320,7 @@ export function initGeneral(ctx = {}) {
       tableBody.querySelector('.selected')?.classList.remove('selected');
       campo('Monto').value = campo('Nota').value = campo('Asunto').value = '';
       if (field === 'Nombre') campo('Email').value = '';
-      campo('Servicio').selectedIndex = 0;
+      campo('Tema').value = campo('Servicio').value = '';
     }
     actualizarBoton();
   };
@@ -332,7 +337,8 @@ export function initGeneral(ctx = {}) {
       idioma: cliente?.idiomaPreferido || 'es', asuntoCustom: valor('Asunto'), notas: valor('Nota'),
       codigo: existente?.codigo || generarSiguienteCodigoCita(),
       confirmadaPorPaciente: existente?.confirmadaPorPaciente,
-      servicio: (!recordatorio && valor('Servicio')) || existente?.servicio || cliente?.motivoConsulta || 'Psicoterapia individual',
+      tema: valor('Tema'),
+      servicio: (!recordatorio && valor('Servicio')) || existente?.servicio || '',
       honorarioPEN: recordatorio ? existente?.honorarioPEN || 0 : Number(valor('Monto')),
       ...leerDestinoCita(modalidad, valor('Meet'), valor('Direccion'))
     };
@@ -361,12 +367,20 @@ export function initGeneral(ctx = {}) {
         }, { nombre: d.nombre, email: d.email, celular: d.celular });
         ctx.onCitasActualizadas?.();
         enlace = urlAgendar(cita, d.idioma);
-        mensaje.value = mensajeAgendar(cita, d.idioma);
+        mensaje.textContent = mensajeAgendar(cita, d.idioma);
         el('crmResultado').textContent = 'Cita #' + cita.codigo + ' guardada';
+        const horario = formatearHorarioLocal(cita.fecha, cita.hora, 'es');
+        el('crmPaciente').textContent = cita.pacienteNombre;
+        el('crmFechaCita').textContent = horario.fecha;
+        el('crmHoraCita').textContent = horario.hora + ' · Hora de Lima · ' + cita.duracion + ' min';
+        el('crmTemaCita').hidden = !cita.tema;
+        el('crmTemaCita').textContent = cita.tema ? 'Tema · ' + cita.tema : '';
+        el('crmLugarCita').textContent = [cita.modalidad, cita.direccion || (cita.enlaceMeet && 'Google Meet')].filter(Boolean).join(' · ');
         el('crmEstadoCorreo').textContent = d.email ? 'Enviando correo…' : 'El mensaje está listo para compartir.';
         wiModal.open('crmRecCompartir');
         if (d.email) {
           await enviarCitaPorCorreo(d, cita);
+          mensaje.textContent = mensajeAgendar(cita, d.idioma, true);
           el('crmEstadoCorreo').textContent = 'Correo enviado a ' + d.email;
         }
       }
@@ -464,7 +478,7 @@ export function initGeneral(ctx = {}) {
         gustos
       });
 
-      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
+      const origin = new URL(linkweb).origin;
       const tokenNuevo = generarTokenNuevo({
         u: pacGuardado.uid,
         sid: pacGuardado.smileId || '',

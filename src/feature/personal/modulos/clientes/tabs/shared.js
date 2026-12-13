@@ -1,3 +1,5 @@
+import { linkweb } from '@wii';
+import { Saludar } from '@widev/saludo.js';
 // src/feature/personal/modulos/clientes/tabs/shared.js
 // Helpers compartidos entre todos los tabs del módulo Clientes (0 código duplicado)
 import { formatearHorarioLocal } from '@widev/fecha.js';
@@ -28,7 +30,7 @@ export function paraHtml(datos) {
 }
 
 export function generarLinkPortal(uid, email) {
-  const base = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
+  const base = new URL(linkweb).origin;
   const params = new URLSearchParams();
   if (uid) params.set('uid', uid);
   if (email) params.set('email', email);
@@ -45,7 +47,7 @@ export function abrirWhatsAppCliente(c) {
 
 export function construirLoginLinkPaciente(p, extras = {}) {
   if (!p) return '';
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://consultorioamerica.com';
+  const origin = new URL(linkweb).origin;
   const codigo = extras.codigo || generarSiguienteCodigoCita();
   if (p.estado === 'sin-password') {
     const tokenPac = generarTokenNuevo({
@@ -119,6 +121,7 @@ export function construirCorreoCita(d, citaCodigo) {
     recordatorio: d.recordatorio,
     asunto,
     precio: d.honorarioPEN > 0 ? d.honorarioPEN.toFixed(2) : '',
+    tema: d.tema,
     notaPaciente: d.notas,
     plantillaPersonalizada: {
       ...plantillas,
@@ -131,16 +134,21 @@ export function construirCorreoCita(d, citaCodigo) {
 
 export function urlAgendar(cita, idioma) {
   const ref = typeof cita === 'string' ? cita : (cita?.id || cita?.codigo || '');
-  return new URL(buildRuta("/agendar", idioma) + "?" + new URLSearchParams({ cita: ref }), location.origin).href;
+  return new URL(buildRuta("/agendar", idioma) + "?" + new URLSearchParams({ cita: ref }), linkweb).href;
 }
 
-export function mensajeAgendar(cita, idioma) {
+export function mensajeAgendar(cita, idioma, enviado = false) {
   const link = urlAgendar(cita, idioma);
   const plantilla = obtenerPlantillasClientesLocal().whatsappCita;
   const texto = plantilla && !plantilla.includes('{clave}') ? plantilla : PLANTILLAS_DEFAULT.whatsappCita;
-  const campos = { ...formatearHorarioLocal(cita.fecha, cita.hora, idioma),
-    nombre: getNombre(cita.pacienteNombre), meet: cita.enlaceMeet || '', link };
-  const mensaje = texto.replace(/{(nombre|fecha|hora|meet|link)}/g, (_, campo) => campos[campo]);
+  const nombre = getNombre(cita.pacienteNombre);
+  const campos = {
+    saludo: Saludar(nombre, idioma, { timeZone: 'America/Lima' }),
+    aviso: enviado ? 'Te enviamos los detalles por correo. ' : '',
+    ...formatearHorarioLocal(cita.fecha, cita.hora, idioma),
+    nombre, meet: cita.enlaceMeet || '', link };
+  if (cita.confirmadaPorPaciente && texto === PLANTILLAS_DEFAULT.whatsappCita) return campos.saludo + ". Tu cita está confirmada. Consulta los detalles aquí: " + link;
+  const mensaje = texto.replace(/{(saludo|aviso|nombre|fecha|hora|meet|link)}/g, (_, campo) => campos[campo]);
   return mensaje.includes(link) ? mensaje : mensaje + '\n' + link;
 }
 
@@ -153,7 +161,7 @@ export async function enviarCitaPorCorreo(d, cita) {
 export function correoGracias(d) {
   const t = getCoreLang(d.idioma).citas.correo;
   const asunto = (d.asuntoCustom || t.gracias).replace(/[\r\n]+/g, ' ');
-  const link = new URL(buildRuta('/login', d.idioma), location.origin).href;
+  const link = new URL(buildRuta('/login', d.idioma), linkweb).href;
   const contenidoHtml = `<h2>${escapar(t.gracias)}, ${escapar(getNombre(d.nombre))}</h2>
     ${d.notas ? '<p>' + escapar(d.notas).replace(/\n/g, '<br>') + '</p>' : ''}
     <p>${escapar(t.invitacionPortal)}</p>

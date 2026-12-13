@@ -371,28 +371,77 @@
 .cl-crm-tab-btn[aria-pressed="true"]:hover { background: var(--mco); color: white; }
 #crmHorario { padding: 0; border: 0; margin: 0; }
 .cl-gracias-info, #crmEstadoCorreo { font-size: .86rem; color: var(--tx2); }
-.cl-compartir-title-wrap {
+#crmRecCompartir .modalBody {
+  max-width: 680px;
+  min-height: min(650px, 86dvh);
+  max-height: 94dvh;
+  box-sizing: border-box;
+  padding: clamp(16px, 3vh, 30px) clamp(16px, 4vw, 36px);
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-right: 32px;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: clamp(7px, 1.4vh, 12px);
+  overflow-wrap: anywhere;
 }
+#crmRecCompartir .modalBody > * { flex-shrink: 0; }
+#crmRecCompartir .modalX {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--brd);
+  background: var(--mbg);
+  font-size: 1.1rem;
+  top: 16px;
+  right: 16px;
+}
+#crmRecCompartir .modalX:is(:hover, :focus-visible) { background: var(--mco); color: white; }
+.cl-compartir-title-wrap, .cl-resumen {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+}
+#crmResultado { margin: 0; font-size: clamp(1.3rem, 4vw, 1.75rem); }
 .cl-compartir-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
+  display: grid;
+  place-items: center;
+  width: clamp(60px, 10vh, 84px);
+  aspect-ratio: 1;
   border-radius: 50%;
   background: rgb(16 185 129 / .16);
   color: #10b981;
-  font-size: 1.15rem;
-  flex-shrink: 0;
+  font-size: clamp(2.7rem, 7vh, 3.6rem);
 }
-.cl-compartir-input {
+.cl-resumen {
+  background: var(--mbg);
+  border-radius: 16px;
+  padding: 14px 20px;
+  gap: 5px;
+  border: 1px solid var(--brd);
+  font-size: 1rem;
+}
+.cl-resumen strong, .cl-resumen b { font-size: 1.2rem; }
+#crmFechaCita { font-size: 1.1rem; }
+#crmFechaCita::first-letter { text-transform: uppercase; }
+#crmEstadoCorreo { text-align: center; margin: 0; }
+#crmHoraCita { color: var(--mco); }
+#crmLugarCita { max-width: 48ch; font-size: .95rem; }
+#crmMensajeLabel { margin: 0; font-size: .88rem; }
+#crmMensajeLabel i { color: #10b981; font-size: 1.1rem; }
+#crmRecMensaje {
   width: 100%;
-  margin: .5rem 0 1.15rem;
-  font-size: .88rem;
+  height: auto;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: .93rem;
+  user-select: text;
+}
+@media (max-height: 675px) and (min-width: 540px) {
+  .cl-compartir-title-wrap { display: flex; align-items: center; justify-content: center; }
 }
 .cl-compartir-actions {
   grid-template-columns: 1fr 1.25fr auto;

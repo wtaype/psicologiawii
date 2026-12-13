@@ -52,7 +52,7 @@ export const PLANTILLAS_DEFAULT = {
   correoSaludo: 'Confirmamos con éxito tu sesión terapéutica con la especialista Lic. Sofia Reynaga.',
   correoRecordatorio: 'Tu espacio terapéutico está protegido bajo estricto secreto profesional. Te recomendamos conectarte o presentarte 5 minutos antes.',
   correoFirma: 'Consultorio Psicológico América · C.Ps.P. 49425',
-  whatsappCita: 'Hola, {nombre}. Te esperamos el {fecha} a las {hora} (hora de Lima). Revisa tu cita aquí:\n{link}'
+  whatsappCita: '{saludo}. {aviso}Por favor, confirma tu cita aquí: {link}'
 };
 
 export function generarUsername(nombre = '', apellidos = '', email = '') {
@@ -192,7 +192,8 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
     citaId: citaData.citaId || null,
     userId: docId,
     tipoRegistro: esInvitado ? 'invitado' : 'registrado',
-    servicio: citaData.servicio || 'Psicoterapia Individual (TCC)',
+    servicio: citaData.servicio ?? '',
+    tema: citaData.tema || '',
     fecha: citaData.fecha || new Date().toISOString().slice(0, 10),
     hora: citaData.hora || '19:30',
     duracion: citaData.duracion || obtenerAjustesClientesLocal().duracionMin || 50,
@@ -258,7 +259,13 @@ function completarAjustes(guardados = {}) {
 
 export const obtenerAjustesClientesLocal = () => completarAjustes(sesion().ajustes);
 export const tarifaCliente = c => c.honorarioPEN ?? (parseFloat(sesion().ajustes?.tarifaDefecto) || 0);
-export const obtenerPlantillasClientesLocal = () => ({ ...PLANTILLAS_DEFAULT, ...sesion().plantillas });
+export function obtenerPlantillasClientesLocal() {
+  const p = { ...PLANTILLAS_DEFAULT, ...sesion().plantillas };
+  if (p.whatsappCita === 'Hola, {nombre}. Te esperamos el {fecha} a las {hora} (hora de Lima). Revisa tu cita aquí:\n{link}') {
+    p.whatsappCita = PLANTILLAS_DEFAULT.whatsappCita;
+  }
+  return p;
+}
 export const obtenerCitasConsolidadasLocal = () => sesion().citas || [];
 
 async function guardarConfiguracion(id, datos) {

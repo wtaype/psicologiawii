@@ -16,7 +16,7 @@ export function generarPlantillaCita({
   cliente = '', citaId = '', idioma = 'es',
   fechaHora = '', fecha, hora, modalidad = 'Virtual Vía Google Meet',
   enlaceMeet, enlaceMapa, direccion, linkConfirmacion, linkPortal, esNuevoAcceso, estadoCita,
-  asunto, recordatorio, precio, notaPaciente,
+  asunto, recordatorio, precio, notaPaciente, tema,
   plantillaPersonalizada = {}, negocio = {}
 } = {}) {
   const { correo: t, confirmacion: ficha } = getCoreLang(idioma).citas;
@@ -58,6 +58,7 @@ export function generarPlantillaCita({
         <tr><td style="padding:13px 15px;line-height:1.45;">
           <strong style="font-size:18px;">${escapar(Capi(horario.fecha))}</strong><br>
           ${horario.hora ? `<strong style="font-size:18px;">${escapar(horario.hora)}</strong> · <small>${ficha.horaLima}</small><br>` : ''}
+          ${tema ? `<strong>Tema</strong> · ${escapar(tema)}<br>` : ''}
           <strong>${virtual ? `${t.online} · ${ficha.virtual}` : ficha.presencial}</strong>
           ${!virtual && direccion ? `<br>${escapar(direccion)}` : ''}
         </td></tr>

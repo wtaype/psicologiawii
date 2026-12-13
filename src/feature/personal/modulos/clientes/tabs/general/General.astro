@@ -232,15 +232,20 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
               <label class="sn-label" for="crmRecEmail"><span id="crmEmailLabel">Correo (opcional)</span></label>
               <input type="email" id="crmRecEmail" class="sn-input" placeholder="cliente@correo.com" />
             </div>
-            <div class="sn-form-group cl-crm-full">
-              <label class="sn-label" for="crmRecAsunto">Asunto personalizado (opcional)</label>
+            <div class="sn-form-group" id="crmAsuntoGrupo">
+              <label class="sn-label" for="crmRecAsunto">Asunto (opcional)</label>
               <input type="text" id="crmRecAsunto" class="sn-input" placeholder="Recordatorio de tu cita · Consultorio Psicológico América" />
+            </div>
+            <div class="sn-form-group" id="crmTemaGrupo">
+              <label class="sn-label" for="crmRecTema">Tema (opcional)</label>
+              <input id="crmRecTema" class="sn-input" maxlength="100" placeholder="Ej. Seguimiento" />
             </div>
           </div>
           <fieldset id="crmHorario" class="cl-crm-send-grid">
             <div class="sn-form-group cl-crm-full" id="crmServicioGrupo" hidden>
               <label class="sn-label" for="crmRecServicio">Servicio</label>
               <select id="crmRecServicio" class="sn-select">
+                <option value="">Sin especificar</option>
                 {especialidadesOpciones.map((r: string) => (
                   <option value={r}>{r}</option>
                 ))}
@@ -294,15 +299,20 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
   <div id="crmRecCompartir" class="wiModal" role="dialog" aria-modal="true" aria-labelledby="crmResultado">
     <div class="modalBody">
       <button type="button" class="modalX" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
-      <div class="cl-crm-rec-head">
-        <div class="cl-compartir-title-wrap">
+      <div class="cl-compartir-title-wrap">
           <span class="cl-compartir-check" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
           <h2 class="cl-crm-title" id="crmResultado"></h2>
-        </div>
+      </div>
+      <div class="cl-resumen">
+        <strong id="crmPaciente"></strong>
+        <span id="crmFechaCita"></span>
+        <b id="crmHoraCita"></b>
+        <span id="crmTemaCita" hidden></span>
+        <span id="crmLugarCita"></span>
       </div>
       <p id="crmEstadoCorreo" role="status"></p>
-      <label class="sn-label" for="crmRecMensaje">Mensaje de WhatsApp</label>
-      <input type="text" class="sn-input cl-compartir-input" id="crmRecMensaje" readonly />
+      <span id="crmMensajeLabel" class="sn-label"><i class="fa-brands fa-whatsapp"></i> Mensaje de WhatsApp</span>
+      <div class="sn-input" id="crmRecMensaje" role="textbox" aria-readonly="true" aria-labelledby="crmMensajeLabel"></div>
       <div class="cl-crm-send-actions cl-compartir-actions">
         <button type="button" class="cl-crm-btn cl-crm-btn--soft" id="crmCopiarEnlace"><i class="fa-solid fa-link"></i> Copiar enlace</button>
         <button type="button" class="cl-crm-btn cl-crm-btn--primary" id="crmRecCopiar"><i class="fa-brands fa-whatsapp"></i> Copiar mensaje</button>

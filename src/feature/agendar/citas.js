@@ -1,4 +1,4 @@
-import { auth, getDb } from '@servicios/firebase.js';
+import { auth, getDb, agregarAppCheck } from '@servicios/firebase.js';
 import { wiRateLimit } from '@widev/ratelimit.js';
 import { getls, removels, savels } from '@widev/storage.js';
 import { collection, doc, getDocFromServer, getDocs, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
@@ -244,21 +244,27 @@ export async function consultarInvitacion(codigo, confirmar = false) {
   const cita = (await getDocFromServer(ref)).data();
   if (!cita?.activo || cita.clase !== 'cita' || Date.now() >= limiteCita(cita)) throw new Error('citaNoDisponible');
   if (confirmar && !cita.confirmo) {
-    let confirmadaAhora = false;
     try {
       await updateDoc(ref, { confirmo: serverTimestamp(), estado: 'confirmada' });
-      confirmadaAhora = true;
+      avisarConfirmacion(codigo).catch(error => console.error('Aviso de cita', error.message));
     } catch (error) {
       if (!(await getDocFromServer(ref)).data()?.confirmo) throw error;
     }
-    if (confirmadaAhora) {
-      fetch(CORREO_WORKER, {
-        method: 'POST',
-        keepalive: true,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tipo: 'confirmacion-cita', evento: codigo })
-      }).catch(() => {});
-    }
   }
   return { ...cita, id: codigo, confirmada: confirmar || Boolean(cita.confirmo) };
+}
+
+async function avisarConfirmacion(evento) {
+  const headers = await agregarAppCheck({ 'Content-Type': 'application/json' });
+  const body = JSON.stringify({ tipo: 'confirmacion-cita', evento });
+  for (let intento = 0; ; intento++) {
+    const res = await fetch(CORREO_WORKER, { method: 'POST', keepalive: true, headers, body })
+      .catch(() => null);
+    if (res?.ok) return;
+    if (intento || (res && res.status < 500 && res.status !== 429)) {
+      const data = await res?.json().catch(() => null);
+      throw new Error(data?.error || 'No se pudo notificar al consultorio');
+    }
+    await new Promise(resolve => setTimeout(resolve, 1200));
+  }
 }
