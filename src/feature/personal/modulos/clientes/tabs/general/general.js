@@ -3,6 +3,7 @@ import { wicopy } from '@widev/copy.js';
 // src/feature/personal/modulos/clientes/tabs/general/general.js
 // Controlador del Tab General: Directorio CRM + Registro Inline + Enviar Cita Rápida
 import { Notificacion } from '@widev/mensajes.js';
+import { wiModal } from '@widev/modales.js';
 import { wiSpin } from '@widev/spin.js';
 import { wiConfirmar } from '@widev/confirmar.js';
 import { crearUsuarioPacienteSilencioso } from '@core/servicios/firebase.js';
@@ -101,12 +102,12 @@ export function initGeneral(ctx = {}) {
     const cliente = obtenerClientes().find(c => c.id === clienteSeleccionadoId);
     const email = valor('Email');
     const nombre = valor('Nombre');
-    const targetDoc = cliente?.uid || 'invitados';
+    const targetDoc = cliente?.uid || null;
     const fecha = valor('Fecha');
     const hora = valor('Hora');
     const existente = obtenerCitasConsolidadasLocal().find(c =>
       c.fecha === fecha && c.hora === hora && ['pendiente', 'confirmada'].includes(c.estado) &&
-      (c.userId || c.uid) === targetDoc && (cliente || (c.pacienteNombre?.toLowerCase() === nombre.toLowerCase() &&
+      (cliente ? (c.userId || c.uid) === targetDoc : (c.pacienteNombre?.toLowerCase() === nombre.toLowerCase() &&
         (!c.pacienteEmail || c.pacienteEmail.toLowerCase() === email.toLowerCase()))));
     return { cliente, email, nombre, targetDoc, fecha, hora, existente };
   }
@@ -363,7 +364,7 @@ export function initGeneral(ctx = {}) {
         mensaje.value = mensajeAgendar(cita, d.idioma);
         el('crmResultado').textContent = 'Cita #' + cita.codigo + ' guardada';
         el('crmEstadoCorreo').textContent = d.email ? 'Enviando correo…' : 'El mensaje está listo para compartir.';
-        compartir.showModal();
+        wiModal.open('crmRecCompartir');
         if (d.email) {
           await enviarCitaPorCorreo(d, cita);
           el('crmEstadoCorreo').textContent = 'Correo enviado a ' + d.email;
@@ -375,7 +376,7 @@ export function initGeneral(ctx = {}) {
         error.message === 'horarioOcupado' ? 'Horario ocupado. Elige otra hora.' :
         error.message === 'datosInvalidos' ? 'Elige una fecha y hora futuras.' : error.message;
       if (cita) el('crmEstadoCorreo').textContent = aviso;
-      if (!compartir.open) Notificacion(aviso, 'error', 4000);
+      if (!compartir?.classList.contains('open')) Notificacion(aviso, 'error', 4000);
     } finally {
       wiSpin(btn, false);
       actualizarBoton();

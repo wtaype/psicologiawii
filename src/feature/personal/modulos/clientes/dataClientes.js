@@ -183,8 +183,8 @@ export async function guardarCliente(clienteData) {
  * Guarda o actualiza una cita en la agenda oficial de Firestore.
  */
 export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot = {}) {
-  const docId = uidTarget || 'invitados';
-  const esInvitado = docId === 'invitados' || citaData.tipoRegistro === 'invitado';
+  const esInvitado = citaData.tipoRegistro === 'invitado' || !uidTarget;
+  const docId = uidTarget || auth.currentUser?.uid || 'webuser';
   const modalidad = normalizarModalidadCita(citaData.modalidad);
 
   let citaObj = {
@@ -226,9 +226,9 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
   return citaObj;
 }
 
-export async function cambiarEstadoCitaCliente(docId, citaId, estado) {
+export async function cambiarEstadoCitaCliente(_docId, citaId, estado) {
   const lista = obtenerCitasConsolidadasLocal();
-  const cita = lista.find(c => c.id === citaId && c.userId === (docId || 'invitados'));
+  const cita = lista.find(c => c.id === citaId);
   if (!cita) throw new Error('Cita no disponible.');
   await actualizarCitaFirestore(citaId, estado);
   if (estado === 'descartada') panel.citas = lista.filter(c => c !== cita);

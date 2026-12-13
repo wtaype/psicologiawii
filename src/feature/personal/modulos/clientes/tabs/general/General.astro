@@ -291,17 +291,23 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
       </div>
     </div>
   </div>
-  <dialog id="crmRecCompartir" class="cl-compartir" aria-labelledby="crmResultado">
-    <form method="dialog" class="cl-crm-rec-head">
-      <h2 class="cl-crm-title" id="crmResultado"></h2>
-      <button class="cl-crm-pill-clear" aria-label="Cerrar" autofocus><i class="fa-solid fa-xmark"></i></button>
-    </form>
-    <p id="crmEstadoCorreo" role="status"></p>
-    <label class="sn-label" for="crmRecMensaje">Mensaje de WhatsApp</label>
-    <textarea class="sn-input cl-crm-textarea" id="crmRecMensaje" rows="6"></textarea>
-    <div class="cl-crm-send-actions">
-      <button type="button" class="cl-crm-btn cl-crm-btn--soft" id="crmCopiarEnlace"><i class="fa-solid fa-link"></i> Copiar enlace</button>
-      <button type="button" class="cl-crm-btn cl-crm-btn--primary" id="crmRecCopiar"><i class="fa-brands fa-whatsapp"></i> Copiar mensaje</button>
+  <div id="crmRecCompartir" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="crmResultado">
+    <div class="wiModal cl-compartir-modal">
+      <div class="cl-crm-rec-head">
+        <div class="cl-compartir-title-wrap">
+          <span class="cl-compartir-check" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+          <h2 class="cl-crm-title" id="crmResultado"></h2>
+        </div>
+        <button type="button" class="cl-crm-pill-clear modal-close-btn" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p id="crmEstadoCorreo" role="status"></p>
+      <label class="sn-label" for="crmRecMensaje">Mensaje de WhatsApp</label>
+      <input type="text" class="sn-input cl-compartir-input" id="crmRecMensaje" readonly />
+      <div class="cl-crm-send-actions cl-compartir-actions">
+        <button type="button" class="cl-crm-btn cl-crm-btn--soft" id="crmCopiarEnlace"><i class="fa-solid fa-link"></i> Copiar enlace</button>
+        <button type="button" class="cl-crm-btn cl-crm-btn--primary" id="crmRecCopiar"><i class="fa-brands fa-whatsapp"></i> Copiar mensaje</button>
+        <button type="button" class="cl-crm-btn cl-crm-btn--check modal-close-btn" id="crmBtnListo"><i class="fa-solid fa-check"></i> Listo</button>
+      </div>
     </div>
-  </dialog>
+  </div>
 </div>

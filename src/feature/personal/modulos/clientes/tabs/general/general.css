@@ -371,18 +371,47 @@
 .cl-crm-tab-btn[aria-pressed="true"]:hover { background: var(--mco); color: white; }
 #crmHorario { padding: 0; border: 0; margin: 0; }
 .cl-gracias-info, #crmEstadoCorreo { font-size: .86rem; color: var(--tx2); }
-.cl-compartir {
-  margin: auto;
-  width: min(28rem, 92vw);
-  padding: 1.25rem;
+.cl-compartir-modal {
+  width: min(36rem, 92vw);
+  padding: 1.5rem;
   background: var(--surface);
   color: var(--tx);
   border: 1px solid var(--brd);
-  border-radius: 16px;
+  border-radius: 1.4vh;
   box-shadow: var(--shadow-card);
 }
-.cl-compartir::backdrop { background: rgb(0 0 0 / .55); }
-.cl-compartir textarea { width: 100%; margin: .5rem 0 1rem; overflow-wrap: anywhere; }
+.cl-compartir-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cl-compartir-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgb(16 185 129 / .16);
+  color: #10b981;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+.cl-compartir-input {
+  width: 100%;
+  margin: .5rem 0 1.15rem;
+  font-size: .88rem;
+}
+.cl-compartir-actions {
+  grid-template-columns: 1fr 1.25fr auto;
+}
+.cl-crm-btn--check {
+  background: #10b981;
+  color: #fff;
+  border: 1px solid transparent;
+  padding-inline: 16px;
+}
+.cl-crm-btn--check:hover { filter: brightness(1.06); }
 #crmEstadoCorreo { margin: .6rem 0 1rem; }
 @container (max-width: 610px) {
   .cl-crm-head-tabs { display: grid; width: 100%; grid-template-columns: repeat(4,minmax(0,1fr)); }
@@ -403,7 +432,7 @@
 }
 @media (max-width: 520px) {
   .cl-toolbar .cl-kpi-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-  .cl-compartir .cl-crm-send-actions { grid-template-columns: 1fr; }
+  .cl-compartir-actions { grid-template-columns: 1fr; }
   .cl-search-box { flex-basis: 140px; }
   .cl-crm-send-cita { padding: 10px; }
 }

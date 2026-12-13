@@ -88,17 +88,16 @@ export function enlazarModalidadCita(select, input, direccion) {
   return actualizar;
 }
 
-export function prepararCorreoCita(d, form) {
+export function prepararCorreoCita(d) {
   if (d.confirmadaPorPaciente || (!d.recordatorio && d.estadoInicial !== 'pendiente')) return d;
-  const token = d.existente?.clave || (form.dataset.tokenConfirmacion ||= crypto.randomUUID());
-  return { ...d, token };
+  return { ...d, token: d.existente?.id || d.id || 's1d2pk7' };
 }
 
 export function construirCorreoCita(d, citaCodigo) {
   const codigoFinal = citaCodigo || d.codigo || '';
   const plantillas = d.plantillas || obtenerPlantillasClientesLocal();
   const t = getCoreLang(d.idioma).citas.correo;
-  const linkConfirmacion = d.token ? urlAgendar({ clave: d.token }, d.idioma) : '';
+  const linkConfirmacion = d.token ? urlAgendar({ id: d.token }, d.idioma) : '';
   const asuntoConfigurado = plantillas.correoAsunto !== PLANTILLAS_DEFAULT.correoAsunto ? plantillas.correoAsunto : '';
   const titulo = d.recordatorio ? t.recordatorio : linkConfirmacion ? t.solicitud : t.confirmada;
   const asunto = (d.asuntoCustom?.trim() || (!d.recordatorio && !linkConfirmacion && asuntoConfigurado) ||
@@ -131,7 +130,8 @@ export function construirCorreoCita(d, citaCodigo) {
 }
 
 export function urlAgendar(cita, idioma) {
-  return new URL(buildRuta("/agendar", idioma) + "?" + new URLSearchParams({ cita: cita.clave }), location.origin).href;
+  const ref = typeof cita === 'string' ? cita : (cita?.id || cita?.codigo || '');
+  return new URL(buildRuta("/agendar", idioma) + "?" + new URLSearchParams({ cita: ref }), location.origin).href;
 }
 
 export function mensajeAgendar(cita, idioma) {
@@ -146,7 +146,7 @@ export function mensajeAgendar(cita, idioma) {
 
 export async function enviarCitaPorCorreo(d, cita) {
   if (!d.email) return;
-  const mensaje = { ...d, token: cita.confirmadaPorPaciente ? null : cita.clave };
+  const mensaje = { ...d, token: cita.confirmadaPorPaciente ? null : cita.id };
   await enviarCorreo({ para: d.email, ...construirCorreoCita(mensaje, cita.codigo) });
 }
 

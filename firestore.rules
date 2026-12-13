@@ -21,10 +21,10 @@ service cloud.firestore {
 
     // Valida el origen, el estado inicial y los datos de la solicitud de cita.
     function solicitud(d) {
-      return d.clase == 'solicitud' && d.estado == 'solicitada' && d.creado == request.time &&
-        (d.clienteUid == null ? d.origen == 'web' : d.origen == 'portal' && esDueno(d.clienteUid)) &&
-        d.keys().hasOnly(['clase', 'estado', 'origen', 'clienteUid', 'creado', 'nombre', 'email', 'telefono',
-          'servicioNombre', 'modalidad', 'motivo', 'fechaCita', 'horaCita']) &&
+      return d.clase == 'solicitud' && d.estado == 'solicitada' && d.activo == true && d.creado == request.time &&
+        (d.userId == 'webuser' ? d.origen == 'web' : d.origen == 'portal' && esDueno(d.userId)) &&
+        d.keys().hasOnly(['clase', 'estado', 'activo', 'origen', 'userId', 'tipo', 'codigo', 'citaId',
+          'creado', 'nombre', 'email', 'telefono', 'servicioNombre', 'modalidad', 'motivo', 'fechaCita', 'horaCita']) &&
         d.nombre.size() <= 160 && d.nombre.matches('.*[^[:space:]].*') &&
         d.email.matches('.{0,254}') && d.telefono.matches('.{0,35}') && d.motivo.matches('(?s).{0,800}') &&
         d.servicioNombre.matches('.{0,160}') && d.modalidad.matches('.{0,160}') &&
@@ -34,9 +34,10 @@ service cloud.firestore {
     // Permite confirmar una vez antes del inicio y consultar la cita confirmada hasta 24 h después del inicio.
     function enlace(d) {
       let pendiente = d.confirmo == null;
-      return d.clase == 'acceso' && d.activo && request.time < (pendiente ? d.inicio : d.inicio + duration.value(24, 'h')) &&
+      return d.clase == 'cita' && d.activo && request.time < (pendiente ? d.inicio : d.inicio + duration.value(24, 'h')) &&
         (request.method == 'get' || (pendiente && request.resource.data.confirmo == request.time &&
-          request.resource.data.diff(d).affectedKeys().hasOnly(['confirmo'])));
+          request.resource.data.estado == 'confirmada' &&
+          request.resource.data.diff(d).affectedKeys().hasOnly(['confirmo', 'estado'])));
     }
 
     // El personal gestiona las cuentas, cada usuario edita la suya y las consultas con límite 1 admiten invitados.
@@ -69,13 +70,13 @@ service cloud.firestore {
         perfilEditable(resource.data.get('perfil', {}), request.resource.data.get('perfil', {}));
     }
 
-    // El personal gestiona la agenda, la web recibe solicitudes y cada paciente consulta sus citas activas.
+    // Un documento por cita (ID de 7 caracteres): personal gestiona todo, web solicita y consulta disponibilidad/confirmación.
     match /citas/{id} {
       allow read, write: if esPersonal();
-      allow create: if id.matches('[a-zA-Z0-9]{20}') && solicitud(request.resource.data);
-      allow get: if id.matches('dia_.{10}') && (resource == null || resource.data.clase == 'disponibilidad');
-      allow list: if resource.data.clase == 'acceso' && resource.data.activo && esDueno(resource.data.pacienteUid);
-      allow get, update: if id.matches('[A-F0-9]{32}') && enlace(resource.data);
+      allow create: if id.matches('[a-z0-9]{7}') && solicitud(request.resource.data);
+      allow get, update: if id.matches('[a-z0-9]{7}') && enlace(resource.data);
+      allow list: if (request.auth != null && resource.data.userId == request.auth.uid && resource.data.activo)
+        || resource.data.activo == true;
     }
 
     // El personal gestiona los certificados y cada paciente solo puede consultar los suyos.
