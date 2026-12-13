@@ -5,8 +5,8 @@ import { getNombre } from '@widev/nombre.js';
 import { datosNegocio } from '@/negocio.js';
 import { buildRuta, getCoreLang } from '@idioma';
 import { wiPath } from '@widev/navegador.js';
-import { enviarCorreo } from '../../correo/dataCorreo.js';
-import { generarPlantillaCita, escapar } from '../../correo/plantillas/citas.js';
+import { enviarCorreo } from '../correo/enviar.js';
+import { generarPlantillaCita, escapar } from '../correo/citas.js';
 import {
   obtenerClientes,
   obtenerAjustesClientesLocal,
@@ -17,7 +17,7 @@ import {
   generarTokenNuevo
 } from '../dataClientes.js';
 
-import { envoltorioBase } from '../../correo/plantillas/base.js';
+import { envoltorioBase } from '../correo/base.js';
 
 export function paraHtml(datos) {
   const copia = { ...datos };
@@ -147,7 +147,7 @@ export function mensajeAgendar(cita, idioma) {
 export async function enviarCitaPorCorreo(d, cita) {
   if (!d.email) return;
   const mensaje = { ...d, token: cita.confirmadaPorPaciente ? null : cita.clave };
-  await enviarCorreo({ ...construirCorreoCita(mensaje, cita.codigo), para: d.email, nombre: d.nombre, tipo: "citas", guardarHistorial: !cita.clave });
+  await enviarCorreo({ para: d.email, ...construirCorreoCita(mensaje, cita.codigo) });
 }
 
 export function correoGracias(d) {

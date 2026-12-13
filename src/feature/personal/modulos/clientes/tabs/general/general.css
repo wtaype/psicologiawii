@@ -411,6 +411,24 @@
 .cl-reg-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cl-reg-header i, .cl-reg-card-title i, .cl-telefono, .cl-reg-success { color: var(--mco); font-weight: 700; }
 .cl-reg-details, .cl-email { font-size: .8rem; color: var(--tx2); overflow-wrap: anywhere; }
+.cl-email { max-width: 15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-paginacion:not([hidden]), .cl-paginacion div {
+  display: flex; align-items: center; gap: 5px; font-size: .8rem; color: var(--tx2);
+}
+.cl-paginacion:not([hidden]) { container-type: inline-size; flex-wrap: wrap; justify-content: space-between; padding-top: 14px; }
+.cl-paginacion :is(button, strong) {
+  display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px;
+  background: var(--inp); border: 1px solid var(--brd); border-radius: 8px; color: var(--tx);
+}
+.cl-paginacion button:enabled { cursor: pointer; }
+.cl-paginacion button:disabled { opacity: .45; }
+.cl-paginacion :is(strong, button:enabled:hover) { background: var(--mbg); color: var(--mco); border-color: var(--mco); }
+@container (max-width: 590px) {
+  .cl-paginacion span { width: 100%; text-align: center; }
+  .cl-paginacion div { font-size: 0; margin: auto; }
+  .cl-paginacion :is(button, strong) { min-width: 40px; height: 42px; font-size: 1rem; }
+  .cl-paginacion button[aria-label^="Página"] { display: none; }
+}
 #regTabSuccessBox { margin-block: 1rem; }
 .cl-table td.cl-vacio { text-align: center; padding: 2rem 1rem; color: var(--tx2); }
 .cl-vacio p { margin: .5rem 0; }

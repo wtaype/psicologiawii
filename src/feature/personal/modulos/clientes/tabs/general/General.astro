@@ -43,7 +43,7 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
             <strong class="cl-kpi-val" id="clKpiIndependientes">0</strong>
             <span class="cl-kpi-lbl">Sin clave</span>
           </div>
-          <div class="cl-kpi-card" title="Honorarios Base">
+          <div class="cl-kpi-card" title="Suma de tarifas de todos los pacientes">
             <i class="fa-solid fa-wallet"></i>
             <strong class="cl-kpi-val" id="clKpiFacturacion">S/ 0.00</strong>
           </div>
@@ -64,6 +64,7 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
           <tbody id="clTableBody"></tbody>
         </table>
       </div>
+      <nav id="clPaginacion" class="cl-paginacion" aria-label="Páginas del directorio" hidden></nav>
     </div>
 
     <div class="cl-crm-wrap">

@@ -116,7 +116,7 @@ export function normalizarCliente(c = {}) {
     gustos: c.gustos || '',
     categoria: c.categoria || 'individual',
     totalSesiones: typeof c.totalSesiones === 'number' ? c.totalSesiones : (parseInt(c.sesiones, 10) || 1),
-    honorarioPEN: parseFloat(c.honorarioPEN) || 0,
+    honorarioPEN: Number.isFinite(parseFloat(c.honorarioPEN)) ? parseFloat(c.honorarioPEN) : null,
     fechaInicio: c.fechaInicio || new Date().toISOString().slice(0, 10)
   };
 }
@@ -257,6 +257,7 @@ function completarAjustes(guardados = {}) {
 }
 
 export const obtenerAjustesClientesLocal = () => completarAjustes(sesion().ajustes);
+export const tarifaCliente = c => c.honorarioPEN ?? (parseFloat(sesion().ajustes?.tarifaDefecto) || 0);
 export const obtenerPlantillasClientesLocal = () => ({ ...PLANTILLAS_DEFAULT, ...sesion().plantillas });
 export const obtenerCitasConsolidadasLocal = () => sesion().citas || [];
 
@@ -295,7 +296,7 @@ export function calcularMetricasClientes(clientes = []) {
   const total = clientes.length;
   const activos = clientes.filter(c => c.estado === 'activo').length;
   const sinPass = clientes.filter(c => c.estado === 'sin-password').length;
-  const honorarios = clientes.reduce((acc, c) => acc + (parseFloat(c.honorarioPEN) || 0), 0);
+  const honorarios = clientes.reduce((acc, c) => acc + tarifaCliente(c), 0);
 
   return {
     total,

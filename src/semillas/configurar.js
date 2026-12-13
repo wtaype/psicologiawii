@@ -135,7 +135,6 @@ export const configurarPersonal = {
     { id: 'blogs',     nombre: 'Blogs',       icono: 'newspaper',           activo: true },
     { id: 'galeria',   nombre: 'Galería',     icono: 'images',              activo: true },
     { id: 'noticias',  nombre: 'Noticias',    icono: 'bullhorn',            activo: true },
-    { id: 'correo',    nombre: 'Correo',      icono: 'envelope',            activo: true },
     { id: 'sunat',     nombre: 'Honorarios',  icono: 'file-invoice-dollar', activo: true },
     { id: 'personal',  nombre: 'Equipo',      icono: 'users',               activo: true },
     { id: 'perfil',    nombre: 'Mi perfil',   icono: 'user-gear',           activo: true },
@@ -191,7 +190,7 @@ export const resolverIcono = (ico = '') => {
 
 /**
  * Consulta si un módulo de Personal está activo en el sistema
- * @param {string} id - Identificador del módulo ('sunat', 'correo', etc.)
+ * @param {string} id - Identificador del módulo ('sunat', 'clientes', etc.)
  * @returns {boolean}
  */
 export const tieneCapacidad = (id) =>

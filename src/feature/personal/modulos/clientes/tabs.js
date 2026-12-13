@@ -1,6 +1,7 @@
 // src/feature/personal/modulos/clientes/tabs.js
 import { Notificacion } from '@widev/mensajes.js';
 import { wiTip } from '@widev/witip.js';
+import { formatearFechaHora } from '@widev/fecha.js';
 import { sincronizarClientesDesdeFirestore, ultimaSincronizacion } from './dataClientes.js';
 import { mostrarSkeletonsCarga } from './tabs/shared.js';
 import { initGeneral } from './tabs/general/general.js';
@@ -78,6 +79,10 @@ export function inicializarModuloClientes() {
     Object.entries(tabPanels).forEach(([k, el]) => {
       if (el) el.classList.toggle('is-active', k === tabName);
     });
+    if (tabName === 'directorio') {
+      generalCtrl.actualizarKpis();
+      generalCtrl.renderizarTabla();
+    }
     if (tabName === 'citas') {
       citasCtrl?.renderizarTablaCitas();
       if (!solicitudesCargadas) {
@@ -100,16 +105,21 @@ export function inicializarModuloClientes() {
     const icon = btnActualizar?.querySelector('i');
     icon?.classList.add('fa-spin');
     if (btnActualizar) btnActualizar.disabled = true;
-    if (!forzar) mostrarSkeletonsCarga();
+    if (estado) estado.textContent = forzar ? 'Actualizando…' : 'Cargando…';
+    const espera = forzar ? null : setTimeout(mostrarSkeletonsCarga, 350);
     try {
       await sincronizarClientesDesdeFirestore(forzar);
       refrescarTodoUI();
-      if (estado) estado.textContent = 'Datos de las ' + new Date(ultimaSincronizacion()).toLocaleTimeString('es-PE', {hour: '2-digit', minute: '2-digit'});
+      clearTimeout(espera);
       if (forzar) {
         solicitudesCargadas = tabPanels.citas?.classList.contains('is-active');
         if (solicitudesCargadas) await citasCtrl?.cargarSolicitudesWeb();
       }
       if (!forzar) generalCtrl?.autocompletarCita(true);
+      if (estado) estado.textContent = 'Actualizado: ' + formatearFechaHora(ultimaSincronizacion(), 'es', {
+        timeZone: 'America/Lima', day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
       if (forzar) Notificacion('Datos actualizados.', 'success', 2200);
     } catch {
       if (estado) estado.textContent = 'Sin actualizar';
@@ -118,6 +128,7 @@ export function inicializarModuloClientes() {
       citasCtrl?.renderizarTablaCitas();
       Notificacion('No se pudo sincronizar. Pulsa Actualizar para reintentar.', 'error', 4000);
     } finally {
+      clearTimeout(espera);
       icon?.classList.remove('fa-spin');
       if (btnActualizar) btnActualizar.disabled = false;
     }

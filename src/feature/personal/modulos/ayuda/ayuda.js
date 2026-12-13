@@ -4,7 +4,7 @@
 
 import { Notificacion } from '@widev/mensajes.js';
 import { getls, savels } from '@widev/storage.js';
-import { enviarCorreo } from '../correo/dataCorreo.js';
+import { enviarCorreo } from '../clientes/correo/enviar.js';
 import { obtenerNegocioLocal } from '../negocio/dataNegocio.js';
 
 const STORAGE_KEY_TICKETS = 'wi_tickets_soporte';
@@ -250,9 +250,7 @@ export function inicializarModuloAyuda() {
         await enviarCorreo({
           para: emailDestino,
           asunto: `[Ticket ${codigo}] ${asunto} - ${diag.usuario}`,
-          mensaje: descripcion,
-          html,
-          tipo: 'soporte'
+          html
         });
 
         // Registrar en historial local

@@ -1,4 +1,4 @@
-import { enviarCorreo } from '../../../correo/dataCorreo.js';
+import { enviarCorreo } from '../../correo/enviar.js';
 import { wicopy } from '@widev/copy.js';
 // src/feature/personal/modulos/clientes/tabs/general/general.js
 // Controlador del Tab General: Directorio CRM + Registro Inline + Enviar Cita Rápida
@@ -11,6 +11,7 @@ import {
   guardarCliente,
   eliminarCliente,
   calcularMetricasClientes,
+  tarifaCliente,
   guardarCitaEnCliente,
   obtenerCitasConsolidadasLocal,
   obtenerAjustesClientesLocal,
@@ -34,7 +35,8 @@ import {
 
 export function initGeneral(ctx = {}) {
   const filtro = document.getElementById('clFiltro');
-  let busquedaActual = '';
+  let pagina = 1;
+  const porPagina = 10;
   let clienteSeleccionadoId = null;
   let accion = 'recordatorio';
   let ultimoPacienteRegistrado = null;
@@ -50,6 +52,7 @@ export function initGeneral(ctx = {}) {
   const form = el('crmFormRecordatorio');
   const tableBody = el('clTableBody');
   const searchInput = el('clSearchInput');
+  const paginacion = el('clPaginacion');
   const actualizarModalidad = enlazarModalidadCita(campo('Modalidad'), campo('Meet'), campo('Direccion'));
   const compartir = campo('Compartir');
   const mensaje = campo('Mensaje');
@@ -140,8 +143,8 @@ export function initGeneral(ctx = {}) {
     if (filtroActual !== 'todos') {
       res = res.filter((c) => (c.motivoConsulta || '').toLowerCase().includes(filtroActual) || c.categoria === filtroActual);
     }
-    if (busquedaActual.trim()) {
-      const q = busquedaActual.toLowerCase().trim();
+    const q = searchInput.value.trim().toLowerCase();
+    if (q) {
       res = res.filter((c) =>
         `${c.nombre} ${c.apellidos || ''}`.toLowerCase().includes(q) ||
         (c.smileId && c.smileId.includes(q)) ||
@@ -160,17 +163,41 @@ export function initGeneral(ctx = {}) {
     campo('Nombre').value = c ? [c.nombre, c.apellidos].filter(Boolean).join(' ') : '';
     campo('Email').value = c?.email || '';
     if (c?.motivoConsulta) campo('Servicio').value = c.motivoConsulta;
-    campo('Monto').value = c?.honorarioPEN || '';
+    campo('Monto').value = c ? tarifaCliente(c) : '';
     tableBody.querySelectorAll('.cl-row').forEach(r => r.classList.toggle('selected', r.dataset.id === clienteSeleccionadoId));
     autocompletarCita(true);
     actualizarBoton();
     if (c && matchMedia('(max-width: 992px)').matches) el('clCrmTabs').scrollIntoView({ block: 'center' });
   }
 
+  function paginar(lista) {
+    const total = lista.length;
+    const ultima = Math.ceil(total / porPagina);
+    paginacion.hidden = ultima <= 1;
+    pagina = Math.min(pagina, ultima || 1);
+    if (paginacion.hidden) return lista;
+
+    const inicio = (pagina - 1) * porPagina;
+    const boton = (n, texto, etiqueta) =>
+      `<button type="button" data-pagina="${n}" aria-label="${etiqueta}" ${n === pagina ? 'disabled' : ''}>${texto}</button>`;
+    const numeros = [...new Set([1, pagina - 1, pagina, pagina + 1, ultima])].filter(n => n >= 1 && n <= ultima);
+    paginacion.innerHTML = `
+      <span aria-live="polite">${inicio + 1}–${Math.min(inicio + porPagina, total)} de ${total} pacientes</span>
+      <div>
+        ${boton(1, '«', 'Primera página')}
+        ${boton(Math.max(1, pagina - 1), '‹', 'Anterior')}
+        ${numeros.map((n, i) => (n - numeros[i - 1] > 1 ? '…' : '') +
+          (n === pagina ? `<strong tabindex="-1" aria-current="page">${n}</strong>` : boton(n, n, 'Página ' + n))).join('')}
+        ${boton(Math.min(ultima, pagina + 1), '›', 'Siguiente')}
+        ${boton(ultima, '»', 'Última página')}
+      </div>`;
+    return lista.slice(inicio, inicio + porPagina);
+  }
+
   function renderizarTabla() {
     if (!tableBody) return;
     if (clienteSeleccionadoId && !obtenerClientes().some(c => c.id === clienteSeleccionadoId)) seleccionar(null);
-    const filtrados = getClientesFiltrados();
+    const filtrados = paginar(getClientesFiltrados());
 
     if (filtrados.length === 0) {
       tableBody.innerHTML = `
@@ -193,7 +220,7 @@ export function initGeneral(ctx = {}) {
 
     tableBody.innerHTML = filtrados.map(paraHtml).map((c) => {
       const isSelected = c.id === clienteSeleccionadoId;
-      const honorario = (parseFloat(c.honorarioPEN) || 85).toFixed(2);
+      const honorario = tarifaCliente(c).toFixed(2);
       const avatarHtml = c.avatar
         ? `<img src="${c.avatar}" alt="${c.nombre}" class="cl-user-avatar" onerror="this.src='/smile.avif'" />`
         : `<div class="cl-user-avatar-tag">${c.iniciales || c.nombre.charAt(0).toUpperCase()}</div>`;
@@ -211,11 +238,11 @@ export function initGeneral(ctx = {}) {
           </td>
           <td>
             <div class="cl-telefono">${c.celular || 'S/N'}</div>
-            <div class="cl-email">${c.email || '-'}</div>
+            <div class="cl-email" title="${c.email || ''}">${c.email || '-'}</div>
           </td>
           <td>${c.modalidad}</td>
           <td class="sn-text-center">
-            <span class="cl-status-tag ${c.estado === 'activo' ? 'al_dia' : 'pendiente'}">${c.estado}</span>
+            <span class="cl-status-tag ${c.estado === 'activo' ? 'al_dia' : 'pendiente'}">${c.estado === 'sin-password' ? 'Sin clave' : c.estado}</span>
           </td>
           <td class="cl-tarifa-cell">S/ ${honorario}</td>
           <td>
@@ -324,7 +351,7 @@ export function initGeneral(ctx = {}) {
     let cita;
     try {
       if (d.agradecer) {
-        await enviarCorreo({ para: d.email, nombre: d.nombre, ...correoGracias(d), guardarHistorial: false });
+        await enviarCorreo({ para: d.email, ...correoGracias(d) });
         Notificacion('Agradecimiento enviado.', 'success');
       } else {
         cita = await guardarCitaEnCliente(d.targetDoc, {
@@ -355,10 +382,16 @@ export function initGeneral(ctx = {}) {
     }
   };
   mostrarAccion('recordatorio');
-  filtro.onchange = renderizarTabla;
-  searchInput?.addEventListener('input', (e) => {
-    busquedaActual = e.target.value;
+  function irAPagina(n) {
+    pagina = n;
+    tableBody.closest('.cl-table-responsive').scrollTop = 0;
     renderizarTabla();
+  }
+  filtro.onchange = searchInput.oninput = () => irAPagina(1);
+  paginacion.addEventListener('click', e => {
+    if (!e.target.dataset.pagina) return;
+    irAPagina(Number(e.target.dataset.pagina));
+    paginacion.querySelector('[aria-current]')?.focus({ preventScroll: true });
   });
 
   // Registro Inline dentro de General
@@ -387,7 +420,7 @@ export function initGeneral(ctx = {}) {
     const ciudad = document.getElementById('regTabCiudad')?.value?.trim() || '';
     const motivoConsulta = document.getElementById('regTabMotivo')?.value || 'Psicoterapia Individual (TCC)';
     const modalidad = document.getElementById('regTabModalidad')?.value || 'Online';
-    const honorarioPEN = parseFloat(document.getElementById('regTabHonorario')?.value) || 0;
+    const honorarioPEN = el('regTabHonorario').value;
     const gustos = document.getElementById('regTabGustos')?.value?.trim() || '';
 
     if (!nombre || !email || !celular || celular.length < 6) {
@@ -426,7 +459,7 @@ export function initGeneral(ctx = {}) {
         idiomaPreferido,
         motivoConsulta,
         modalidad,
-        honorarioPEN,
+        honorarioPEN: honorarioPEN === '' ? existente?.honorarioPEN : Number(honorarioPEN),
         gustos
       });
 

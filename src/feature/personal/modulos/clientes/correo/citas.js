@@ -7,7 +7,6 @@ import { getNombre } from '@widev/nombre.js';
 import { Saludar } from '@widev/saludo.js';
 import { Capi } from '@widev/texto.js';
 import { envoltorioBase } from './base.js';
-import { mdToEmailHtml } from './parser.js';
 
 export const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -17,7 +16,7 @@ export function generarPlantillaCita({
   cliente = '', citaId = '', idioma = 'es',
   fechaHora = '', fecha, hora, modalidad = 'Virtual Vía Google Meet',
   enlaceMeet, enlaceMapa, direccion, linkConfirmacion, linkPortal, esNuevoAcceso, estadoCita,
-  asunto, recordatorio, precio, mensajeMarkdown = '', notaPaciente,
+  asunto, recordatorio, precio, notaPaciente,
   plantillaPersonalizada = {}, negocio = {}
 } = {}) {
   const { correo: t, confirmacion: ficha } = getCoreLang(idioma).citas;
@@ -40,7 +39,7 @@ export function generarPlantillaCita({
     : '';
   const nota = notaPaciente
     ? `<p style="margin:16px 0 10px;"><strong>${t.nota}</strong><br>${escapar(notaPaciente).replace(/\r?\n/g, '<br>')}</p>`
-    : mdToEmailHtml(mensajeMarkdown);
+    : '';
 
   return envoltorioBase({
     compacto: true,

@@ -6,7 +6,7 @@ import { wicopy } from '@widev/copy.js';
 import { Notificacion } from '@widev/mensajes.js';
 import { wiSpin } from '@widev/spin.js';
 import { wiConfirmar } from '@widev/confirmar.js';
-import { enviarCorreo } from '../../../correo/dataCorreo.js';
+import { enviarCorreo } from '../../correo/enviar.js';
 import {
   obtenerClientes,
   guardarCitaEnCliente,
@@ -390,14 +390,7 @@ export function initCitas(ctx = {}) {
             plantillas: obtenerPlantillasClientesLocal()
           }, cita.codigo);
           try {
-            await enviarCorreo({
-              para: cita.pacienteEmail,
-              nombre: cita.pacienteNombre,
-              asunto: mailObj.asunto,
-              html: mailObj.html,
-              guardarHistorial: false,
-              tipo: 'citas'
-            });
+            await enviarCorreo({ para: cita.pacienteEmail, ...mailObj });
           } catch (mailErr) {
             mailOk = false;
             mailErrMsg = mailErr?.message || 'Error al enviar correo';
@@ -602,7 +595,7 @@ export function initCitas(ctx = {}) {
               plantillas: obtenerPlantillasClientesLocal(),
               token: citaGuardada.clave
             }, citaGuardada.codigo);
-            await enviarCorreo({ para: s.email, ...mailObj, nombre: s.nombre, tipo: 'citas', guardarHistorial: false })
+            await enviarCorreo({ para: s.email, ...mailObj })
               .catch(() => Notificacion('Cita guardada. El correo no se pudo enviar.', 'warning'));
           }
 

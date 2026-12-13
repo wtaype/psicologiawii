@@ -1,4 +1,3 @@
-// src/feature/personal/modulos/correo/plantillas/base.js
 // Envoltorio HTML base clínico con paleta oficial witema.css (#104356 / #1e5e75 / #f4f8fb)
 // Sin imágenes externas rotas ni etiquetas partidas para máxima entregabilidad (Inbox)
 
