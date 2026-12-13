@@ -6,6 +6,7 @@ import { collection, doc, getDocFromServer, getDocs, getDocsFromServer, limit, o
 const idValido = /^[a-z0-9]{7}$/;
 const horaValida = /^([01]\d|2[0-3]):[0-5]\d$/;
 const BASE_CITA_NUM = 10001;
+const CORREO_WORKER = (import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consultorioamerica.com').trim().replace(/\/+$/, '');
 
 function fechaValida(fecha) {
   if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
@@ -243,10 +244,20 @@ export async function consultarInvitacion(codigo, confirmar = false) {
   const cita = (await getDocFromServer(ref)).data();
   if (!cita?.activo || cita.clase !== 'cita' || Date.now() >= limiteCita(cita)) throw new Error('citaNoDisponible');
   if (confirmar && !cita.confirmo) {
+    let confirmadaAhora = false;
     try {
       await updateDoc(ref, { confirmo: serverTimestamp(), estado: 'confirmada' });
+      confirmadaAhora = true;
     } catch (error) {
       if (!(await getDocFromServer(ref)).data()?.confirmo) throw error;
+    }
+    if (confirmadaAhora) {
+      fetch(CORREO_WORKER, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo: 'confirmacion-cita', evento: codigo })
+      }).catch(() => {});
     }
   }
   return { ...cita, id: codigo, confirmada: confirmar || Boolean(cita.confirmo) };

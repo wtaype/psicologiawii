@@ -62,7 +62,7 @@ export const wiModal = {
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (e) => {
     const target = e.target;
-    if (target.classList?.contains('modal-overlay') || target.closest?.('[data-modal-close], .modal-close-btn, .modalX')) {
+    if (target.classList?.contains('modal-overlay') || target.classList?.contains('wiModal') || target.closest?.('[data-modal-close], .modal-close-btn, .modalX')) {
       wiModal.closeAll();
     }
   });
