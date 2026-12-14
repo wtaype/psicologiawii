@@ -1,8 +1,8 @@
 // src/core/servicios/firebase.js
 // Instancia Base Singleton de Firebase con App Check Fraud Defense (reCAPTCHA Enterprise) y Firestore Lazy (getDb)
 
-import { initializeApp, getApps, deleteApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'firebase/app-check';
 import { id as wiiId } from '@wii';
 import { configurarSistema } from '@semillas/configurar.js';
@@ -24,7 +24,7 @@ export function initAppCheck() {
   const siteKey = import.meta.env.PUBLIC_RECAPTCHA_WEB;
   if (typeof window === 'undefined' || !siteKey) return null;
 
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+  if (import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname)) {
     self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.PUBLIC_APPCHECK_DEBUG_TOKEN || true;
   }
 
@@ -97,31 +97,6 @@ export async function agregarAppCheck(headers) {
     } catch {}
   }
   return headers;
-}
-
-/**
- * Crea un usuario paciente en Firebase Auth usando una instancia secundaria
- * para obtener su UID real sin cerrar la sesión del especialista activo.
- */
-export async function crearUsuarioPacienteSilencioso(email, password) {
-  if (!email || !password) return { uid: null, error: 'Faltan credenciales' };
-  const appName = `SecondaryAuth_${Date.now()}`;
-  let secApp = null;
-  try {
-    secApp = initializeApp(firebaseConfig, appName);
-    const secAuth = getAuth(secApp);
-    const cred = await createUserWithEmailAndPassword(secAuth, email, String(password));
-    const uid = cred.user.uid;
-    await signOut(secAuth).catch(() => {});
-    return { uid, email: cred.user.email, yaExistia: false };
-  } catch (err) {
-    if (err?.code === 'auth/email-already-in-use') {
-      return { uid: null, email, yaExistia: true, error: err.message };
-    }
-    return { uid: null, email, yaExistia: false, error: err?.message || String(err) };
-  } finally {
-    if (secApp) await deleteApp(secApp).catch(() => {});
-  }
 }
 
 export default app;

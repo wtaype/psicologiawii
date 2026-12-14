@@ -14,51 +14,36 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
 
 <div class="cl-tab-panel is-active" id="clTabDirectorio">
   <div class="cl-split-layout">
-    <div class="cl-card">
+    <div class="cl-card cl-directorio">
+      <div class="cl-directorio-head">
+        <h2>Directorio</h2>
+        <div id="clFuentes" role="group" aria-label="Filtrar directorio">
+          <button type="button" data-fuente="todos" aria-pressed="true">Todos <span id="clKpiTotal">–</span></button>
+          <button type="button" data-fuente="pacienteId" aria-pressed="false">Con ficha <span id="clKpiFichas">–</span></button>
+          <button type="button" data-fuente="smileId" aria-pressed="false">Con SmileID <span id="clKpiSmiles">–</span></button>
+        </div>
+      </div>
       <div class="cl-toolbar">
         <div class="cl-search-box">
           <i class="fa-solid fa-magnifying-glass cl-search-icon"></i>
-          <input type="search" id="clSearchInput" class="cl-search-input" aria-label="Buscar paciente" placeholder="Nombre, correo, celular o SmileID" autocomplete="off" />
+          <input type="search" id="clSearchInput" class="cl-search-input" aria-label="Buscar en el directorio" placeholder="Nombre, ID de paciente, SmileID, correo o teléfono" autocomplete="off" />
         </div>
-        <select class="sn-select" id="clFiltro" aria-label="Tipo de atención">
-          <option value="todos">Todos</option>
-          <option value="individual">Individual</option>
-          <option value="pareja">Pareja</option>
-          <option value="infantil">Infantil</option>
-          <option value="taller">Talleres</option>
+        <select class="sn-select" id="clFiltro" aria-label="Modalidad">
+          <option value="todos">Todas las modalidades</option>
+          <option>Presencial</option>
+          <option>Online</option>
+          <option value="">Sin definir</option>
         </select>
-        <div class="cl-kpi-grid cl-kpi-grid--mini">
-          <div class="cl-kpi-card" title="Pacientes Registrados">
-            <i class="fa-solid fa-users"></i>
-            <strong class="cl-kpi-val" id="clKpiTotal">0</strong>
-            <span class="cl-kpi-lbl">Pacientes</span>
-          </div>
-          <div class="cl-kpi-card" title="Cuentas Activas">
-            <i class="fa-solid fa-user-check"></i>
-            <strong class="cl-kpi-val" id="clKpiMype">0</strong>
-            <span class="cl-kpi-lbl">Activas</span>
-          </div>
-          <div class="cl-kpi-card" title="Pendiente Cambio Clave">
-            <i class="fa-solid fa-key"></i>
-            <strong class="cl-kpi-val" id="clKpiIndependientes">0</strong>
-            <span class="cl-kpi-lbl">Sin clave</span>
-          </div>
-          <div class="cl-kpi-card" title="Suma de tarifas de todos los pacientes">
-            <i class="fa-solid fa-wallet"></i>
-            <strong class="cl-kpi-val" id="clKpiFacturacion">S/ 0.00</strong>
-          </div>
-        </div>
       </div>
       <div class="cl-table-responsive">
-        <table class="cl-table">
+        <table class="cl-table" aria-label="Directorio de pacientes y cuentas SmileID">
           <thead>
             <tr>
-              <th>Paciente / SmileID</th>
-              <th>WhatsApp / Correo</th>
-              <th>Modalidad</th>
-              <th class="sn-text-center">Estado</th>
-              <th class="sn-text-right">Tarifa</th>
-              <th class="sn-text-right">Acción</th>
+              <th scope="col">ID paciente</th>
+              <th scope="col">Paciente</th>
+              <th scope="col">Contacto</th>
+              <th scope="col">Modalidad</th>
+              <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody id="clTableBody"></tbody>
@@ -85,136 +70,68 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
           </div>
         </div>
         <div class="cl-reg-inline-wrap is-collapsed" id="clTabRegistrar">
-          <div class="cl-reg-header">
-            <div>
-              <h2><i class="fa-solid fa-user-plus"></i> Registrar Nuevo Paciente</h2>
-              <p>Completa los datos para crear la cuenta del paciente.</p>
+          <form class="cl-crm-send-cita cl-ficha" id="clFormRegistrarTab" autocomplete="off">
+            <header class="cl-identidad">
+              <span id="regIniciales" aria-hidden="true"><i class="fa-solid fa-user-plus"></i></span>
+              <div><small>Directorio de pacientes</small><h3 id="regTitulo"></h3></div>
+              <button type="reset" class="cl-crm-pill-clear">Limpiar</button>
+            </header>
+            <div class="cl-crm-send-grid">
+              <label class="sn-label">Nombre *
+                <input class="sn-input" id="regTabNombre" name="nombre" required maxlength="80" placeholder="Ej. Ana" />
+              </label>
+              <label class="sn-label">Apellidos
+                <input class="sn-input" name="apellidos" maxlength="80" placeholder="Opcional" />
+              </label>
+              <label class="sn-label">Correo electrónico *
+                <input class="sn-input" type="email" name="email" required pattern=".+@.+[.].+" maxlength="254" placeholder="ana@ejemplo.com" />
+              </label>
+              <label class="sn-label">WhatsApp (opcional)
+                <input class="sn-input" type="tel" name="whatsapp" pattern="[+]?[0-9 ]{7,23}" title="Usa dígitos y espacios, con el código de país opcional" maxlength="24" placeholder="Ej. +51 987 654 321" />
+              </label>
+              <label class="sn-label">Modalidad
+                <select class="sn-select" name="modalidad"><option value="">Sin definir</option><option>Online</option><option>Presencial</option></select>
+              </label>
+              <label class="sn-label">Celular (opcional)
+                <input class="sn-input" type="tel" name="celular" pattern="[+]?[0-9 ]{7,23}" title="Usa dígitos y espacios, con el código de país opcional" maxlength="24" placeholder="Ej. +51 987 654 321" />
+              </label>
+              <label class="sn-label cl-crm-full">Notas internas (opcional)
+                <textarea class="sn-input cl-crm-textarea" name="notasInternas" rows="2" maxlength="1000" placeholder="Ej. Prefiere que le escribamos por la tarde"></textarea>
+                <small>Solo visibles para el personal.</small>
+              </label>
             </div>
-            <div class="cl-reg-tools">
-              <div class="cl-reg-badge">
-                <i class="fa-solid fa-id-badge"></i>
-                <span>SmileID: <strong id="regPreviewSmileId">70000011+</strong></span>
+            <details>
+              <summary>Datos adicionales <small>Opcional</small></summary>
+              <div class="cl-crm-send-grid">
+                <label class="sn-label cl-crm-full">Motivo de consulta
+                  <select class="sn-select" name="motivoConsulta">
+                    <option value="">Sin especificar</option>
+                    {especialidadesOpciones.map(r => <option value={r}>{r}</option>)}
+                  </select>
+                </label>
+                <label class="sn-label">Tarifa (S/)
+                  <input class="sn-input" name="honorarioPEN" type="number" min="0" step="0.01" placeholder="Opcional" />
+                </label>
+                <label class="sn-label">Idioma de los mensajes
+                  <select class="sn-select" name="idiomaPreferido"><option value="es">Español</option><option value="en">English</option></select>
+                </label>
               </div>
-              <button type="button" class="cl-btn-outline" id="regBtnCerrarInline">
-                <i class="fa-solid fa-xmark"></i> Cerrar
-              </button>
-            </div>
-          </div>
-
-          <form id="clFormRegistrarTab">
-            <div class="cl-reg-grid">
-              <div class="cl-reg-card">
-                <h3 class="cl-reg-card-title"><i class="fa-solid fa-id-card"></i> Identidad & Acceso</h3>
-                <div class="cl-reg-form-grid">
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabNombre">Nombre *</label>
-                    <input type="text" id="regTabNombre" class="sn-input" placeholder="Ej. Mariana" required />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabApellidos">Apellidos</label>
-                    <input type="text" id="regTabApellidos" class="sn-input" placeholder="Ej. Flores Quispe" />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabEmail">Correo Electrónico *</label>
-                    <input type="email" id="regTabEmail" class="sn-input" placeholder="paciente@correo.com" required />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabCelular">Celular WhatsApp * (Clave inicial)</label>
-                    <input type="tel" id="regTabCelular" class="sn-input" placeholder="987654321" minlength="6" required />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabUsuario">Usuario Web (Opcional / Auto)</label>
-                    <input type="text" id="regTabUsuario" class="sn-input" placeholder="Se genera automático" />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabIdioma">Idioma Preferido</label>
-                    <select id="regTabIdioma" class="sn-select">
-                      <option value="es">Español</option>
-                      <option value="en">English</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div class="cl-reg-card">
-                <h3 class="cl-reg-card-title"><i class="fa-solid fa-heart-pulse"></i> Perfil clínico</h3>
-                <div class="cl-reg-form-grid">
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabDocTipo">Tipo Documento</label>
-                    <select id="regTabDocTipo" class="sn-select">
-                      <option value="DNI">DNI</option>
-                      <option value="Pasaporte">Pasaporte</option>
-                      <option value="CE">Carnet Extranjería</option>
-                    </select>
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabDocNum">N° Documento</label>
-                    <input type="text" id="regTabDocNum" class="sn-input" placeholder="Opcional" />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabPais">País</label>
-                    <input type="text" id="regTabPais" class="sn-input" value="Perú" placeholder="Ej. Perú, EE.UU." />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabCiudad">Ciudad / Distrito</label>
-                    <input type="text" id="regTabCiudad" class="sn-input" placeholder="Ej. Miraflores, Lima" />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabMotivo">Motivo de Consulta</label>
-                    <select id="regTabMotivo" class="sn-select">
-                      {especialidadesOpciones.map((r: string) => (
-                        <option value={r}>{r}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabModalidad">Modalidad Habitual</label>
-                    <select id="regTabModalidad" class="sn-select">
-                      <option>Online</option>
-                      <option>Presencial</option>
-                    </select>
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabHonorario">Tarifa Base (S/)</label>
-                    <input type="number" step="0.01" id="regTabHonorario" class="sn-input" placeholder="0.00 (Opcional)" />
-                  </div>
-                  <div class="sn-form-group">
-                    <label class="sn-label" for="regTabGustos">Gustos / Notas Clínicas</label>
-                    <input type="text" id="regTabGustos" class="sn-input" placeholder="Preferencias o intereses" />
-                  </div>
-                </div>
-
-                <div class="cl-reg-tools">
-                  <button type="reset" class="cl-btn-outline" id="regTabBtnReset">Limpiar</button>
-                  <button type="submit" class="ps-btn ps-btn-primary" id="regTabBtnSubmit">
-                    <i class="fa-solid fa-user-check"></i> Crear Usuario y Activar
-                  </button>
-                </div>
-              </div>
-            </div>
+            </details>
+            <p class="cl-ayuda"><i class="fa-solid fa-lock"></i> Solo se guarda la ficha. Puedes invitar al paciente desde Agradecer.</p>
+            <button class="cl-crm-btn cl-crm-btn--primary" type="submit"><i class="fa-solid fa-user-plus"></i> Guardar paciente</button>
           </form>
-
-          <div class="cl-modal-success-box" id="regTabSuccessBox" hidden>
-            <div class="cl-reg-success">
-              <i class="fa-solid fa-circle-check"></i> Usuario del paciente activado correctamente
+          <section id="regExito" class="cl-crm-send-cita" hidden>
+            <header class="cl-identidad" role="status">
+              <span><i class="fa-solid fa-check"></i></span>
+              <div><small>Ficha guardada</small><h3 id="regPaciente"></h3></div>
+            </header>
+            <p class="cl-ayuda">Sin cuenta web. No se ha enviado ningún mensaje.</p>
+            <div class="cl-crm-send-actions">
+              <button class="cl-crm-btn cl-crm-btn--soft" id="regGracias">Agradecer</button>
+              <button class="cl-crm-btn cl-crm-btn--primary" id="regCita">Programar cita</button>
             </div>
-            <div class="cl-reg-details">
-              SmileID: <strong id="regResSmileId">70000011</strong> · Usuario: <strong id="regResUsuario">-</strong> · UID: <code id="regResUid">-</code><br/>
-              Correo: <strong id="regResEmail">-</strong> · Enlace directo (<code>?nuevo=</code>):
-            </div>
-            <div class="cl-link-preview" id="regResLinkPreview"></div>
-            <div class="cl-success-actions">
-              <button type="button" class="ps-btn ps-btn-primary" id="regBtnCopyAcceso">
-                <i class="fa-solid fa-copy"></i> Copiar enlace de acceso
-              </button>
-              <button type="button" class="cl-btn-outline" id="regBtnWsAcceso">
-                <i class="fa-brands fa-whatsapp"></i> Enviar Acceso por WhatsApp
-              </button>
-              <button type="button" class="cl-btn-outline" id="regBtnIrProgramarCita">
-                <i class="fa-solid fa-paper-plane"></i> Programar cita
-              </button>
-            </div>
-          </div>
+            <button class="cl-crm-pill-clear" id="regOtro">+ Agregar otro paciente</button>
+          </section>
         </div>
         <form class="cl-crm-send-cita" id="crmFormRecordatorio" autocomplete="off">
           <div class="cl-crm-rec-head">
@@ -270,7 +187,14 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
               <input type="number" step="0.01" min="0" id="crmRecMonto" class="sn-input" placeholder="Opcional" />
             </div>
           </fieldset>
-          <p class="cl-gracias-info" id="crmGraciasInfo" hidden>El correo incluye una invitación para acceder al portal y agendar otra cita.</p>
+          <section id="crmGraciasInfo" hidden>
+            <div class="cl-canales">
+              <label><input type="checkbox" id="grEmail" checked /><i class="fa-solid fa-envelope"></i> Enviar correo</label>
+              <label><input type="checkbox" id="grWhatsApp" /><i class="fa-brands fa-whatsapp"></i> Preparar WhatsApp</label>
+            </div>
+            <label class="cl-invitar"><input type="checkbox" id="grInvitar" /> Incluir invitación al portal</label>
+            <p class="cl-ayuda" id="grIndicacion"></p>
+          </section>
             <div class="sn-form-group cl-crm-full">
               <label class="sn-label" for="crmRecNota">Nota para el paciente (opcional)</label>
               <textarea id="crmRecNota" class="sn-input cl-crm-textarea" rows="2" placeholder="Ej. Te esperamos 5 minutos antes de tu sesión..."></textarea>
@@ -283,6 +207,16 @@ const { especialidadesOpciones = [], hoyIso = '' } = Astro.props;
               <i class="fa-solid fa-paper-plane"></i> <span id="crmEnviarLabel">Enviar recordatorio</span>
             </button>
           </div>
+          <section id="grResultado" hidden aria-live="polite">
+            <strong id="grEstado"></strong>
+            <div id="grCompartir">
+              <p id="grMensaje"></p>
+              <div class="cl-crm-send-actions">
+                <button type="button" id="grCopiar" class="cl-crm-btn cl-crm-btn--soft">Copiar mensaje</button>
+                <a id="grAbrir" class="cl-crm-btn cl-crm-btn--primary" target="_blank" rel="noopener">Abrir WhatsApp</a>
+              </div>
+            </div>
+          </section>
         </form>
       </div>
     </div>

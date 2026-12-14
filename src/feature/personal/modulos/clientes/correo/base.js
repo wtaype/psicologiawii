@@ -4,7 +4,7 @@ export const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[c]);
 
-function marco(contenido, pie, web, idioma = 'es', previa = '') {
+function marco(contenido, pie, idioma = 'es', previa = '') {
   const subtitulo = idioma.startsWith('en') ? 'Psychological care and psychotherapy' : 'Atención Psicológica y Psicoterapia Integral';
   return `<!doctype html><html lang="${idioma}"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -15,10 +15,7 @@ function marco(contenido, pie, web, idioma = 'es', previa = '') {
   <table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:auto;border:1px solid #dceaf2;border-radius:16px;background:#fff;overflow:hidden;border-spacing:0;font:16px/1.5 Arial,sans-serif;color:#0f2735">
     <tr><td style="height:6px;background:#0d9488;background-image:linear-gradient(90deg,#104356,#38bdf8,#0d9488);font-size:1px">&nbsp;</td></tr>
     <tr><td class="pad" style="padding:21px 28px;border-bottom:1px solid #dceaf2">
-      <table role="presentation" cellspacing="0" cellpadding="0"><tr>
-        <td width="60"><img src="${web}imgwii/logo.webp" width="48" height="48" alt="" style="display:block;border:0"></td>
-        <td style="font:13px/1.4 Arial,sans-serif;color:#486576"><strong class="marca" style="font-size:19px;color:#104356">Consultorio <span style="color:#087da6">Psicológico América</span></strong><br>${subtitulo}</td>
-      </tr></table>
+      <div style="font:13px/1.4 Arial,sans-serif;color:#486576"><strong class="marca" style="font-size:19px;color:#104356">Consultorio <span style="color:#087da6">Psicológico América</span></strong><br>${subtitulo}</div>
     </td></tr>
     <tr><td class="pad" style="padding:24px 28px;overflow-wrap:anywhere;word-break:break-word">${contenido}</td></tr>
     <tr><td style="background:#f4f8fb;border-top:1px solid #dceaf2;text-align:center;padding:17px;color:#486576;font-size:13px;line-height:1.7">${pie}</td></tr>
@@ -42,5 +39,5 @@ export function envoltorioBase({ contenidoHtml, vistaPreviaTexto = '', negocio =
   const pie = `<strong>${escapar(especialista)}</strong><br>
     ${telefono ? `<a href="https://wa.me/${telefono}" style="color:#104356">${escapar(whatsappTexto)}</a> &nbsp; · &nbsp; ` : ''}
     <a href="${linkweb}" style="color:#104356">${escapar(webTexto)}</a>`;
-  return marco(contenidoHtml, pie, linkweb, idioma, vistaPreviaTexto);
+  return marco(contenidoHtml, pie, idioma, vistaPreviaTexto);
 }

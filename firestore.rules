@@ -5,16 +5,13 @@ service cloud.firestore {
       return request.auth != null &&
         get(/databases/$(database)/documents/smiles/$(request.auth.uid)).data.rol in ['personal', 'gestor', 'admin'];
     } // Verifica si la sesión tiene rol de personal, gestor o administrador.
-
     function esDueno(uid) {
       return request.auth != null && request.auth.uid == uid;
     } // Comprueba que el UID pertenezca al usuario autenticado.
-
     function perfilEditable(antes, despues) {
       return despues.diff(antes).affectedKeys().hasOnly(['documentoTipo', 'documento', 'pais', 'ciudad',
         'idiomaPreferido', 'modalidad', 'gustos', 'horarioFavorito']);
     } // Limita los cambios del perfil a los campos permitidos.
-
     function solicitud(d) {
       return d.estado == 'solicitada' && d.creado == request.time &&
         (d.userId == 'webuser' ? d.origen == 'web' : d.origen == 'portal' && esDueno(d.userId)) &&
@@ -26,7 +23,6 @@ service cloud.firestore {
         d.modalidad.matches('.{1,160}') && d.fecha.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') &&
         d.hora.matches('([01][0-9]|2[0-3]):[0-5][0-9]');
     } // Valida el origen, los campos y el horario de la solicitud.
-
     match /smiles/{uid} {
       allow read, write: if esPersonal();
       allow get: if esDueno(uid);
@@ -35,25 +31,34 @@ service cloud.firestore {
       allow update: if esDueno(uid) &&
         request.resource.data.rol == resource.data.rol && request.resource.data.uid == resource.data.uid;
     } // Gestiona cuentas y permite consultas públicas con límite de un resultado.
-
     match /cliente/{id} {
-      allow get: if id == 'horarios';
+      allow get: if id == 'horarios' || (request.auth != null && id == 'perfil_' + request.auth.uid);
       allow create, update: if id == 'horarios' && esPersonal() &&
         request.resource.data.keys().hasOnly(['dias', 'ultimoNumeroCita']);
-      allow read, write: if id in ['ajustes', 'plantillas'] && esPersonal();
-    } // Permite consultar horarios y reserva los ajustes y plantillas al personal.
-
+      allow list: if esPersonal() && resource.data.tipo in ['secuenciaPacientes', 'nota', 'perfil'];
+      allow get, write: if esPersonal() && (id in ['ajustes', 'plantillas', 'secuenciaPacientes'] || id.matches('nota_[0-9]+'));
+      allow create, update: if request.auth != null && request.auth.token.email_verified && id == 'perfil_' + request.auth.uid &&
+        request.resource.data.keys().hasOnly(['tipo', 'perfil']) && request.resource.data.tipo == 'perfil' &&
+        perfilEditable({}, request.resource.data.perfil);
+    } // El personal gestiona notas y numeración. El usuario solo edita su perfil web.
+    function fichaPropia(id) {
+      return esDueno(id) || (request.auth != null && id.matches('([0-9]+|f_[a-f0-9]{64})') &&
+        esDueno(get(/databases/$(database)/documents/pacientes/$(id)).data.userId));
+    } // Incluye las citas creadas antes de activar la cuenta.
     match /pacientes/{uid} {
-      allow read, write: if esPersonal();
-      allow get: if esDueno(uid);
-      allow create: if esDueno(uid) && request.resource.data.userId == uid && request.resource.data.actualizado == request.time &&
-        request.resource.data.keys().hasOnly(['userId', 'smileId', 'perfil', 'actualizado']) &&
-        perfilEditable({}, request.resource.data.get('perfil', {}));
-      allow update: if esDueno(uid) && request.resource.data.actualizado == request.time &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['perfil', 'actualizado']) &&
+      function vincular() {
+        return request.auth != null && request.auth.token.email_verified && resource.data.userId == null &&
+          resource.data.email == request.auth.token.email;
+      } // Solo el titular del correo verificado puede reclamar una ficha libre.
+      allow read, update, delete: if esPersonal();
+      allow create: if esPersonal() && uid.matches('[1-9][0-9]{4,}') &&
+        request.resource.data.pacienteId == int(uid) && int(uid) >= 50001;
+      allow read: if esDueno(resource.data.userId) || vincular();
+      allow update: if vincular() && esDueno(request.resource.data.userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId']);
+      allow update: if esDueno(resource.data.userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['perfil']) &&
         perfilEditable(resource.data.get('perfil', {}), request.resource.data.get('perfil', {}));
     } // El personal gestiona las fichas y cada paciente puede editar parte de la suya.
-
     match /citas/{id} {
       function vigente(d) {
         let f = d.fecha.split('-');
@@ -63,13 +68,11 @@ service cloud.firestore {
         return d.estado in ['pendiente', 'confirmada'] &&
           request.time < (d.confirmo == null ? inicio : inicio + duration.value(24, 'h'));
       } // El enlace vence al inicio de la cita o 24 horas después si el paciente confirmó.
-
       function confirmar(d, n) {
         return d.confirmo == null && n.confirmo == request.time && n.estado == 'confirmada' &&
           n.diff(d).affectedKeys().hasOnly(['confirmo', 'estado']) && vigente(d);
       } // Permite confirmar una sola vez y cambiar únicamente el estado y la marca de tiempo.
-
-      allow read: if esPersonal() || (esDueno(resource.data.userId) &&
+      allow read: if esPersonal() || (fichaPropia(resource.data.userId) &&
         resource.data.estado in ['pendiente', 'confirmada']);
       allow get: if id.matches('[a-z0-9]{7}') && vigente(resource.data);
       allow create: if id.matches('[a-z0-9]{7}') && (solicitud(request.resource.data) ||
@@ -78,11 +81,9 @@ service cloud.firestore {
         request.resource.data.get('confirmo', null) in [null, resource.data.get('confirmo', null)]) ||
         (id.matches('[a-z0-9]{7}') && confirmar(resource.data, request.resource.data));
     } // Gestiona solicitudes, citas del paciente y confirmaciones por enlace.
-
     match /certificados/{id} {
       allow read, write: if esPersonal();
       allow read: if esDueno(resource.data.uid);
     } // El personal gestiona los certificados y cada paciente puede leer los suyos.
   }
 }
-

@@ -7,7 +7,35 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 
 let cachePortal;
 
-export async function cargarPortalCliente(uid, forzar = false) {
+let carga;
+export function cargarPortalCliente(uid, forzar = false) {
+  if (carga && carga.uid === uid && !forzar) return carga.promesa;
+  const promesa = cargarPortal(uid, forzar).finally(() => {
+    if (carga?.promesa === promesa) carga = null;
+  });
+  carga = { uid, promesa };
+  return promesa;
+}
+
+async function buscarFicha(db, user) {
+  const { collection, query, where, getDocsFromServer, runTransaction } = await import('firebase/firestore');
+  const fichas = collection(db, PACIENTES);
+  const propias = await getDocsFromServer(query(fichas, where('userId', '==', user.uid)));
+  if (!propias.empty) return propias.docs[0];
+  if (!user.emailVerified || !user.email) return;
+  const libres = await getDocsFromServer(query(fichas, where('userId', '==', null), where('email', '==', user.email)));
+  if (libres.empty) return;
+  if (libres.size !== 1) throw new Error('Hay varias fichas para este correo. Contacta al consultorio.');
+  const { ref } = libres.docs[0];
+  return runTransaction(db, async tx => {
+    const ficha = await tx.get(ref);
+    if (!ficha.exists()) return;
+    if (ficha.data().userId === null) tx.update(ref, { userId: user.uid });
+    return ficha;
+  });
+}
+
+async function cargarPortal(uid, forzar) {
   if (!uid) return { perfil: {}, citas: {}, certificados: {}, sesiones: {} };
   if (!forzar && cachePortal?.uid === uid && Date.now() - cachePortal.timestamp < CACHE_TTL_MS) {
     const datos = cachePortal.datos;
@@ -18,16 +46,25 @@ export async function cargarPortalCliente(uid, forzar = false) {
   }
 
   try {
-    const { getDb } = await import('@core/servicios/firebase.js');
+    const { getDb, auth } = await import('@core/servicios/firebase.js');
     const db = await getDb();
-    if (db) {
-      const { doc, getDoc } = await import('firebase/firestore');
-      const [snap, citas] = await Promise.all([getDoc(doc(db, PACIENTES, uid)), citasDelPortal(uid)]);
-      const data = snap.exists() ? snap.data() : {};
+    await auth.authStateReady();
+    const user = auth.currentUser;
+    if (db && user?.uid === uid) {
+      const [snap, citas] = await Promise.all([buscarFicha(db, user), citasDelPortal(uid)]);
+      let data = snap?.data();
+      if (!snap && user.emailVerified) {
+        const { getDoc, doc } = await import('firebase/firestore');
+        data = (await getDoc(doc(db, 'cliente', 'perfil_' + uid))).data();
+      }
+      data ??= {};
+      if (snap && snap.id !== uid) Object.assign(citas, await citasDelPortal(snap.id));
       const normalizado = {
-        userId: data.userId || uid,
-        smileId: data.smileId || '',
-        perfil: data.perfil || {},
+        userId: uid,
+        fichaId: snap?.id,
+        puedeEditar: Boolean(snap || user.emailVerified),
+        smileId: data.smileId || getls('wiSmile')?.smileId || '',
+        perfil: { ...data.perfil, celular: getls('wiSmile')?.celular || data.celular || '' },
         citas,
         sesiones: data.sesiones || {}
       };
@@ -60,6 +97,8 @@ export async function actualizarPerfilCliente(uid, perfilPayload = {}) {
   const { getDb } = await import('@core/servicios/firebase.js');
   const db = await getDb();
 
+  const actual = await cargarPortalCliente(uid);
+  if (!actual.puedeEditar) throw new Error('Verifica tu correo y vuelve a cargar el portal antes de guardar.');
   const limpio = {
     nombre: (perfilPayload.nombre || '').trim(),
     apellidos: (perfilPayload.apellidos || '').trim(),
@@ -76,9 +115,10 @@ export async function actualizarPerfilCliente(uid, perfilPayload = {}) {
 
   if (db) {
     const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
+    const ref = actual.fichaId ? doc(db, PACIENTES, actual.fichaId) : doc(db, 'cliente', 'perfil_' + uid);
     await Promise.all([
-      setDoc(doc(db, PACIENTES, uid), {
-        userId: uid,
+      setDoc(ref, {
+        ...(actual.fichaId ? {} : { tipo: 'perfil' }),
         perfil: {
           documentoTipo: limpio.documentoTipo,
           documento: limpio.documento,
@@ -88,8 +128,7 @@ export async function actualizarPerfilCliente(uid, perfilPayload = {}) {
           modalidad: limpio.modalidad,
           gustos: limpio.gustos,
           horarioFavorito: limpio.horarioFavorito
-        },
-        actualizado: serverTimestamp()
+        }
       }, { merge: true }),
       setDoc(doc(db, COLECCION_SMILES, uid), {
         nombre: limpio.nombre,
@@ -104,7 +143,6 @@ export async function actualizarPerfilCliente(uid, perfilPayload = {}) {
   const wi = getls('wiSmile') || {};
   savels('wiSmile', { ...wi, ...limpio }, null);
 
-  const actual = await cargarPortalCliente(uid, false);
   actual.perfil = { ...(actual.perfil || {}), ...limpio };
 
   return limpio;

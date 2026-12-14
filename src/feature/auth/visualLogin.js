@@ -5,7 +5,7 @@
 import loginCss from './login.css?inline';
 import { wiTip } from '@widev/witip.js';
 import { wiAuth, entrar, ROL_PATH, salir } from './sesion.js';
-import { tplLogin, tplUsername, tplActivarCuenta, checkLoginBtn, checkGoogleBtn, checkActivarBtn, iniciarGoogleSSO, iniciarSesionOrdinaria, completarRegistroGoogle, activarCuentaDesdeToken } from './components/ingresar.js';
+import { tplLogin, tplUsername, checkLoginBtn, checkGoogleBtn, iniciarGoogleSSO, iniciarSesionOrdinaria, completarRegistroGoogle } from './components/ingresar.js';
 import { tplRegistrar, checkRegisterBtn, checkField, registrarUsuario, reglas } from './components/registrar.js';
 import { tplRestablecer, enviarEnlaceRecuperacion } from './components/recuperar.js';
 
@@ -15,8 +15,7 @@ const tpls = {
   login:       tplLogin,
   registrar:   tplRegistrar,
   restablecer: tplRestablecer,
-  username:    tplUsername,
-  activar:     tplActivarCuenta
+  username:    tplUsername
 };
 
 const setupFormState = (v) => {
@@ -27,14 +26,10 @@ const setupFormState = (v) => {
   if (v === 'login') {
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const emailParam = params?.get('email');
-    const uidParam = params?.get('uid');
     const emailInput = document.getElementById('email');
     const passInput = document.getElementById('password');
     if (emailParam && emailInput) {
       emailInput.value = emailParam;
-      if (uidParam) {
-        wiTip(emailInput, 'Acceso directo detectado. Ingresa tu clave inicial (tu celular) para activar tu portal.', 'info', 4500);
-      }
       passInput?.focus();
     }
     const btn = document.getElementById('Login');
@@ -50,14 +45,6 @@ const setupFormState = (v) => {
     const btn = document.getElementById('CompletarGoogle');
     if (btn) { btn.classList.add('inactivo'); btn.disabled = true; }
     requestAnimationFrame(checkGoogleBtn);
-  }
-  if (v === 'activar') {
-    const btn = document.getElementById('btnActivarCuenta');
-    const inpUser = document.getElementById('actUsuario');
-    if (btn && inpUser && !inpUser.value && btn.dataset.sugerencia) {
-      inpUser.value = btn.dataset.sugerencia;
-    }
-    requestAnimationFrame(checkActivarBtn);
   }
 };
 
@@ -161,8 +148,6 @@ export const initListeners = () => {
     const btnRec = target.closest('#Recuperar');
     if (btnRec) { e.preventDefault(); await enviarEnlaceRecuperacion(btnRec); return; }
 
-    const btnActivar = target.closest('#btnActivarCuenta');
-    if (btnActivar) { e.preventDefault(); await activarCuentaDesdeToken(btnActivar); return; }
   });
 
   document.addEventListener('keyup', (e) => {
@@ -180,7 +165,6 @@ export const initListeners = () => {
     const { id } = target;
     if (id === 'email' || id === 'password') checkLoginBtn();
     if (id === 'regUsuarioGoogle') checkGoogleBtn();
-    if (id === 'actUsuario' || id === 'actPassword' || id === 'actPasswordConfirm') checkActivarBtn();
     if (reglas[id]) {
       checkRegisterBtn();
       if (vTimeout) clearTimeout(vTimeout);
@@ -192,7 +176,6 @@ export const initListeners = () => {
     const id = e.target?.id;
     if (id === 'checkTerminosRegistro') checkRegisterBtn();
     if (id === 'checkTerminosGoogle') checkGoogleBtn();
-    if (id === 'checkTerminosActivar') checkActivarBtn();
   });
 
   document.addEventListener('auth:swap', (e) => {
@@ -213,13 +196,12 @@ export const initListeners = () => {
 export const init = () => {
   initListeners();
   const params = new URLSearchParams(window.location.search);
-  const nuevoToken = params.get('nuevo');
   const wi = wiAuth.user;
-  if (wi && !nuevoToken) {
+  if (wi) {
     const dest = params.get('redirect') || ROL_PATH[wi?.rol] || '/';
     return (window.location.href = dest);
   }
-  swap(nuevoToken ? 'activar' : 'login');
+  swap(params.has('registro') ? 'registrar' : params.has('recuperar') || params.has('nuevo') ? 'restablecer' : 'login');
 };
 
 export { salir };

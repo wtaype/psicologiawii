@@ -160,11 +160,40 @@ function inicializarNavegacion() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+async function mostrarVerificacion() {
+  const { auth } = await import('@core/servicios/firebase.js');
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (!user || user.emailVerified) return;
+  await user.reload();
+  if (user.emailVerified) {
+    await user.getIdToken(true);
+    return;
+  }
+  const aviso = document.getElementById('verificarFicha');
+  aviso.hidden = false;
+  const btn = aviso.querySelector('button');
+  const texto = aviso.querySelector('span');
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const { sendEmailVerification } = await import('firebase/auth');
+      await sendEmailVerification(user);
+      texto.textContent = 'Abre el enlace de tu correo y vuelve aquí para ver tus citas.';
+      btn.textContent = 'Ya verifiqué mi correo';
+      btn.onclick = () => location.reload();
+    } catch {
+      texto.textContent = 'No se pudo enviar el enlace. Vuelve a intentarlo en unos minutos.';
+    } finally { btn.disabled = false; }
+  };
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
   inicializarSesionUI();
   inicializarDropdowns();
   inicializarTemaYSidebar();
   inicializarNavegacion();
+  await mostrarVerificacion().catch(() => console.warn('Verificación pendiente'));
   inicializarCitasCliente(cambiarModulo);
   inicializarPerfilCliente();
   inicializarDocumentosCliente();

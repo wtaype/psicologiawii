@@ -153,7 +153,7 @@ export async function guardarCitaFirestore(cita, solicitudId) {
       ...(paciente.telefono && { pacienteCelular: paciente.telefono }),
       creado: previa?.creado || serverTimestamp(), confirmo: misma ? previa.confirmo : null
     };
-    for (const k of ['servicio', 'direccion', 'enlace', 'notas', 'honorarioPEN']) {
+    for (const k of ['servicio', 'direccion', 'enlace', 'notas', 'honorarioPEN', 'pacienteWhatsapp']) {
       if (cita[k] || cita[k] === 0) oficial[k] = cita[k];
     }
     if (misma && previa.correoEnviado) oficial.correoEnviado = previa.correoEnviado;

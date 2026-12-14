@@ -31,6 +31,10 @@ const mod = normalizarModulo(moduloActivo);
 <Sonrisas titulo={titulo} moduloActivo={mod} cliente={cliente}>
   <style is:global slot="modulo-css" set:html={`${citasCss}\n${perfilCss}\n${documentosCss}`}></style>
 
+  <aside id="verificarFicha" hidden style="padding:1rem;background:var(--mbg);border-radius:12px;margin-bottom:1rem">
+    <span role="status">Verifica tu correo para vincular tus citas y guardar tu perfil.</span>
+    <button type="button" style="text-decoration:underline;color:inherit;cursor:pointer">Enviar enlace de verificación</button>
+  </aside>
   <section class={`cl-panel ${mod === 'citas' ? 'active' : ''}`} id="panel-citas" aria-label="Mis Citas">
     <Citas cliente={cliente} />
   </section>

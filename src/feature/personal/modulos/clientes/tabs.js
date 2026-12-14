@@ -1,4 +1,5 @@
 // src/feature/personal/modulos/clientes/tabs.js
+import { appCheck, auth, getDb } from '@servicios/firebase.js';
 import { Notificacion } from '@widev/mensajes.js';
 import { wiTip } from '@widev/witip.js';
 import { formatearFechaHora } from '@widev/fecha.js';
@@ -8,6 +9,27 @@ import { initGeneral } from './tabs/general/general.js';
 import { initCitas } from './tabs/citas/citas.js';
 import { initCertificados } from './tabs/certificados/certificados.js';
 import { initAjustes } from './tabs/ajustes/ajustes.js';
+
+async function diagnosticarAcceso(error) {
+  if (error.code !== 'permission-denied') return 'Sin actualizar';
+  if (!appCheck) return 'App Check sin inicializar';
+  try {
+    const { getToken } = await import('firebase/app-check');
+    await getToken(appCheck);
+  } catch {
+    return 'App Check sin validar';
+  }
+  const uid = auth.currentUser?.uid;
+  if (!uid) return 'Sesión vencida';
+  try {
+    const { doc, getDocFromServer } = await import('firebase/firestore');
+    const cuenta = await getDocFromServer(doc(await getDb(), 'smiles', uid));
+    if (!['personal', 'gestor', 'admin'].includes(cuenta.data()?.rol)) return 'Falta el rol de personal';
+  } catch {
+    return 'Acceso denegado al perfil del personal';
+  }
+  return 'Acceso denegado · ' + (error.origen || 'directorio');
+}
 
 export function inicializarModuloClientes() {
   const panel = document.getElementById('panel-clientes');
@@ -35,7 +57,10 @@ export function inicializarModuloClientes() {
       cambiarTabPrincipal('directorio');
       generalCtrl?.toggleRegistrarPanel(true);
       const nomEl = document.getElementById('regTabNombre');
-      if (nomEl && prefill && !nomEl.value) nomEl.value = prefill;
+      if (nomEl && prefill && !nomEl.value) {
+        nomEl.value = prefill;
+        nomEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       setTimeout(() => nomEl?.focus(), 40);
     },
     abrirCitaConPaciente: (c) => {
@@ -58,7 +83,6 @@ export function inicializarModuloClientes() {
     generalCtrl?.actualizarKpis();
     generalCtrl?.renderizarTabla();
     citasCtrl?.renderizarTablaCitas();
-    generalCtrl?.actualizarPreviewSiguienteSmileId();
     ajustesCtrl?.cargarFormulariosAjustesYPlantillas();
   }
 
@@ -121,10 +145,11 @@ export function inicializarModuloClientes() {
         hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
       });
       if (forzar) Notificacion('Datos actualizados.', 'success', 2200);
-    } catch {
-      if (estado) estado.textContent = 'Sin actualizar';
+    } catch (error) {
+      clearTimeout(espera);
+      if (estado) estado.textContent = await diagnosticarAcceso(error);
       generalCtrl?.actualizarKpis();
-      generalCtrl?.renderizarTabla();
+      generalCtrl?.renderizarTabla(true);
       citasCtrl?.renderizarTablaCitas();
       Notificacion('No se pudo sincronizar. Pulsa Actualizar para reintentar.', 'error', 4000);
     } finally {

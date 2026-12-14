@@ -83,14 +83,14 @@ export function initCitas(ctx = {}) {
     const badge = document.getElementById('ctRegLoginTipo');
     if (!box || !inp) return;
 
-    if (!pacienteParaCita || modoDestinatarioCita !== 'registrado') {
+    if (!pacienteParaCita || ['sin-cuenta', 'invitado'].includes(pacienteParaCita.estado) || modoDestinatarioCita !== 'registrado') {
       box.style.display = 'none';
       return;
     }
 
     box.style.display = 'block';
     if (badge) {
-      badge.textContent = pacienteParaCita.estado === 'sin-password' ? 'Activación ?nuevo=' : 'Portal /cliente';
+      badge.textContent = pacienteParaCita.estado === 'sin-password' ? 'Elegir contraseña' : 'Portal /cliente';
     }
     if (forzar || inp.dataset.manual !== 'true') {
       inp.value = construirLoginLinkPaciente(pacienteParaCita, {
@@ -119,10 +119,10 @@ export function initCitas(ctx = {}) {
 
     const selServ = document.getElementById('ctProServicio');
     const inpMonto = document.getElementById('ctProMonto');
-    if (selServ && c.motivoConsulta) selServ.value = c.motivoConsulta;
+    if (selServ) selServ.value = c.motivoConsulta || '';
     modalidadPro.dataset.editada = 'true';
     actualizarModalidad({ modalidad: c.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
-    if (inpMonto && c.honorarioPEN) inpMonto.value = Number(c.honorarioPEN).toFixed(2);
+    if (inpMonto) inpMonto.value = c.honorarioPEN == null ? '' : Number(c.honorarioPEN).toFixed(2);
     actualizarLoginLinkEnCompositor(true);
   }
 
@@ -367,7 +367,7 @@ export function initCitas(ctx = {}) {
         if (cita && cita.pacienteEmail) {
           const esInv = cita.userId === 'webuser';
           const montoCita = Number(cita.honorarioPEN || 0);
-          const pacObj = esInv ? null : obtenerClientes().find(x => x.uid === uid);
+          const pacObj = esInv ? null : obtenerClientes().find(x => (x.uid === uid || x.id === uid));
           const mailObj = construirCorreoCita({
             duracion: cita.duracion,
             token: cita.confirmadaPorPaciente ? null : cita.id,
@@ -422,14 +422,14 @@ export function initCitas(ctx = {}) {
         const item = obtenerCitasConsolidadasLocal().find(x => (x.userId || x.uid) === tr?.dataset.uid && x.id === tr?.dataset.cid);
         if (!item) return;
         if (item.activo === false) return Notificacion('La cita ya no está activa.', 'info');
-        wicopy(mensajeAgendar(item, obtenerClientes().find(p => p.uid === item.userId)?.idiomaPreferido || 'es', !!item.correoEnviado), btn);
+        wicopy(mensajeAgendar(item, obtenerClientes().find(p => p.uid === item.userId || p.id === item.userId)?.idiomaPreferido || 'es', !!item.correoEnviado), btn);
       });
     });
 
     ctTableBody.querySelectorAll('.ct-act-cert').forEach(btn => {
       btn.addEventListener('click', () => {
         const tr = btn.closest('tr');
-        const pac = obtenerClientes().find(x => x.uid === tr?.dataset.uid);
+        const pac = obtenerClientes().find(x => x.uid === tr?.dataset.uid || x.id === tr?.dataset.uid);
         if (pac) ctx.autocompletarCertificado?.(pac);
         else {
           const item = obtenerCitasConsolidadasLocal().find(x => (x.userId || x.uid) === tr?.dataset.uid && x.id === tr?.dataset.cid);

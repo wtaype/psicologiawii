@@ -1,14 +1,11 @@
 import { guardarCitaFirestore, actualizarCitaFirestore, citasOficiales } from '@feature/agendar/citas.js';
 import { auth, getDb } from '@servicios/firebase.js';
-import { collection, doc, getDocFromServer, getDocsFromServer, query, where, writeBatch, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, query, where, writeBatch, runTransaction, updateDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { leerPanel, guardarPanel } from './cache.js';
 import { datosNegocio } from '@/negocio.js';
 import { wiPath } from '@widev/navegador.js';
 import { removels } from '@widev/storage.js';
 import { avatar as calcIniciales } from '@widev/nombre.js';
-import { generarSiguienteSmileId } from '@feature/auth/lib/smileId.js';
-
-const COLECCION_SMILES = 'smiles';
 export const BASE_CODIGO_CITA = 10001;
 
 
@@ -17,18 +14,6 @@ export function generarSiguienteCodigoCita() {
     .map(c => parseInt(String(c.citaId || '').replace(/\D/g, ''), 10))
     .filter(n => !isNaN(n) && n >= BASE_CODIGO_CITA);
   return String(existentes.length ? Math.max(...existentes) + 1 : BASE_CODIGO_CITA);
-}
-
-export function generarTokenNuevo(payload = {}) {
-  try {
-    const json = JSON.stringify(payload);
-    const bytes = new TextEncoder().encode(json);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  } catch {
-    return '';
-  }
 }
 
 let panel = {};
@@ -55,44 +40,23 @@ export const PLANTILLAS_DEFAULT = {
   whatsappCita: '{saludo}. {aviso}Por favor, confirma tu cita aquí: {link}'
 };
 
-export function generarUsername(nombre = '', apellidos = '', email = '') {
-  const base = `${nombre} ${apellidos}`.trim() || (email ? email.split('@')[0] : 'paciente');
-  return base
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '.')
-    .replace(/(^\.|\.$)/g, '')
-    .slice(0, 24) || 'paciente';
-}
-
-/**
- * Normaliza los datos combinados de un paciente (smiles + perfil cliente)
- */
-export function normalizarCliente(c = {}) {
-  const uid = c.uid || c.id || `pac_${Date.now()}`;
+function normalizarCliente(c) {
+  const uid = c.uid || c.id;
   const nombre = (c.nombre || c.razonSocial || '').trim();
   const apellidos = (c.apellidos || '').trim();
   const nombreCompleto = `${nombre} ${apellidos}`.trim() || nombre;
-  const usuario = (c.usuario || generarUsername(nombre, apellidos, c.email))
-    .toLowerCase()
-    .replace(/^@+/, '')
-    .replace(/[^a-z0-9._-]/g, '') || 'paciente';
-  const iniciales = c.iniciales || (calcIniciales ? calcIniciales(nombreCompleto || usuario) : (nombre.charAt(0) || 'P').toUpperCase());
-
-  let avatarUrl = c.avatar || '';
-  if (!avatarUrl || avatarUrl.includes('smile.webp') || avatarUrl.includes('hero.webp')) {
-    const seed = encodeURIComponent(nombre || 'Paciente');
-    avatarUrl = `https://api.dicebear.com/7.x/initials/svg?seed=${seed}&backgroundColor=059669`;
-  }
-
+  const usuario = c.usuario || '';
+  const iniciales = c.iniciales || calcIniciales(nombreCompleto || usuario);
+  const avatarUrl = c.avatar || '';
   const estadoValido = ['activo', 'suspendido', 'sin-password'].includes(c.estado)
     ? c.estado
     : (c.debeCambiarPassword ? 'sin-password' : 'activo');
 
   return {
-    id: uid,
+    id: c.id || uid,
     uid,
+    pacienteId: c.pacienteId || '',
+    notasInternas: c.notasInternas || '',
     smileId: c.smileId || '',
     usuario,
     nombre,
@@ -100,21 +64,22 @@ export function normalizarCliente(c = {}) {
     contacto: nombreCompleto,
     email: c.email || '',
     celular: c.celular || '',
+    whatsapp: c.whatsapp || '',
     rol: 'cliente',
-    estado: estadoValido,
+    estado: c.uid ? estadoValido : (c.invitado || c.invitadoEn) ? 'invitado' : 'sin-cuenta',
     avatar: avatarUrl,
     iniciales,
-    // Datos clínicos (viven en pacientes/{uid}.perfil)
+    // Datos clínicos (viven en pacientes/{id}.perfil)
     documentoTipo: c.documentoTipo || 'DNI',
     documento: String(c.documento || '').trim(),
     pais: c.pais || 'Perú',
     ciudad: c.ciudad || '',
     idiomaPreferido: c.idiomaPreferido || 'es',
-    motivoConsulta: c.motivoConsulta || 'Psicoterapia Individual (TCC)',
-    modalidad: normalizarModalidadCita(c.modalidad),
+    motivoConsulta: c.motivoConsulta || '',
+    modalidad: c.modalidad ? normalizarModalidadCita(c.modalidad) : '',
     horarioFavorito: c.horarioFavorito || '',
     gustos: c.gustos || '',
-    categoria: c.categoria || 'individual',
+    categoria: c.categoria || '',
     totalSesiones: typeof c.totalSesiones === 'number' ? c.totalSesiones : (parseInt(c.sesiones, 10) || 1),
     honorarioPEN: Number.isFinite(parseFloat(c.honorarioPEN)) ? parseFloat(c.honorarioPEN) : null,
     fechaInicio: c.fechaInicio || new Date().toISOString().slice(0, 10)
@@ -123,60 +88,52 @@ export function normalizarCliente(c = {}) {
 
 export const obtenerClientes = () => sesion().clientes || [];
 
-export async function guardarCliente(clienteData) {
-  const clientes = obtenerClientes();
-  const db = await getDb();
-  const smileId = clienteData.smileId || await generarSiguienteSmileId(db, 'cliente', COLECCION_SMILES);
-  const normalizado = normalizarCliente({ ...clienteData, smileId });
-  const index = clientes.findIndex(c => c.id === normalizado.id);
-  const payloadSmiles = {
-    uid: normalizado.uid,
-    smileId: normalizado.smileId,
-    usuario: normalizado.usuario,
-    nombre: normalizado.nombre,
-    apellidos: normalizado.apellidos,
-    email: normalizado.email,
-    celular: normalizado.celular,
-    rol: 'cliente',
-    estado: normalizado.estado,
-    avatar: normalizado.avatar,
-    iniciales: normalizado.iniciales,
-    actualizado: serverTimestamp(),
-    ...(index < 0 ? { creado: serverTimestamp() } : {})
-  };
+export const siguientePacienteId = () => (sesion().ultimoPacienteId ?? 50000) + 1;
 
-  // 2. Expediente en pacientes/{uid} con userId heredado
-  const payloadCliente = {
-    userId: normalizado.uid,
-    smileId: normalizado.smileId,
-    perfil: {
-      documentoTipo: normalizado.documentoTipo,
-      documento: normalizado.documento,
-      pais: normalizado.pais,
-      ciudad: normalizado.ciudad,
-      idiomaPreferido: normalizado.idiomaPreferido,
-      motivoConsulta: normalizado.motivoConsulta,
-      modalidad: normalizado.modalidad,
-      horarioFavorito: normalizado.horarioFavorito,
-      gustos: normalizado.gustos,
-      honorarioPEN: normalizado.honorarioPEN
-    },
-    actualizado: serverTimestamp()
-  };
-
-  const lote = writeBatch(db);
-  lote.set(doc(db, 'smiles', normalizado.uid), payloadSmiles, { merge: true });
-  lote.set(doc(db, 'pacientes', normalizado.uid), payloadCliente, { merge: true });
-  await lote.commit();
-  if (index < 0) clientes.unshift(normalizado);
-  else clientes[index] = normalizado;
-  await guardarCache();
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:cliente-guardado', { detail: normalizado }));
+export async function guardarCliente({ nombre, apellidos, celular, whatsapp, email, notasInternas, modalidad, motivoConsulta, honorarioPEN, idiomaPreferido }) {
+  email = email.trim().toLowerCase();
+  const duplicado = 'Ya existe un paciente con ese correo. Búscalo en el directorio.';
+  if (obtenerClientes().some(c => c.email.trim().toLowerCase() === email)) throw new Error(duplicado);
+  if (!sesion().clientes) throw new Error('Actualiza el directorio antes de guardar.');
+  for (const [campo, valor] of Object.entries({ celular, WhatsApp: whatsapp })) {
+    if (valor && !/^\d{7,15}$/.test(valor.replace(/\D/g, ''))) throw new Error('Revisa el número de ' + campo + '.');
   }
+  const db = await getDb();
+  const secuencia = doc(db, 'cliente', 'secuenciaPacientes');
+  const perfil = {};
+  if (modalidad) perfil.modalidad = modalidad;
+  if (motivoConsulta) perfil.motivoConsulta = motivoConsulta;
+  if (honorarioPEN) perfil.honorarioPEN = Number(honorarioPEN);
+  if (idiomaPreferido === 'en') perfil.idiomaPreferido = idiomaPreferido;
+  const ficha = { nombre, email, userId: null };
+  if (apellidos) ficha.apellidos = apellidos;
+  if (celular) ficha.celular = celular;
+  if (whatsapp) ficha.whatsapp = whatsapp;
+  if (Object.keys(perfil).length) ficha.perfil = perfil;
+  // El contador serializa las altas. Ante un conflicto se repite también la consulta del correo.
+  const pacienteId = await runTransaction(db, async tx => {
+    const ultimo = (await tx.get(secuencia)).data()?.ultimoId ?? 50000;
+    const numero = Math.max(ultimo, panel.ultimoPacienteId ?? 50000) + 1;
+    const ref = doc(db, 'pacientes', String(numero));
+    if ((await tx.get(ref)).exists()) throw new Error('Actualiza el directorio para obtener el siguiente ID.');
+    const repetidos = await getDocsFromServer(query(collection(db, 'pacientes'), where('email', '==', email)));
+    if (!repetidos.empty) throw new Error(duplicado);
+    tx.set(secuencia, { tipo: 'secuenciaPacientes', ultimoId: numero });
+    tx.set(ref, { ...ficha, pacienteId: numero });
+    if (notasInternas) tx.set(doc(db, 'cliente', 'nota_' + numero), { tipo: 'nota', texto: notasInternas });
+    return numero;
+  });
+  panel.ultimoPacienteId = pacienteId;
+  const paciente = normalizarCliente({ ...ficha, ...perfil, pacienteId, id: String(pacienteId), notasInternas });
+  panel.clientes.unshift(paciente);
+  await guardarCache();
+  return paciente;
+}
 
-  return normalizado;
+export async function marcarInvitacion(paciente) {
+  await updateDoc(doc(await getDb(), 'pacientes', paciente.id), { invitado: true });
+  paciente.estado = 'invitado';
+  await guardarCache();
 }
 
 /**
@@ -206,6 +163,7 @@ export async function guardarCitaEnCliente(uidTarget, citaData, pacienteSnapshot
     pacienteNombre: pacienteSnapshot.nombre ? `${pacienteSnapshot.nombre} ${pacienteSnapshot.apellidos || ''}`.trim() : (citaData.pacienteNombre || 'Paciente'),
     pacienteEmail: pacienteSnapshot.email || citaData.pacienteEmail || '',
     pacienteCelular: pacienteSnapshot.celular || citaData.pacienteCelular || '',
+    pacienteWhatsapp: obtenerClientes().find(p => p.id === docId || p.uid === docId)?.whatsapp,
 
   };
 
@@ -284,8 +242,11 @@ export const guardarPlantillasClientes = datos => guardarConfiguracion('plantill
 export async function eliminarCliente(id) {
   const db = await getDb();
   const lote = writeBatch(db);
-  lote.delete(doc(db, 'smiles', id));
+  const paciente = obtenerClientes().find(c => c.id === id);
+  if (paciente?.smileId && paciente.uid === id) lote.delete(doc(db, 'smiles', id));
+  if (/^\d+$/.test(id)) lote.delete(doc(db, 'cliente', 'nota_' + id));
   lote.delete(doc(db, 'pacientes', id));
+  if (id.startsWith('f_')) lote.delete(doc(db, 'pacientes', 'nota_' + id));
   await lote.commit();
   panel.clientes = obtenerClientes().filter(c => c.id !== id);
   await guardarCache();
@@ -293,18 +254,13 @@ export async function eliminarCliente(id) {
   return panel.clientes;
 }
 
-export function calcularMetricasClientes(clientes = []) {
-  const total = clientes.length;
-  const activos = clientes.filter(c => c.estado === 'activo').length;
-  const sinPass = clientes.filter(c => c.estado === 'sin-password').length;
-  const honorarios = clientes.reduce((acc, c) => acc + tarifaCliente(c), 0);
-
-  return {
-    total,
-    mype: activos,
-    independientes: sinPass,
-    facturacionMensual: honorarios.toFixed(2)
-  };
+async function leerDirectorio(origen, lectura) {
+  try {
+    return await lectura;
+  } catch (error) {
+    console.warn('Directorio · ' + origen, error.code || error.name);
+    throw Object.assign(new Error('No se pudo consultar ' + origen), { code: error.code, origen });
+  }
 }
 
 async function cargarPanel(forzar) {
@@ -315,28 +271,47 @@ async function cargarPanel(forzar) {
   removels('wi_crm_clientes', 'wi_certificados_consolidados', 'wi_citas_consolidadas', 'wi_cliente_ajustes', 'wi_cliente_plantillas');
   const copia = !forzar && await leerPanel(uid);
   if (copia) {
-    const personal = await getDocFromServer(doc(db, 'smiles', uid));
+    const personal = await leerDirectorio('sesión del personal', getDocFromServer(doc(db, 'smiles', uid)));
     if (!['personal', 'gestor', 'admin'].includes(personal.data()?.rol) || uid !== auth.currentUser?.uid) {
       panel = {};
       removels('wi_panel_pacientes');
-      throw new Error('Acceso denegado');
+      throw Object.assign(new Error('Acceso denegado'), { code: 'permission-denied', origen: 'rol del personal' });
     }
     panel = copia;
     return panel.clientes;
   }
 
-  const [usuarios, perfiles, ajustes, plantillas, citas] = await Promise.all([
-    getDocsFromServer(query(collection(db, 'smiles'), where('rol', '==', 'cliente'))),
-    getDocsFromServer(collection(db, 'pacientes')),
-    getDocFromServer(doc(db, 'cliente', 'ajustes')),
-    getDocFromServer(doc(db, 'cliente', 'plantillas')),
-    citasOficiales()
+  const [usuarios, perfiles, ajustes, plantillas, citas, auxiliares] = await Promise.all([
+    leerDirectorio('smiles', getDocsFromServer(query(collection(db, 'smiles'), where('rol', '==', 'cliente')))),
+    leerDirectorio('pacientes', getDocsFromServer(collection(db, 'pacientes'))),
+    leerDirectorio('cliente/ajustes', getDocFromServer(doc(db, 'cliente', 'ajustes'))),
+    leerDirectorio('cliente/plantillas', getDocFromServer(doc(db, 'cliente', 'plantillas'))),
+    leerDirectorio('citas', citasOficiales()),
+    leerDirectorio('cliente · notas, perfiles y numeración', getDocsFromServer(query(collection(db, 'cliente'), where('tipo', 'in', ['secuenciaPacientes', 'nota', 'perfil']))))
   ]);
   if (auth.currentUser?.uid !== uid) throw new Error('Sesi\u00f3n finalizada.');
-  const fichas = new Map(perfiles.docs.map(d => [d.id, d.data().perfil]));
-  const clientes = usuarios.docs.map(d => normalizarCliente({ ...d.data(), ...fichas.get(d.id), uid: d.id }));
+  const cuentas = new Map(usuarios.docs.map(d => [d.id, d.data()]));
+  const privados = new Map(auxiliares.docs.map(d => [d.id, d.data()]));
+  let ultimoPacienteId = privados.get('secuenciaPacientes')?.ultimoId ?? 50000;
+  const notas = new Map(perfiles.docs.filter(d => d.id.startsWith('nota_f_')).map(d => [d.id.slice(5), d.data().texto]));
+  const clientes = [];
+  for (const doc of perfiles.docs) {
+    const ficha = doc.data();
+    const cuenta = cuentas.get(ficha.userId);
+    const numerica = /^\d+$/.test(doc.id);
+    if (numerica) ultimoPacienteId = Math.max(ultimoPacienteId, Number(doc.id));
+    if (!numerica && !cuenta && ficha.origen !== 'consultorio') continue;
+    clientes.push(normalizarCliente({
+      ...ficha, ...cuenta, ...ficha.perfil, nombre: ficha.nombre || cuenta?.nombre, apellidos: ficha.apellidos || cuenta?.apellidos,
+      id: doc.id, uid: cuenta ? ficha.userId : null,
+      pacienteId: numerica ? Number(doc.id) : ficha.pacienteId, notasInternas: privados.get('nota_' + doc.id)?.texto || notas.get(doc.id),
+      email: ficha.email || cuenta?.email, celular: ficha.celular || cuenta?.celular, whatsapp: ficha.whatsapp
+    }));
+    cuentas.delete(ficha.userId);
+  }
+  for (const [uid, cuenta] of cuentas) clientes.push(normalizarCliente({ ...cuenta, ...privados.get('perfil_' + uid)?.perfil, uid, id: uid, pacienteId: '', notasInternas: '' }));
   citas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-  panel = { uid, clientes, citas, ajustes: ajustes.data(), plantillas: plantillas.data(), sincronizado: Date.now() };
+  panel = { uid, clientes, citas, ultimoPacienteId, ajustes: ajustes.data(), plantillas: plantillas.data(), sincronizado: Date.now() };
   await guardarCache();
   return clientes;
 }

@@ -15,8 +15,7 @@ import {
   normalizarModalidadCita,
   obtenerPlantillasClientesLocal,
   PLANTILLAS_DEFAULT,
-  generarSiguienteCodigoCita,
-  generarTokenNuevo
+  generarSiguienteCodigoCita
 } from '../dataClientes.js';
 
 import { envoltorioBase, boton } from '../correo/base.js';
@@ -29,38 +28,20 @@ export function paraHtml(datos) {
   return copia;
 }
 
-export function generarLinkPortal(uid, email) {
-  const base = new URL(linkweb).origin;
-  const params = new URLSearchParams();
-  if (uid) params.set('uid', uid);
-  if (email) params.set('email', email);
-  return `${base}/login?${params.toString()}`;
+export function enlaceWhatsApp(whatsapp, texto) {
+  const numero = (whatsapp || '').replace(/\D/g, '');
+  return 'https://wa.me/' + (/^9\d{8}$/.test(numero) ? '51' : '') + numero + '?text=' + encodeURIComponent(texto);
 }
 
 export function abrirWhatsAppCliente(c) {
-  const cel = (c.celular || '').replace(/\D/g, '');
-  const link = generarLinkPortal(c.uid, c.email);
-  const texto = `Hola ${c.nombre}, te saluda la Lic. Sofia Reynaga (Consultorio Psicológico América). Enlace de acceso a tu Portal de Paciente: ${link} (Correo: ${c.email}, Clave inicial: ${c.celular}).`;
-  const url = cel ? `https://wa.me/51${cel}?text=${encodeURIComponent(texto)}` : `https://wa.me/?text=${encodeURIComponent(texto)}`;
-  window.open(url, '_blank');
+  window.open(enlaceWhatsApp(c.whatsapp, 'Hola, ' + getNombre(c.nombre) + '. Te saludamos desde el Consultorio Psicológico América.'), '_blank', 'noopener');
 }
 
 export function construirLoginLinkPaciente(p, extras = {}) {
-  if (!p) return '';
+  if (!p || ['sin-cuenta', 'invitado'].includes(p.estado)) return '';
   const origin = new URL(linkweb).origin;
-  const codigo = extras.codigo || generarSiguienteCodigoCita();
-  if (p.estado === 'sin-password') {
-    const tokenPac = generarTokenNuevo({
-      u: p.uid,
-      sid: p.smileId || '',
-      usr: p.usuario || '',
-      n: `${p.nombre} ${p.apellidos || ''}`.trim(),
-      e: p.email || '',
-      c: p.celular || ''
-    });
-    return `${origin}/login?nuevo=${tokenPac}`;
-  }
-  return `${origin}/cliente?confirmar=${encodeURIComponent(codigo)}`;
+  if (p.estado === 'sin-password') return origin + '/login?recuperar=1';
+  return origin + '/cliente?confirmar=' + encodeURIComponent(extras.codigo || generarSiguienteCodigoCita());
 }
 
 export function leerDestinoCita(modalidad, valor, direccion = '') {
@@ -159,12 +140,25 @@ export async function enviarCitaPorCorreo(d, cita) {
 export function correoGracias(d) {
   const t = getCoreLang(d.idioma).citas.correo;
   const asunto = (d.asuntoCustom || t.gracias).replace(/[\r\n]+/g, ' ');
-  const link = new URL(buildRuta('/login', d.idioma), linkweb).href;
-  const contenidoHtml = `<h2>${escapar(t.gracias)}, ${escapar(getNombre(d.nombre))}</h2>
-    ${d.notas ? '<p>' + escapar(d.notas).replace(/\n/g, '<br>') + '</p>' : ''}
-    <p>${escapar(t.invitacionPortal)}</p>
-    ${boton(link, t.abrirPortal)}`;
-  return { asunto, html: envoltorioBase({ asunto: escapar(asunto), contenidoHtml, idioma: d.idioma, whatsappTexto: t.whatsapp, webTexto: t.web, negocio: datosNegocio }) };
+  const en = d.idioma === 'en';
+  const link = new URL(buildRuta('/login', d.idioma), linkweb);
+  const acceso = d.paciente?.estado;
+  const nuevo = ['sin-cuenta', 'invitado'].includes(acceso);
+  const recuperar = acceso === 'sin-password';
+  if (nuevo) link.searchParams.set('registro', '1');
+  if (recuperar) link.searchParams.set('recuperar', '1');
+  const accion = nuevo ? (en ? 'Create my account' : 'Crear mi cuenta') :
+    recuperar ? (en ? 'Set my password' : 'Elegir mi contraseña') : t.abrirPortal;
+  const instrucciones = nuevo ? (en ? 'Register with this email address and verify it to connect your appointments.' :
+    'Usa el correo que diste al consultorio. En el portal, pulsa «Enviar enlace de verificación» para vincular tus citas.') :
+    recuperar ? (en ? 'Request a password reset link.' : 'Solicita un enlace para elegir tu contraseña.') : t.invitacionPortal;
+  const saludo = t.gracias + ', ' + getNombre(d.nombre);
+  const nota = d.notas || (en ? 'Thank you for trusting our team.' : 'Gracias por confiar en nuestro equipo. Estamos aquí para acompañarte.');
+  const contenidoHtml = `<h2>${escapar(saludo)}</h2>
+    <p>${escapar(nota).replace(/\n/g, '<br>')}</p>
+    ${d.invitar ? '<p>' + escapar(instrucciones) + '</p>' + boton(link.href, accion) : ''}`;
+  const mensaje = [saludo, nota, d.invitar && instrucciones, d.invitar && link.href].filter(Boolean).join('\n\n');
+  return { asunto, mensaje, html: envoltorioBase({ asunto: escapar(asunto), contenidoHtml, idioma: d.idioma, whatsappTexto: t.whatsapp, webTexto: t.web, negocio: datosNegocio }) };
 }
 
 export function abrirModalPreviewCorreo(d) {
@@ -181,23 +175,25 @@ export function abrirModalPreviewCorreo(d) {
   modal?.classList.add('open');
 }
 
+const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+export function buscarPacientes(texto, fuente = 'todos', modalidad = 'todos') {
+  const q = normalizar(texto).replace(/^(?:paciente|smileid)\s*#?\s*(?=\d)|^#/, '');
+  const digitos = /^[+\d ().-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  return obtenerClientes().filter(c => {
+    if (fuente !== 'todos' && !c[fuente]) return false;
+    if (modalidad !== 'todos' && c.modalidad !== modalidad) return false;
+    return !q || [c.contacto, c.email, c.usuario, c.pacienteId, c.smileId].some(v => normalizar(v).includes(q)) ||
+      (digitos && [c.celular, c.whatsapp].some(v => String(v || '').replace(/\D/g, '').includes(digitos)));
+  });
+}
+
 export function setupBuscadorPaciente(inputId, listId, onSelect) {
   const inp = document.getElementById(inputId);
   const list = document.getElementById(listId);
   if (!inp || !list) return;
 
   function filtrarYMostrar(term) {
-    const q = (term || '').toLowerCase().trim();
-    const todos = obtenerClientes();
-    const matches = q
-      ? todos.filter((c) =>
-          `${c.nombre} ${c.apellidos || ''}`.toLowerCase().includes(q) ||
-          (c.email || '').toLowerCase().includes(q) ||
-          (c.smileId || '').includes(q) ||
-          (c.celular || '').includes(q)
-        )
-      : todos.slice(0, 8);
-
+    const matches = buscarPacientes(term);
     if (!matches.length) {
       list.innerHTML = `<div class="cl-ac-item"><span style="color:var(--tx2);">Sin coincidencias en el directorio</span></div>`;
     } else {
@@ -205,9 +201,9 @@ export function setupBuscadorPaciente(inputId, listId, onSelect) {
         <div class="cl-ac-item" data-uid="${c.uid}">
           <div class="cl-ac-item-meta">
             <strong>${c.nombre} ${c.apellidos || ''}</strong>
-            <span>${c.email || 'Sin correo'} · ${c.celular || 'S/N'}</span>
+            <span>${c.email || 'Sin correo'}${c.whatsapp ? ' · WhatsApp ' + c.whatsapp : ''}${c.celular ? ' · Cel. ' + c.celular : ''}</span>
           </div>
-          <span class="cl-ac-smile">${c.smileId || c.uid.slice(0, 8)}</span>
+          <span class="cl-ac-smile">${[c.pacienteId && '#' + c.pacienteId, c.smileId && 'SmileID ' + c.smileId].filter(Boolean).join(' · ') || 'Sin cuenta'}</span>
         </div>
       `).join('');
 
@@ -251,11 +247,11 @@ export function renderSkeletonTabla(tbody, cols = 6, rows = 4) {
 }
 
 export function mostrarSkeletonsCarga() {
-  ['clKpiTotal', 'clKpiMype', 'clKpiIndependientes', 'clKpiFacturacion', 'ctKpiPendientes', 'ctKpiHoy', 'ctKpiConfirmadas', 'ctKpiTotal']
+  ['clKpiTotal', 'clKpiFichas', 'clKpiSmiles', 'ctKpiPendientes', 'ctKpiHoy', 'ctKpiConfirmadas', 'ctKpiTotal']
     .forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = '<span class="cl-sk-block cl-sk-pill" style="height:22px; width:46px;"></span>';
     });
-  renderSkeletonTabla(document.getElementById('clTableBody'), 6, 4);
+  renderSkeletonTabla(document.getElementById('clTableBody'), 5, 4);
   renderSkeletonTabla(document.getElementById('ctTableBody'), 7, 4);
 }

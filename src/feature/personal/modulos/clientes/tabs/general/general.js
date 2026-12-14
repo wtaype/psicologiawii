@@ -1,4 +1,3 @@
-import { linkweb } from '@wii';
 import { formatearHorarioLocal } from '@widev/fecha.js';
 import { enviarCorreo } from '../../correo/enviar.js';
 import { wicopy } from '@widev/copy.js';
@@ -8,22 +7,22 @@ import { Notificacion } from '@widev/mensajes.js';
 import { wiModal } from '@widev/modales.js';
 import { wiSpin } from '@widev/spin.js';
 import { wiConfirmar } from '@widev/confirmar.js';
-import { crearUsuarioPacienteSilencioso } from '@core/servicios/firebase.js';
 import {
   obtenerClientes,
   guardarCliente,
+  siguientePacienteId,
   eliminarCliente,
-  calcularMetricasClientes,
+  ultimaSincronizacion,
   tarifaCliente,
   guardarCitaEnCliente,
   obtenerCitasConsolidadasLocal,
   obtenerAjustesClientesLocal,
-  generarUsername,
-  generarSiguienteCodigoCita,
-  generarTokenNuevo
+  marcarInvitacion,
+  generarSiguienteCodigoCita
 } from '../../dataClientes.js';
 import {
-  generarLinkPortal,
+  enlaceWhatsApp,
+  buscarPacientes,
   abrirWhatsAppCliente,
   enlazarModalidadCita,
   leerDestinoCita,
@@ -42,13 +41,11 @@ export function initGeneral(ctx = {}) {
   const porPagina = 10;
   let clienteSeleccionadoId = null;
   let accion = 'recordatorio';
-  let ultimoPacienteRegistrado = null;
+  let enviando = false;
 
   const regInlineWrap = document.getElementById('clTabRegistrar');
-  const kpiTotal = document.getElementById('clKpiTotal');
-  const kpiMype = document.getElementById('clKpiMype');
-  const kpiIndependientes = document.getElementById('clKpiIndependientes');
-  const kpiFacturacion = document.getElementById('clKpiFacturacion');
+  let fuente = 'todos';
+  const fuentes = document.querySelectorAll('#clFuentes button');
   const el = id => document.getElementById(id);
   const campo = nombre => el('crmRec' + nombre);
   const valor = nombre => campo(nombre).value.trim();
@@ -71,7 +68,9 @@ export function initGeneral(ctx = {}) {
     for (const btn of tabs) btn.setAttribute('aria-pressed', String(btn.dataset.crmTab === tipo));
     form.hidden = tipo === 'agregar';
     regInlineWrap.classList.toggle('is-collapsed', !form.hidden);
-    if (form.hidden) return actualizarPreviewSiguienteSmileId();
+    el('grResultado').hidden = true;
+    if (form.hidden) return nuevaFicha();
+    el('grInvitar').checked = false;
     const gracias = tipo === 'agradecer';
     el('crmAccion').textContent = titulos[tipo];
     el('crmHorario').disabled = el('crmHorario').hidden = gracias;
@@ -80,16 +79,46 @@ export function initGeneral(ctx = {}) {
     el('crmGraciasInfo').hidden = !gracias;
     el('crmMontoGrupo').hidden = tipo !== 'confirmar';
     campo('Monto').disabled = tipo !== 'confirmar';
-    campo('Email').required = gracias;
-    el('crmEmailLabel').textContent = gracias ? 'Correo *' : 'Correo (opcional)';
     campo('Asunto').placeholder = titulos[tipo];
     campo('Nota').placeholder = gracias ? 'Escribe un mensaje personal…' : 'Ej. Te esperamos 5 minutos antes de tu sesión…';
     actualizarBoton();
   }
 
   function actualizarBoton() {
-    el('crmEnviarLabel').textContent = accion === 'agradecer' ? 'Enviar agradecimiento' :
+    const gracias = accion === 'agradecer';
+    const correo = gracias && el('grEmail').checked;
+    const whatsapp = gracias && el('grWhatsApp').checked;
+    const paciente = obtenerClientes().find(c => c.id === clienteSeleccionadoId);
+    const invitar = el('grInvitar');
+    invitar.disabled = !paciente || paciente.estado === 'suspendido';
+    if (invitar.disabled) invitar.checked = false;
+    el('grIndicacion').textContent = invitar.disabled ? 'Selecciona una ficha habilitada para incluir el acceso.' :
+      paciente.estado === 'activo' ? 'Ya tiene cuenta. Puedes incluir el enlace de acceso.' :
+      'El paciente elige su contraseña. WhatsApp se comparte manualmente.';
+    campo('Email').required = correo;
+    campo('Email').disabled = gracias && !correo;
+    el('crmEmailLabel').textContent = correo ? 'Correo *' : 'Correo (opcional)';
+    el('crmAsuntoGrupo').hidden = gracias && !correo;
+    campo('PreviewMail').disabled = gracias && !correo && !whatsapp;
+    el('crmBtnEnviarRec').disabled = enviando || campo('PreviewMail').disabled;
+    if (enviando) return;
+    el('crmEnviarLabel').textContent = gracias ? (correo ? 'Enviar agradecimiento' : 'Preparar WhatsApp') :
       !valor('Email') ? 'Guardar y compartir' : accion === 'confirmar' ? 'Enviar confirmación' : 'Enviar recordatorio';
+  }
+
+  form.oninput = () => {
+    el('grResultado').hidden = true;
+    actualizarBoton();
+  };
+  el('grCopiar').onclick = e => wicopy(el('grMensaje').textContent, e.currentTarget);
+
+  function mostrarGracias(datos, mensaje, estado) {
+    el('grResultado').hidden = false;
+    el('grEstado').textContent = estado;
+    el('grCompartir').hidden = !datos.whatsapp;
+    el('grMensaje').textContent = datos.whatsapp ? mensaje : '';
+    if (datos.whatsapp) el('grAbrir').href = enlaceWhatsApp(datos.paciente?.whatsapp, mensaje);
+    else el('grAbrir').removeAttribute('href');
   }
 
   for (const btn of tabs) btn.onclick = () => {
@@ -111,9 +140,9 @@ export function initGeneral(ctx = {}) {
     const hora = valor('Hora');
     const existente = obtenerCitasConsolidadasLocal().find(c =>
       c.fecha === fecha && c.hora === hora && ['pendiente', 'confirmada'].includes(c.estado) &&
-      (cliente ? (c.userId || c.uid) === targetDoc : (c.pacienteNombre?.toLowerCase() === nombre.toLowerCase() &&
+      (cliente ? [targetDoc, cliente.id].includes(c.userId || c.uid) : (c.pacienteNombre?.toLowerCase() === nombre.toLowerCase() &&
         (!c.pacienteEmail || c.pacienteEmail.toLowerCase() === email.toLowerCase()))));
-    return { cliente, email, nombre, targetDoc, fecha, hora, existente };
+    return { cliente, email, nombre, targetDoc: cliente && existente ? existente.userId : targetDoc, fecha, hora, existente };
   }
 
   function autocompletarCita(reiniciar = false) {
@@ -124,47 +153,28 @@ export function initGeneral(ctx = {}) {
     actualizarModalidad(existente || { modalidad: cliente?.modalidad || obtenerAjustesClientesLocal().modalidadDefecto });
   }
 
-  function actualizarPreviewSiguienteSmileId() {
-    const el = document.getElementById('regPreviewSmileId');
-    if (!el) return;
-    const nums = obtenerClientes()
-      .map((c) => parseInt(String(c.smileId || '0'), 10))
-      .filter((n) => !isNaN(n) && n >= 70000011);
-    el.textContent = String(nums.length ? Math.max(...nums) + 1 : 70000011);
-  }
-
   function actualizarKpis() {
-    const metricas = calcularMetricasClientes(obtenerClientes());
-    const badge = document.getElementById('navBadge_clientes');
-    if (badge) badge.textContent = String(metricas.total);
-    if (kpiTotal) kpiTotal.textContent = String(metricas.total);
-    if (kpiMype) kpiMype.textContent = String(metricas.mype);
-    if (kpiIndependientes) kpiIndependientes.textContent = String(metricas.independientes);
-    if (kpiFacturacion) kpiFacturacion.textContent = `S/ ${metricas.facturacionMensual}`;
+    asignarId();
+    const lista = obtenerClientes();
+    const badge = el('navBadge_clientes');
+    if (badge) badge.textContent = String(lista.length);
+    el('clKpiTotal').textContent = lista.length;
+    el('clKpiFichas').textContent = lista.filter(c => c.pacienteId).length;
+    el('clKpiSmiles').textContent = lista.filter(c => c.smileId).length;
   }
 
-  function getClientesFiltrados() {
-    const filtroActual = filtro.value;
-    let res = obtenerClientes();
-    if (filtroActual !== 'todos') {
-      res = res.filter((c) => (c.motivoConsulta || '').toLowerCase().includes(filtroActual) || c.categoria === filtroActual);
-    }
-    const q = searchInput.value.trim().toLowerCase();
-    if (q) {
-      res = res.filter((c) =>
-        `${c.nombre} ${c.apellidos || ''}`.toLowerCase().includes(q) ||
-        (c.smileId && c.smileId.includes(q)) ||
-        (c.celular && c.celular.includes(q)) ||
-        (c.email && c.email.toLowerCase().includes(q))
-      );
-    }
-    return res;
+  function cambiarFuente(valor) {
+    fuente = valor;
+    for (const btn of fuentes) btn.setAttribute('aria-pressed', String(btn.dataset.fuente === fuente));
+    irAPagina(1);
   }
+  for (const btn of fuentes) btn.onclick = () => cambiarFuente(btn.dataset.fuente);
 
   function seleccionar(c) {
     clienteSeleccionadoId = c?.id || null;
     if (accion === 'agregar') mostrarAccion('recordatorio');
     form.reset();
+    el('grResultado').hidden = true;
     delete form.dataset.tokenConfirmacion;
     campo('Nombre').value = c ? [c.nombre, c.apellidos].filter(Boolean).join(' ') : '';
     campo('Email').value = c?.email || '';
@@ -200,114 +210,94 @@ export function initGeneral(ctx = {}) {
     return lista.slice(inicio, inicio + porPagina);
   }
 
-  function renderizarTabla() {
-    if (!tableBody) return;
-    if (clienteSeleccionadoId && !obtenerClientes().some(c => c.id === clienteSeleccionadoId)) seleccionar(null);
-    const filtrados = paginar(getClientesFiltrados());
+  const estados = { 'sin-password': 'Por activar', 'sin-cuenta': 'Sin cuenta', invitado: 'Invitado', activo: 'Activa', suspendido: 'Suspendida' };
+  function contacto(campo, valor, icono, etiqueta) {
+    if (!valor) return '';
+    return `<button type="button" class="cl-copiar" data-copiar="${campo}" title="Copiar ${etiqueta} · ${valor}" aria-label="Copiar ${etiqueta} ${valor}">
+      <i class="${icono}"></i><span>${valor}</span><i class="fa-regular fa-copy"></i>
+    </button>`;
+  }
 
-    if (filtrados.length === 0) {
-      tableBody.innerHTML = `
-        <tr>
-          <td colspan="6" class="cl-vacio">
-            <i class="fa-solid fa-user-plus"></i>
-            <p>No hay pacientes en esta vista.</p>
-            <button type="button" class="ps-btn ps-btn-primary" id="clBtnEmptyRegistrar">
-              <i class="fa-solid fa-user-plus"></i> Agregar paciente
-            </button>
-          </td>
-        </tr>
-      `;
-      document.getElementById('clBtnEmptyRegistrar')?.addEventListener('click', () => {
+  function renderizarTabla(error = false) {
+    if (clienteSeleccionadoId && !obtenerClientes().some(c => c.id === clienteSeleccionadoId)) seleccionar(null);
+    const filtrados = paginar(buscarPacientes(searchInput.value, fuente, filtro.value));
+    if (!filtrados.length) {
+      const fallo = !ultimaSincronizacion() && (error || !el('btnActualizarClientes')?.disabled);
+      const buscar = obtenerClientes().length > 0;
+      const texto = fallo ? 'No se pudo cargar el directorio.' : buscar ? 'Sin resultados para esta búsqueda.' : 'Aún no hay pacientes ni cuentas de clientes.';
+      tableBody.innerHTML = `<tr><td colspan="5" class="cl-vacio">
+        <i class="fa-solid fa-${fallo ? 'rotate' : buscar ? 'magnifying-glass' : 'user-plus'}"></i>
+        <p>${texto}</p>
+        <button type="button" class="cl-crm-btn cl-crm-btn--soft">${fallo ? 'Reintentar' : buscar ? 'Limpiar filtros' : 'Agregar paciente'}</button>
+      </td></tr>`;
+      tableBody.querySelector('button').onclick = () => {
+        if (fallo) return el('btnActualizarClientes').click();
+        if (buscar) return limpiarFiltros();
         toggleRegistrarPanel(true);
-        setTimeout(() => document.getElementById('regTabNombre')?.focus(), 40);
-      });
+        el('regTabNombre').focus();
+      };
       return;
     }
 
-    tableBody.innerHTML = filtrados.map(paraHtml).map((c) => {
-      const isSelected = c.id === clienteSeleccionadoId;
-      const honorario = tarifaCliente(c).toFixed(2);
-      const avatarHtml = c.avatar
-        ? `<img src="${c.avatar}" alt="${c.nombre}" class="cl-user-avatar" onerror="this.src='/smile.avif'" />`
-        : `<div class="cl-user-avatar-tag">${c.iniciales || c.nombre.charAt(0).toUpperCase()}</div>`;
-
-      return `
-        <tr class="cl-row ${isSelected ? 'selected' : ''}" data-id="${c.id}">
-          <td>
-            <div class="cl-user-cell">
-              ${avatarHtml}
-              <div class="cl-user-meta">
-                <span class="cl-user-name">${c.nombre} ${c.apellidos || ''}</span>
-                <span class="cl-user-doc"><span class="cl-smile-pill"><i class="fa-solid fa-id-badge"></i> ${c.smileId || c.uid.slice(0, 8)}</span> ${c.motivoConsulta}</span>
+    tableBody.innerHTML = filtrados.map(paciente => {
+      const c = paraHtml(paciente);
+      const contactos = contacto('email', c.email, 'fa-regular fa-envelope', 'correo') +
+        contacto('whatsapp', c.whatsapp, 'fa-brands fa-whatsapp', 'WhatsApp') +
+        contacto('celular', c.celular, 'fa-solid fa-mobile-screen', 'celular');
+      return `<tr class="cl-row ${c.id === clienteSeleccionadoId ? 'selected' : ''}" data-id="${c.id}">
+        <td class="cl-id-paciente"><span>${c.pacienteId || '—'}</span></td>
+        <td>
+          <div class="cl-user-cell">
+            <span class="cl-user-avatar-tag" aria-hidden="true">${c.iniciales || c.nombre.charAt(0)}</span>
+            <div class="cl-user-meta">
+              <button type="button" class="cl-user-name">${c.contacto || c.usuario || 'Sin nombre'}</button>
+              <div class="cl-user-doc">
+                ${c.smileId ? '<span>SmileID ' + c.smileId + '</span>' : ''}
               </div>
+              ${c.notasInternas ? '<details class="cl-notas"><summary>Notas internas</summary><p>' + c.notasInternas + '</p></details>' : ''}
             </div>
-          </td>
-          <td>
-            <div class="cl-telefono">${c.celular || 'S/N'}</div>
-            <div class="cl-email" title="${c.email || ''}">${c.email || '-'}</div>
-          </td>
-          <td>${c.modalidad}</td>
-          <td class="sn-text-center">
-            <span class="cl-status-tag ${c.estado === 'activo' ? 'al_dia' : 'pendiente'}">${c.estado === 'sin-password' ? 'Sin clave' : c.estado}</span>
-          </td>
-          <td class="cl-tarifa-cell">S/ ${honorario}</td>
-          <td>
-            <div class="cl-row-actions">
-              <button type="button" class="cl-action-btn cita cl-btn-row-cita" data-id="${c.id}" title="Programar y Enviar Cita">
-                <i class="fa-solid fa-calendar-plus"></i>
-              </button>
-              <button type="button" class="cl-action-btn ws cl-btn-row-ws" data-id="${c.id}" title="WhatsApp">
-                <i class="fa-brands fa-whatsapp"></i>
-              </button>
-              <button type="button" class="cl-action-btn cl-btn-row-del" data-id="${c.id}" title="Eliminar">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
-            </div>
-          </td>
-        </tr>
-      `;
+          </div>
+        </td>
+        <td>${contactos || 'Sin contacto'}</td>
+        <td>
+          <div class="cl-modalidad">${c.modalidad || 'Sin definir'}</div>
+          <span class="cl-status-tag ${c.estado}">${estados[c.estado]}</span>
+        </td>
+        <td><div class="cl-row-actions">
+          <button type="button" data-accion="cita" title="Programar cita" aria-label="Programar cita"><i class="fa-solid fa-calendar-plus"></i></button>
+          ${c.email ? '<a href="mailto:' + encodeURIComponent(paciente.email).replace('%40','@') + '" title="Escribir correo" aria-label="Escribir correo"><i class="fa-regular fa-envelope"></i></a>' : ''}
+          ${c.whatsapp ? '<button type="button" data-accion="whatsapp" title="Escribir por WhatsApp" aria-label="Escribir por WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>' : ''}
+          <button type="button" data-accion="retirar" title="Retirar del directorio" aria-label="Retirar del directorio"><i class="fa-regular fa-trash-can"></i></button>
+        </div></td>
+      </tr>`;
     }).join('');
-    tableBody.querySelectorAll('.cl-row').forEach(row => {
-      row.onclick = event => {
-        if (event.target.closest('button, a')) return;
-        seleccionar(obtenerClientes().find(c => c.id === row.dataset.id));
-      };
-    });
-    tableBody.querySelectorAll('.cl-btn-row-cita').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const c = obtenerClientes().find((x) => x.id === btn.getAttribute('data-id'));
-        if (c) ctx.abrirCitaConPaciente?.(c);
-      });
-    });
+  }
 
-    tableBody.querySelectorAll('.cl-btn-row-ws').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const c = obtenerClientes().find((x) => x.id === btn.getAttribute('data-id'));
-        if (c) abrirWhatsAppCliente(c);
-      });
-    });
+  tableBody.onclick = async event => {
+    const fila = event.target.closest('.cl-row');
+    if (!fila || event.target.closest('a, details')) return;
+    const c = obtenerClientes().find(x => x.id === fila.dataset.id);
+    if (!c) return;
+    const btn = event.target.closest('button');
+    if (btn?.dataset.copiar) return wicopy(btn.querySelector('span'), btn);
+    const accionFila = btn?.dataset.accion;
+    if (accionFila === 'cita') return ctx.abrirCitaConPaciente?.(c);
+    if (accionFila === 'whatsapp') return abrirWhatsAppCliente(c);
+    if (accionFila !== 'retirar') return seleccionar(c);
+    if (await wiConfirmar(`¿Deseas retirar a ${c.nombre} del directorio?`, {
+      titulo: 'Retirar paciente', tipo: 'danger', siTexto: 'Sí, retirar'
+    })) {
+      await eliminarCliente(c.id);
+      actualizarKpis();
+      renderizarTabla();
+      Notificacion('Paciente retirado.', 'info', 2500);
+    }
+  };
 
-    tableBody.querySelectorAll('.cl-btn-row-del').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const id = btn.getAttribute('data-id');
-        const c = obtenerClientes().find((x) => x.id === id);
-        if (!c) return;
-        const conf = await wiConfirmar(`¿Deseas retirar a ${c.nombre} del directorio?`, {
-          titulo: 'Eliminar Paciente',
-          tipo: 'danger',
-          siTexto: 'Sí, Retirar'
-        });
-        if (conf) {
-          await eliminarCliente(id);
-          actualizarKpis();
-          renderizarTabla();
-          Notificacion(`Paciente ${c.nombre} retirado.`, 'info', 2500);
-        }
-      });
-    });
+  function limpiarFiltros() {
+    filtro.value = 'todos';
+    searchInput.value = '';
+    cambiarFuente('todos');
   }
 
   campo('LimpiarSinCuenta').onclick = () => {
@@ -328,10 +318,15 @@ export function initGeneral(ctx = {}) {
 
   function datosCorreo() {
     const { cliente, existente, email, nombre, fecha, hora, targetDoc } = citaDelFormulario();
+    if (accion === 'agradecer') return {
+      agradecer: true, paciente: cliente, nombre, email, idioma: cliente?.idiomaPreferido || 'es',
+      correo: el('grEmail').checked, whatsapp: el('grWhatsApp').checked, invitar: el('grInvitar').checked,
+      asuntoCustom: valor('Asunto'), notas: valor('Nota')
+    };
     const modalidad = valor('Modalidad');
     const recordatorio = accion === 'recordatorio';
     return {
-      recordatorio, agradecer: accion === 'agradecer', estadoInicial: 'pendiente',
+      recordatorio, estadoInicial: 'pendiente',
       nombre, email, fecha, hora, targetDoc, existente, modalidad,
       celular: cliente?.celular || existente?.pacienteCelular || '',
       idioma: cliente?.idiomaPreferido || 'es', asuntoCustom: valor('Asunto'), notas: valor('Nota'),
@@ -344,21 +339,39 @@ export function initGeneral(ctx = {}) {
   }
 
   campo('PreviewMail').onclick = () => {
-    if (form.reportValidity()) abrirModalPreviewCorreo(prepararCorreoCita(datosCorreo(), form));
+    if (!form.reportValidity()) return;
+    const d = datosCorreo();
+    if (d.agradecer && !d.correo) return mostrarGracias(d, correoGracias(d).mensaje, 'Vista previa de WhatsApp');
+    abrirModalPreviewCorreo(prepararCorreoCita(d));
   };
 
   form.onsubmit = async e => {
     e.preventDefault();
     const d = datosCorreo();
+    if (d.agradecer) el('grResultado').hidden = true;
     if (!d.nombre) return campo('Nombre').focus();
     const btn = el('crmBtnEnviarRec');
     if (btn.disabled) return;
-    wiSpin(btn, true, d.email ? 'Enviando…' : 'Guardando…');
+    enviando = true;
+    wiSpin(btn, true, d.agradecer && !d.correo ? 'Preparando…' : d.email ? 'Enviando…' : 'Guardando…');
     let cita;
     try {
       if (d.agradecer) {
-        await enviarCorreo({ para: d.email, ...correoGracias(d) });
-        Notificacion('Agradecimiento enviado.', 'success');
+        const { asunto, html, mensaje } = correoGracias(d);
+        let estado = 'Mensaje listo para compartir';
+        if (d.correo) {
+          await enviarCorreo({ para: d.email, asunto, html });
+          estado = 'Correo enviado a ' + d.email;
+          if (d.invitar && ['sin-cuenta', 'invitado'].includes(d.paciente?.estado)) {
+            try {
+              await marcarInvitacion(d.paciente);
+              renderizarTabla();
+            } catch { estado += '. No se pudo actualizar el estado de la ficha.'; }
+          }
+        }
+        if (accion === 'agradecer' && valor('Email') === d.email && valor('Nombre') === d.nombre) mostrarGracias(d, mensaje, estado);
+        else Notificacion(estado, 'success');
+        return;
       } else {
         cita = await guardarCitaEnCliente(d.targetDoc, {
           ...d.existente, ...d, estado: d.existente?.estado || 'pendiente',
@@ -391,6 +404,7 @@ export function initGeneral(ctx = {}) {
       if (cita) el('crmEstadoCorreo').textContent = aviso;
       if (!compartir?.classList.contains('open')) Notificacion(aviso, 'error', 4000);
     } finally {
+      enviando = false;
       wiSpin(btn, false);
       actualizarBoton();
     }
@@ -408,126 +422,58 @@ export function initGeneral(ctx = {}) {
     paginacion.querySelector('[aria-current]')?.focus({ preventScroll: true });
   });
 
-  // Registro Inline dentro de General
-  const formRegTab = document.getElementById('clFormRegistrarTab');
-  const boxSuccessReg = document.getElementById('regTabSuccessBox');
-  document.getElementById('regBtnCerrarInline')?.addEventListener('click', () => toggleRegistrarPanel(false));
-
-  function limpiarResultadoRegistro() {
-    boxSuccessReg.hidden = true;
-    ultimoPacienteRegistrado = null;
-    el('regResLinkPreview').textContent = '';
+  const registro = el('clFormRegistrarTab');
+  const nombre = el('regTabNombre');
+  function asignarId() {
+    el('regTitulo').textContent = 'Paciente #' + siguientePacienteId();
   }
-  formRegTab.addEventListener('reset', limpiarResultadoRegistro);
-  formRegTab.addEventListener('input', limpiarResultadoRegistro);
-  formRegTab?.addEventListener('submit', async (e) => {
+  registro.oninput = () => {
+    const nombres = [nombre.value, registro.elements.apellidos.value].map(v => v.trim()).filter(Boolean);
+    const iniciales = el('regIniciales');
+    iniciales.textContent = nombres.map(v => v[0]).join('').toUpperCase();
+    if (!nombres.length) iniciales.innerHTML = '<i class="fa-solid fa-user-plus"></i>';
+    nombre.setCustomValidity('');
+  };
+  registro.onreset = () => {
+    asignarId();
+    registro.querySelector('details').open = false;
+    queueMicrotask(() => registro.oninput());
+  };
+  registro.onsubmit = async e => {
     e.preventDefault();
-    const nombre = document.getElementById('regTabNombre')?.value?.trim();
-    const apellidos = document.getElementById('regTabApellidos')?.value?.trim() || '';
-    const email = document.getElementById('regTabEmail')?.value?.trim();
-    const celular = document.getElementById('regTabCelular')?.value?.trim();
-    const usuarioCustom = document.getElementById('regTabUsuario')?.value?.trim();
-    const idiomaPreferido = document.getElementById('regTabIdioma')?.value || 'es';
-    const documentoTipo = document.getElementById('regTabDocTipo')?.value || 'DNI';
-    const documento = document.getElementById('regTabDocNum')?.value?.trim() || '';
-    const pais = document.getElementById('regTabPais')?.value?.trim() || 'Perú';
-    const ciudad = document.getElementById('regTabCiudad')?.value?.trim() || '';
-    const motivoConsulta = document.getElementById('regTabMotivo')?.value || 'Psicoterapia Individual (TCC)';
-    const modalidad = document.getElementById('regTabModalidad')?.value || 'Online';
-    const honorarioPEN = el('regTabHonorario').value;
-    const gustos = document.getElementById('regTabGustos')?.value?.trim() || '';
-
-    if (!nombre || !email || !celular || celular.length < 6) {
-      Notificacion('Completa nombre, correo válido y celular (mín. 6 dígitos).', 'warning', 3000);
-      return;
+    const btn = registro.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    const datos = Object.fromEntries(Array.from(new FormData(registro), ([k, v]) => [k, v.trim()]));
+    if (!datos.nombre) {
+      nombre.setCustomValidity('Indica el nombre.');
+      return nombre.reportValidity();
     }
-
-    const btn = document.getElementById('regTabBtnSubmit');
-    if (wiSpin) wiSpin(btn, true, 'Registrando...');
-
+    wiSpin(btn, true, 'Guardando…');
     try {
-      const existente = obtenerClientes().find((x) => x.email && x.email.toLowerCase() === email.toLowerCase());
-      let uid = existente?.uid || null;
-      const smileId = existente?.smileId || '';
-
-      if (!uid) {
-        const authRes = await crearUsuarioPacienteSilencioso(email, celular);
-        uid = authRes.uid || `pac_${Date.now()}`;
-      }
-
-      const usuario = usuarioCustom || existente?.usuario || generarUsername(nombre, apellidos, email);
-
-      const pacGuardado = await guardarCliente({
-        uid,
-        smileId,
-        usuario,
-        nombre,
-        apellidos,
-        email,
-        celular,
-        estado: existente ? existente.estado : 'sin-password',
-        documentoTipo,
-        documento,
-        pais,
-        ciudad,
-        idiomaPreferido,
-        motivoConsulta,
-        modalidad,
-        honorarioPEN: honorarioPEN === '' ? existente?.honorarioPEN : Number(honorarioPEN),
-        gustos
-      });
-
-      const origin = new URL(linkweb).origin;
-      const tokenNuevo = generarTokenNuevo({
-        u: pacGuardado.uid,
-        sid: pacGuardado.smileId || '',
-        usr: pacGuardado.usuario || '',
-        n: pacGuardado.contacto,
-        e: pacGuardado.email,
-        c: pacGuardado.celular
-      });
-      const linkAcceso = `${origin}/login?nuevo=${tokenNuevo}`;
-      ultimoPacienteRegistrado = { ...pacGuardado, linkActivacion: linkAcceso };
-
-      document.getElementById('regResSmileId').textContent = pacGuardado.smileId || '-';
-      document.getElementById('regResUsuario').textContent = `@${pacGuardado.usuario}`;
-      document.getElementById('regResUid').textContent = pacGuardado.uid;
-      document.getElementById('regResEmail').textContent = email;
-      document.getElementById('regResLinkPreview').textContent = linkAcceso;
-      boxSuccessReg.hidden = false;
-
-      seleccionar(pacGuardado);
-      mostrarAccion("agregar");
+      const paciente = await guardarCliente(datos);
+      registro.reset();
+      registro.hidden = true;
+      el('regExito').hidden = false;
+      el('regPaciente').textContent = paciente.contacto + ' · #' + paciente.pacienteId;
       actualizarKpis();
-      renderizarTabla();
-      actualizarPreviewSiguienteSmileId();
-      Notificacion(`Paciente ${nombre} (${pacGuardado.smileId}) registrado.`, 'success', 3000);
-    } catch (err) {
-      Notificacion('Error al crear usuario: ' + (err?.message || err), 'error', 3500);
-    } finally {
-      if (wiSpin) wiSpin(btn, false);
-    }
-  });
-
-  document.getElementById('regBtnCopyAcceso')?.addEventListener('click', async () => {
-    if (!ultimoPacienteRegistrado) return;
-    const p = ultimoPacienteRegistrado;
-    wicopy(p.linkActivacion || generarLinkPortal(p.uid, p.email), el('regBtnCopyAcceso'));
-  });
-
-  document.getElementById('regBtnWsAcceso')?.addEventListener('click', () => {
-    if (ultimoPacienteRegistrado) abrirWhatsAppCliente(ultimoPacienteRegistrado);
-  });
-
-  document.getElementById('regBtnIrProgramarCita')?.addEventListener('click', () => {
-    if (ultimoPacienteRegistrado) ctx.abrirCitaConPaciente?.(ultimoPacienteRegistrado);
-  });
-
+      limpiarFiltros();
+      el('regGracias').onclick = () => { nuevaFicha(); mostrarAccion('agradecer'); seleccionar(paciente); };
+      el('regCita').onclick = () => { nuevaFicha(); ctx.abrirCitaConPaciente(paciente); };
+    } catch (error) {
+      Notificacion(error.message, 'error', 4000);
+    } finally { wiSpin(btn, false); }
+  };
+  function nuevaFicha() {
+    asignarId();
+    registro.hidden = false;
+    el('regExito').hidden = true;
+    registro.oninput();
+  }
+  el('regOtro').onclick = () => { nuevaFicha(); nombre.focus(); };
   return {
     autocompletarCita,
     actualizarKpis,
     renderizarTabla,
-    toggleRegistrarPanel,
-    actualizarPreviewSiguienteSmileId,
+    toggleRegistrarPanel
   };
 }
