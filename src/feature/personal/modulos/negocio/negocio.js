@@ -1704,7 +1704,7 @@ export function inicializarNegocio() {
         imagenAlt: actual.seo?.imagenAlt || { es: idnt.nombre?.es || idnt.nombre, en: idnt.nombre?.en || idnt.nombre },
         imagenCaption: actual.seo?.imagenCaption || { es: idnt.bio?.es || '', en: idnt.bio?.en || '' },
         descripcionNegocio: actual.seo?.descripcionNegocio || { es: idnt.bio, en: idnt.bioEn || idnt.bio },
-        rangoPrecios: actual.seo?.rangoPrecios || 'S/ 55 - S/ 230',
+        rangoPrecios: actual.seo?.rangoPrecios || 'S/ 50 - S/ 100',
         currenciesAccepted: actual.seo?.currenciesAccepted || actual.moneda || 'PEN',
         paymentAccepted: actual.seo?.paymentAccepted || ["Cash", "Credit Card", "Debit Card", "Yape", "Plin"],
         faqs: Array.isArray(actual.seo?.faqs) && actual.seo.faqs.length > 0 ? actual.seo.faqs : [],

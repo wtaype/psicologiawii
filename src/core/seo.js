@@ -92,7 +92,7 @@ export function getMeta(ruta = '/', idioma = DEFAULT_LANG) {
   const baseInicio = seo.inicio[idioma] || seo.inicio[DEFAULT_LANG];
   const coreRuta = getCoreLang(idioma)?.rutas_seo?.[clave];
   const data = seo[clave]?.[idioma] || (coreRuta ? {
-    title: `${coreRuta.titulo} · ${datosNegocio.nombre}`,
+    title: `${coreRuta.titulo} | Consultorio América Perú`,
     description: coreRuta.desc || baseInicio.description,
     keywords: coreRuta.keywords || baseInicio.keywords
   } : baseInicio);
@@ -171,7 +171,11 @@ export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG, override = {}) {
   const preciosServicios = catalogItems.map((s) => Number(s.precioPEN ?? s.precio ?? 0)).filter((p) => !isNaN(p) && p > 0);
   const minPrecio = preciosServicios.length > 0 ? Math.min(...preciosServicios) : 50;
   const maxPrecio = preciosServicios.length > 0 ? Math.max(...preciosServicios) : 100;
-  const priceRange = schemaData.rangoPrecios || datosNegocio.seo?.rangoPrecios || `S/ ${minPrecio} - S/ ${maxPrecio}`;
+  const computedRange = `S/ ${minPrecio} - S/ ${maxPrecio}`;
+  const storedRange = String(schemaData.rangoPrecios || datosNegocio.seo?.rangoPrecios || '').trim();
+  const priceRange = preciosServicios.length > 0
+    ? computedRange
+    : (storedRange && storedRange !== 'S/ 55 - S/ 230' ? storedRange : computedRange);
 
   const horasSemana = datosNegocio.horarios?.semana || { abre: '08:00', cierra: '20:00' };
   const horasSabado = datosNegocio.horarios?.sabado || { abre: '08:00', cierra: '20:00' };
@@ -238,7 +242,9 @@ export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG, override = {}) {
       {
         '@type': 'Person',
         '@id': `${urlBase}/#psychologist`,
-        name: datosNegocio.especialista,
+        name: /^lic\.\s*sofia\s+reynaga\s+pachas$/i.test(datosNegocio.especialista || '')
+          ? 'Lic. Sofía Reynaga Pachas'
+          : datosNegocio.especialista,
         jobTitle: datosNegocio.getTitulo(idioma),
         description: clinicDesc,
         image: resolverImagenUrl(SEO_IMAGEN.url, urlBase),
@@ -251,10 +257,17 @@ export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG, override = {}) {
         '@type': schemaData.tipo || ['MedicalBusiness', 'MedicalClinic'],
         '@id': `${urlBase}/#clinic`,
         name: datosNegocio.nombre,
+        alternateName: idioma === 'en'
+          ? ['Consultorio América Perú', 'America Psychological Clinic', 'Consultorio Psicológico América']
+          : ['Consultorio América Perú', 'Consultorio Psicológico América'],
         description: clinicDesc,
         url: urlBase,
         telephone: datosNegocio.telefonoMostrado,
         image: resolverImagenUrl(SEO_IMAGEN.url, urlBase),
+        logo: {
+          '@type': 'ImageObject',
+          url: resolverImagenUrl(datosNegocio.logo || '/imgwii/logo.webp', urlBase)
+        },
         founder: { '@id': `${urlBase}/#psychologist` },
         priceRange,
         paymentAccepted: (datosNegocio.mediosPago || []).map((m) => m.nombre),
@@ -403,8 +416,11 @@ export function buildServicioSeo(srvRaw = {}, idioma = DEFAULT_LANG) {
     });
   }
 
+  const tituloLimpio = String(titulo || datosNegocio.nombre || 'Consultorio América Perú').trim();
+  const tieneMarca = /consultorio|am[eé]rica/i.test(tituloLimpio);
+
   return {
-    title: `${titulo} · ${datosNegocio.nombre || 'Consultorio Psicológico América'}`,
+    title: tieneMarca ? tituloLimpio : `${tituloLimpio} | Consultorio América Perú`,
     description: descripcion,
     keywords,
     ogImage,

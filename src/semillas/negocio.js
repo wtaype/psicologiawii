@@ -182,6 +182,7 @@ export const negocioSemilla = {
     keywords: {
       es: [
         'consultorio psicologia america',
+        'consultorio america peru',
         'psicologo en lima',
         'psicologia online peru',
         'consultorio psicologico lima',
@@ -194,6 +195,7 @@ export const negocioSemilla = {
       ],
       en: [
         'consultorio psicologia america',
+        'consultorio america peru',
         'psychologist in lima peru',
         'online therapy peru',
         'couples therapy lima',

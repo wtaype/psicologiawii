@@ -77,59 +77,59 @@
   },
   "rutas_seo": {
     "noticias": {
-      "titulo": "Noticias y Novedades Clínicas",
-      "desc": "Campañas de salud mental, talleres vivenciales y comunicados recientes en Consultorio Psicológico América.",
-      "keywords": "noticias psicología, campañas salud mental Lima, talleres emocionales, consultorio psicológico américa"
+      "titulo": "Noticias y Campañas de Salud Mental",
+      "desc": "Campañas terapéuticas, promociones y talleres vivenciales en Consultorio América Perú. Entérate de nuestras próximas fechas.",
+      "keywords": "noticias psicologia lima, campanas salud mental peru, talleres emocionales, consultorio america peru"
     },
     "blog": {
-      "titulo": "Blog Clínico & Guías de Bienestar",
-      "desc": "Artículos de psicología clínica basados en evidencia sobre ansiedad, terapia de pareja, crianza y bienestar emocional.",
-      "keywords": "blog psicología clínica, guías ansiedad, terapia de pareja, salud mental Lima"
+      "titulo": "Blog de Psicología y Bienestar",
+      "desc": "Guías prácticas y consejos claros sobre ansiedad, pareja, crianza y salud emocional creados por Consultorio América Perú.",
+      "keywords": "blog psicologia peru, consejos ansiedad, terapia de pareja guias, salud mental lima"
     },
     "agendar": {
       "titulo": "Agendar Cita Psicológica",
-      "desc": "Agenda tu sesión psicológica presencial en Villa El Salvador, Lima u online por Google Meet de forma rápida y confidencial.",
-      "keywords": "agendar cita psicólogo, consulta psicológica online, psicóloga Villa El Salvador, terapia Meet"
+      "desc": "Reserva tu sesión psicológica presencial en Lima o en modalidad online de forma rápida, segura y confidencial en Consultorio América Perú.",
+      "keywords": "agendar cita psicologo lima, consulta psicologica online peru, psicologo en lima, reservar terapia online, consultorio america peru"
     },
     "redes": {
-      "titulo": "Redes Oficiales & Enlaces Directos",
-      "desc": "Conecta con Consultorio Psicológico América en WhatsApp, Instagram, YouTube, TikTok y reserva tu sesión en un clic.",
-      "keywords": "redes consultorio psicológico américa, whatsapp psicóloga, contacto directo salud mental"
+      "titulo": "Redes Oficiales y Contacto Directo",
+      "desc": "Conecta con Consultorio América Perú en WhatsApp, Instagram, YouTube y TikTok para resolver tus dudas o reservar tu cita.",
+      "keywords": "redes consultorio america peru, whatsapp psicologo lima, contacto directo terapia"
     },
     "acerca": {
       "titulo": "Sobre Nosotros & Especialista",
-      "desc": "Conoce a la Lic. Sofía Reynaga Pachas (C.Ps.P. 49425), formación USP y enfoque clínico humano en Consultorio Psicológico América.",
-      "keywords": "Lic. Sofia Reynaga Pachas, psicóloga colegiada CPsP 49425, consultorio psicológico Lima"
+      "desc": "Conoce a la Lic. Sofía Reynaga Pachas (C.Ps.P. 49425), formación USP y el enfoque clínico humano de Consultorio América Perú.",
+      "keywords": "lic sofia reynaga pachas, psicologa colegiada cpsp 49425, consultorio america peru"
     },
     "contacto": {
-      "titulo": "Contacto, Sedes y Horarios",
-      "desc": "Ubica nuestras sedes en Villa El Salvador, Lima, revisa horarios de atención y comunícate directamente con nuestro equipo.",
-      "keywords": "contacto psicóloga Lima, sede Villa El Salvador, horarios atención psicológica"
+      "titulo": "Contacto, Sede y Horarios",
+      "desc": "Ubica nuestro consultorio en Lima, revisa los horarios de atención presencial y online, y escríbenos directo para resolver tus dudas.",
+      "keywords": "contacto psicologo lima, consultorio psicologico lima, horarios atencion psicologica peru, terapia online"
     },
     "feedback": {
-      "titulo": "Opiniones y Mejora Continua",
-      "desc": "Comparte tu experiencia y ayúdanos a seguir brindando un acompañamiento psicológico cálido y de excelencia.",
-      "keywords": "opiniones pacientes psicología, feedback consultorio psicológico américa"
+      "titulo": "Opiniones y Experiencias",
+      "desc": "Comparte tu opinión y ayúdanos a seguir brindando un acompañamiento psicológico cálido y cercano en Consultorio América Perú.",
+      "keywords": "opiniones psicologo lima, recomendaciones terapia, consultorio america peru"
     },
     "terminos": {
       "titulo": "Términos y Condiciones de Atención",
-      "desc": "Condiciones de reserva, reprogramación y atención psicológica presencial y virtual en Consultorio Psicológico América.",
-      "keywords": "términos y condiciones consulta psicológica, políticas atención"
+      "desc": "Información clara sobre reservas, reprogramaciones y atención psicológica presencial y online en Consultorio América Perú.",
+      "keywords": "terminos consulta psicologica, condiciones reserva terapia, consultorio america peru"
     },
     "privacidad": {
-      "titulo": "Política de Privacidad y Confidencialidad",
-      "desc": "Conoce cómo protegemos tus datos personales y el secreto profesional clínico conforme a la normativa vigente.",
-      "keywords": "privacidad historia clínica, confidencialidad psicológica, protección datos"
+      "titulo": "Privacidad y Confidencialidad",
+      "desc": "Conoce cómo cuidamos tus datos y garantizamos absoluta reserva y confidencialidad profesional en cada consulta.",
+      "keywords": "privacidad atencion psicologica, confidencialidad terapia peru, proteccion datos"
     },
     "cookies": {
-      "titulo": "Política de Cookies y Preferencias",
-      "desc": "Información transparente sobre el almacenamiento técnico de preferencias de idioma, tema y sesión segura.",
-      "keywords": "política de cookies, preferencias sitio web consultorio"
+      "titulo": "Política de Cookies",
+      "desc": "Uso transparente de preferencias técnicas locales de idioma, tema visual y sesión dentro del sitio web.",
+      "keywords": "politica cookies consultorio america peru, preferencias web"
     },
     "libro-reclamaciones": {
       "titulo": "Libro de Reclamaciones Virtual",
-      "desc": "Canal oficial conforme a INDECOPI para registrar consultas, quejas o reclamos con atención prioritaria.",
-      "keywords": "libro de reclamaciones virtual, atención al paciente"
+      "desc": "Canal oficial conforme a INDECOPI para registrar consultas, sugerencias o reclamos con respuesta oportuna.",
+      "keywords": "libro de reclamaciones virtual peru, atencion al paciente consultorio america"
     }
   },
   "citas": {

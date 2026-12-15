@@ -62,8 +62,9 @@ export async function traducirPaqueteServicio(origenEs, destinos = [], { tipo = 
 
   const prompt = `Traduce este ${contextoTipo} del Español hacia (${mapa}).
 Reglas estrictas:
-- Conserva intactos los nombres propios y siglas clínicas: "Consultorio Psicológico América", "Lic. Sofía Reynaga", "C.Ps.P. 49425", "Google Meet", "TCC" -> "CBT", "ACT", "TDAH" -> "ADHD", "TEA" -> "ASD".
-- Mantén seo.titulo <= 65 caracteres, seo.descripcion <= 160 caracteres y seo.keywords separado por comas.
+- Conserva intactos los nombres propios y siglas clínicas cuando aparezcan: "Consultorio América Perú", "Consultorio Psicológico América", "Lic. Sofía Reynaga", "C.Ps.P. 49425", "Google Meet", "TCC" -> "CBT", "ACT", "TDAH" -> "ADHD", "TEA" -> "ASD".
+- Para el bloque seo: usa la marca "| Consultorio América Peru" al final de seo.titulo, menciona solo "Lima" y "online" (sin nombres de distrito como "Villa El Salvador" ni tecnicismos como "Google Meet", "TCC", "ACT", "psicopedagógico", "Lic. Sofía" o colegiatura en seo.descripcion y seo.keywords).
+- Mantén seo.titulo entre 60 y 65 caracteres, seo.descripcion entre 155 y 160 caracteres con tono cercano y seo.keywords en minúsculas separado por comas.
 - Respeta exactamente el número de elementos en proceso y faqs.
 
 JSON Origen (es):

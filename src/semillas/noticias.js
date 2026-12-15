@@ -26,8 +26,8 @@ export const noticiasSemilla = [
     "flyerImg": "/imgwii/psicologa-sofia-consulta.webp",
     "thumbImg": "/imgwii/psicologa-sofia-consulta.webp",
     "descripcion": {
-      "es": "Tarifa especial de evaluación individual para iniciar tu proceso terapéutico presencial u online con la Lic. Sofía Reynaga.",
-      "en": "Special individual evaluation fee to start your therapeutic process in-person or online with Lic. Sofía Reynaga."
+      "es": "Tarifa especial de evaluación individual para iniciar tu proceso terapéutico presencial u online en Consultorio América Perú.",
+      "en": "Special individual evaluation fee to start your therapeutic process in-person or online with Consultorio América Perú."
     },
     "wsMsg": {
       "es": "¡Hola Lic. Sofía! Vi la novedad sobre la Campaña de Salud Emocional y deseo agendar mi primera consulta.",

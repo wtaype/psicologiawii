@@ -77,59 +77,59 @@
   },
   "rutas_seo": {
     "noticias": {
-      "titulo": "Clinic News & Announcements",
-      "desc": "Mental health campaigns, experiential workshops, and clinical announcements at America Psychological Clinic.",
-      "keywords": "psychology news, mental health workshops Lima, America Psychological Clinic"
+      "titulo": "Mental Health News & Workshops",
+      "desc": "Upcoming workshops, emotional health campaigns, and therapy updates at Consultorio América Perú. Stay informed.",
+      "keywords": "psychology news lima, mental health workshops peru, consultorio america peru"
     },
     "blog": {
-      "titulo": "Clinical Blog & Wellness Guides",
-      "desc": "Evidence-based clinical psychology articles on anxiety, couples therapy, parenting, and emotional well-being.",
-      "keywords": "clinical psychology blog, anxiety guides, couples therapy, mental health"
+      "titulo": "Psychology Blog & Wellness Guides",
+      "desc": "Practical, clear articles on anxiety, relationships, parenting, and emotional balance by Consultorio América Perú.",
+      "keywords": "psychology blog peru, anxiety guides, couples therapy tips, mental wellness lima"
     },
     "agendar": {
-      "titulo": "Schedule Psychological Appointment",
-      "desc": "Schedule your confidential in-person psychology consultation in Lima or online via Google Meet in seconds.",
-      "keywords": "book psychologist appointment, online therapy Google Meet, Lima psychologist"
+      "titulo": "Book Psychological Appointment",
+      "desc": "Schedule your confidential in-person therapy session in Lima or online across Peru in under a minute at Consultorio América Perú.",
+      "keywords": "book psychologist lima, online therapy peru, psychologist in lima, schedule therapy session, consultorio america peru"
     },
     "redes": {
-      "titulo": "Official Social Media & Direct Links",
-      "desc": "Connect with America Psychological Clinic on WhatsApp, Instagram, YouTube, TikTok and book your session.",
-      "keywords": "America Psychological Clinic links, psychologist WhatsApp, social media"
+      "titulo": "Official Social Media & Links",
+      "desc": "Connect with Consultorio América Perú on WhatsApp, Instagram, YouTube, and TikTok to ask questions or book a session.",
+      "keywords": "consultorio america peru links, psychologist whatsapp lima, social media"
     },
     "acerca": {
       "titulo": "About Us & Clinical Specialist",
-      "desc": "Meet Lic. Sofia Reynaga Pachas (C.Ps.P. 49425), USP training, and our evidence-based psychological care approach.",
-      "keywords": "Lic. Sofia Reynaga Pachas, licensed psychologist Lima, CPsP 49425"
+      "desc": "Meet Lic. Sofía Reynaga Pachas (C.Ps.P. 49425), USP training, and our evidence-based care at Consultorio América Perú.",
+      "keywords": "lic sofia reynaga pachas, licensed psychologist lima, cpsp 49425, consultorio america peru"
     },
     "contacto": {
-      "titulo": "Contact, Locations & Hours",
-      "desc": "Find our clinic locations in Lima, check opening hours, and reach our psychological care desk directly.",
-      "keywords": "contact psychologist Lima, clinic hours, Villa El Salvador clinic"
+      "titulo": "Contact, Location & Hours",
+      "desc": "Find our clinic in Lima, check in-person and online consultation hours, or message our team directly for support.",
+      "keywords": "contact psychologist lima, clinic hours lima, online therapy peru, consultorio america peru"
     },
     "feedback": {
-      "titulo": "Patient Feedback & Experience",
-      "desc": "Share your experience and help us continue delivering warm, evidence-based psychological care.",
-      "keywords": "psychology patient feedback, clinic reviews"
+      "titulo": "Patient Feedback & Reviews",
+      "desc": "Share your experience and help us continue offering warm, respectful psychological support at Consultorio América Perú.",
+      "keywords": "therapy reviews lima, patient feedback peru, consultorio america peru"
     },
     "terminos": {
-      "titulo": "Terms & Conditions of Care",
-      "desc": "Booking, rescheduling, and service guidelines for in-person and online psychological consultations.",
-      "keywords": "psychological service terms, appointment policy"
+      "titulo": "Terms & Appointment Policy",
+      "desc": "Clear booking, rescheduling, and confidentiality terms for in-person and online sessions at Consultorio América Perú.",
+      "keywords": "therapy appointment terms, rescheduling policy peru"
     },
     "privacidad": {
       "titulo": "Privacy & Confidentiality Policy",
-      "desc": "Learn how we safeguard your personal data and clinical confidentiality under professional standards.",
-      "keywords": "clinical confidentiality, patient privacy policy"
+      "desc": "Learn how we protect your personal information and maintain strict clinical confidentiality in every session.",
+      "keywords": "therapy confidentiality, patient privacy policy peru"
     },
     "cookies": {
-      "titulo": "Cookie & Preferences Policy",
-      "desc": "Transparent information on local technical preferences for language, theme, and secure sessions.",
+      "titulo": "Cookie Policy",
+      "desc": "Transparent info about essential local storage used for language, visual theme, and secure login sessions.",
       "keywords": "cookie policy, website preferences"
     },
     "libro-reclamaciones": {
       "titulo": "Virtual Complaints Book",
-      "desc": "Official INDECOPI-compliant channel to submit formal inquiries or service feedback.",
-      "keywords": "virtual complaints book, patient support channel"
+      "desc": "Official INDECOPI-compliant channel to submit formal inquiries or service feedback with timely follow-up.",
+      "keywords": "virtual complaints book peru, patient support"
     }
   },
   "citas": {

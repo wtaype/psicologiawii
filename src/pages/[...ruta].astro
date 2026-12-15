@@ -200,8 +200,9 @@ const modSeo = tRutas[modulo] || {};
     idioma={idioma}
     ruta={rutaActual}
     rutasIdioma={modulo === 'blog' ? Object.fromEntries(Object.keys(IDIOMAS).map((c) => [c, buildRuta('/blog', c)])) : undefined}
-    title={modSeo.titulo ? `${modSeo.titulo} · ${nombreNegocio}` : nombreNegocio}
+    title={modSeo.titulo ? `${modSeo.titulo} | Consultorio América Perú` : nombreNegocio}
     description={modSeo.desc}
+    keywords={modSeo.keywords}
   >
     {modulo === 'noticias' && <CatalogoNoticias idioma={idioma} />}
     {modulo === 'blog' && <BlogCatalog posts={blogCatalogPosts} idioma={idioma} />}

@@ -341,7 +341,7 @@ export function armarNegocioDesdeFilas(rows = []) {
       intencion: mapJson('seo', 'intencion'),
       audiencia: mapJson('seo', 'audiencia', []),
       keywords: mapJson('seo', 'keywords', []),
-      rangoPrecios: seoEs.rangoPrecios || 'S/ 55 - S/ 230',
+      rangoPrecios: seoEs.rangoPrecios || 'S/ 50 - S/ 100',
       imagen: {
         url: seoImgUrl || esRow.media?.fotoEspecialista || '/imgwii/psicologa-sofia-reynaga.webp',
         width: 1200,

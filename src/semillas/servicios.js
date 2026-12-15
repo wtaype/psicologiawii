@@ -33,10 +33,10 @@ export const serviciosSemilla = [
     tagClase: 'badge-serenidad',
     imagen: '/imgwii/servicios/psicoterapia-individual.webp',
     galeria: [
-      { src: '/imgwii/servicios/psicoterapia-individual.webp', alt: 'Sesión de psicoterapia individual presencial en Consultorio Psicológico América' },
+      { src: '/imgwii/servicios/psicoterapia-individual.webp', alt: 'Sesión de psicoterapia individual presencial en Consultorio América Perú' },
       { src: '/imgwii/terapia-online-laptop.webp', alt: 'Psicoterapia individual online por Google Meet desde cualquier ciudad o país' },
       { src: '/imgwii/consultorio-interior.webp', alt: 'Consultorio privado cálido y confidencial en Villa El Salvador, Lima' },
-      { src: '/imgwii/psicologa-sofia-consulta.webp', alt: 'Atención clínica empática con la Lic. Sofía Reynaga Pachas (C.Ps.P. 49425)' }
+      { src: '/imgwii/psicologa-sofia-consulta.webp', alt: 'Atención psicológica cálida y confidencial en Consultorio América Perú' }
     ],
     horarios: ['09:00', '10:30', '12:00', '15:00', '16:30', '18:00', '19:30'],
     paquetes: [
@@ -76,13 +76,13 @@ export const serviciosSemilla = [
       es: [
         'La psicoterapia individual está diseñada para acompañarte cuando los ataques de ansiedad, el agotamiento laboral, el insomnio, la tristeza persistente o la inseguridad empiezan a limitar tu tranquilidad diaria, tus relaciones o tu desempeño académico y profesional.',
         'Integramos la Terapia Cognitivo-Conductual (TCC) y la Terapia de Aceptación y Compromiso (ACT), combinando escucha clínica libre de juicios con técnicas concretas para identificar pensamientos intrusivos, regular el sistema nervioso, sanar heridas de apego o duelo y construir límites saludables.',
-        'Desde la primera entrevista estructuramos objetivos medibles junto a la Lic. Sofía Reynaga Pachas (C.Ps.P. 49425), psicóloga clínica colegiada y habilitada con amplia experiencia en adolescentes, universitarios y adultos.',
+        'Desde la primera entrevista estructuramos objetivos medibles junto a nuestro equipo clínico, acompañando con rigor y cercanía a adolescentes, universitarios y adultos.',
         'Puedes elegir sesiones presenciales en nuestra sede de Villa El Salvador (Lima) o conectarte por Google Meet desde cualquier distrito de Lima, provincias del Perú o el extranjero con total privacidad y continuidad.'
       ],
       en: [
         'Individual psychotherapy supports you when persistent anxiety, burnout, insomnia, low mood, grief, or self-doubt begin interfering with your peace of mind, relationships, or daily goals.',
         'We integrate Cognitive Behavioral Therapy (CBT) and Acceptance and Commitment Therapy (ACT), pairing compassionate clinical listening with concrete tools to reframe unhelpful thought loops, regulate stress responses, and build healthy boundaries.',
-        'From day one, Lic. Sofia Reynaga (Licensed Clinical Psychologist C.Ps.P. 49425) collaborates with you to define clear, measurable goals at a pace that respects your history.',
+        'From day one, our clinical team collaborates with you to define clear, measurable goals at a pace that respects your history.',
         'Available both in-person at our Villa El Salvador clinic in Lima and via private Google Meet sessions worldwide.'
       ]
     },
@@ -114,7 +114,7 @@ export const serviciosSemilla = [
       es: [
         { q: '¿Qué diferencia hay entre la sesión presencial en Lima y la terapia online por Google Meet?', a: 'Ambas mantienen exactamente la misma duración (45 a 60 minutos), ética profesional y eficacia clínica TCC/ACT. En modalidad virtual te enviamos un enlace privado de Google Meet al confirmar tu cita.' },
         { q: '¿Con qué frecuencia se recomiendan las sesiones de psicoterapia?', a: 'Al inicio solemos recomendar frecuencia semanal para estabilizar síntomas y ganar herramientas; conforme mejoras, pasamos a sesiones quincenales de seguimiento según tu ritmo personal.' },
-        { q: '¿Necesito prepararme o llenar formularios largos antes de mi primera consulta?', a: 'No necesitas preparar nada formal. Solo estar en un ambiente tranquilo y privado; la Lic. Sofía Reynaga guiará la conversación desde el primer minuto.' },
+        { q: '¿Necesito prepararme o llenar formularios largos antes de mi primera consulta?', a: 'No necesitas preparar nada formal. Solo estar en un ambiente tranquilo y privado; tu psicóloga guiará la conversación desde el primer minuto.' },
         { q: '¿Puedo reprogramar mi cita si surge un imprevisto laboral o familiar?', a: 'Sí, las reprogramaciones son sin costo adicional avisando con al menos 24 horas de anticipación vía WhatsApp.' }
       ],
       en: [
@@ -126,14 +126,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Psicoterapia Individual en Lima y Online | Consultorio América',
-        descripcion: 'Psicóloga clínica para ansiedad, estrés, depresión y autoestima en Villa El Salvador y online por Google Meet. Enfoque TCC y ACT con la Lic. Sofía Reynaga.',
-        keywords: 'psicoterapia individual lima, psicologo ansiedad villa el salvador, terapia online peru, terapia tcc act, psicologa sofia reynaga'
+        titulo: 'Psicoterapia Individual Lima y Online | Consultorio América Peru',
+        descripcion: 'Psicóloga en Lima y atención online para ansiedad, estrés, tristeza o autoestima. Espacio cálido, seguro y confidencial pensado para tu bienestar. ¡Agenda hoy!',
+        keywords: 'psicoterapia individual lima, psicologo ansiedad lima, terapia online peru, psicologo depresion estres, psicologa en lima, consultorio america peru'
       },
       en: {
-        titulo: 'Individual Psychotherapy in Lima & Online | America Clinic',
-        descripcion: 'Licensed CBT & ACT psychotherapy for anxiety, depression, and stress in Lima and online via Google Meet.',
-        keywords: 'individual psychotherapy lima, online psychologist peru, anxiety therapy cbt act, english speaking therapist lima'
+        titulo: 'Individual Therapy in Lima & Online | Consultorio América Peru',
+        descripcion: 'Psychologist in Lima and online care for anxiety, stress, sadness, or self-esteem. Enjoy a warm, safe, confidential space focused on your real emotional calm.',
+        keywords: 'individual therapy lima, anxiety psychologist peru, online therapy lima, english therapist peru, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -159,7 +159,7 @@ export const serviciosSemilla = [
     tagClase: 'badge-serenidad',
     imagen: '/imgwii/servicios/psicoterapia-pareja.webp',
     galeria: [
-      { src: '/imgwii/servicios/psicoterapia-pareja.webp', alt: 'Sesión de terapia de pareja presencial en Consultorio Psicológico América' },
+      { src: '/imgwii/servicios/psicoterapia-pareja.webp', alt: 'Sesión de terapia de pareja presencial en Consultorio América Perú' },
       { src: '/imgwii/pareja-dialogo.webp', alt: 'Comunicación asertiva y escucha activa en psicoterapia de pareja' },
       { src: '/imgwii/pareja-terapia.webp', alt: 'Mediación emocional para acuerdos y confianza de pareja' },
       { src: '/imgwii/terapia-pareja.webp', alt: 'Atención de pareja presencial en Lima y online por Google Meet' }
@@ -250,14 +250,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Terapia de Pareja en Lima y Online | Consultorio América',
-        descripcion: 'Psicoterapia de pareja presencial en Villa El Salvador y online con enfoque sistémico. Mejora comunicación, supera crisis y recupera acuerdos con la Lic. Sofía Reynaga.',
-        keywords: 'terapia de pareja lima, psicologo de pareja online, problemas comunicacion pareja, psicologa parejas villa el salvador'
+        titulo: 'Terapia de Pareja en Lima y Online | Consultorio América Peru',
+        descripcion: 'Psicóloga para parejas en Lima y atención online. Mejora la comunicación, supera discusiones y recupera la confianza en tu relación con guía cercana y práctica.',
+        keywords: 'terapia de pareja lima, psicologo de parejas online, problemas de pareja lima, consejeria parejas peru, consultorio america peru'
       },
       en: {
-        titulo: 'Couples Therapy in Lima & Online | America Clinic',
-        descripcion: 'Systemic couples psychotherapy in Lima and online to improve communication, rebuild trust, and resolve conflicts.',
-        keywords: 'couples therapy lima, marriage counseling peru, online couples therapist, relationship counseling lima'
+        titulo: 'Couples Therapy in Lima and Online | Consultorio América Peru',
+        descripcion: 'Couples psychologist in Lima and online sessions. Improve daily communication, stop painful fights, and rebuild deep mutual trust with practical warm guidance.',
+        keywords: 'couples therapy lima, marriage counseling peru, online couples therapist, relationship help lima, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -284,7 +284,7 @@ export const serviciosSemilla = [
     imagen: '/imgwii/servicios/psicoterapia-familiar.webp',
     galeria: [
       { src: '/imgwii/servicios/psicoterapia-familiar.webp', alt: 'Psicoterapia familiar sistémica con padres e hijos en Lima' },
-      { src: '/imgwii/sala-espera.webp', alt: 'Sala acogedora para familias en Consultorio Psicológico América' },
+      { src: '/imgwii/sala-espera.webp', alt: 'Sala acogedora para familias en Consultorio América Perú' },
       { src: '/imgwii/consultorio-interior.webp', alt: 'Ambiente espacioso y seguro para sesiones familiares' }
     ],
     horarios: ['09:00', '10:30', '15:00', '16:30', '18:00'],
@@ -373,14 +373,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Terapia Familiar Sistémica en Lima y Online | Consultorio América',
-        descripcion: 'Psicoterapia familiar para convivencia saludable, crianza respetuosa y comunicación con adolescentes e hijos. Presencial en Villa El Salvador y online.',
-        keywords: 'terapia familiar lima, psicologo familia villa el salvador, crianza respetuosa adolescente, psicoterapia sistemica peru'
+        titulo: 'Terapia Familiar en Lima y Online | Consultorio América Peru',
+        descripcion: 'Apoyo psicológico para familias en Lima y atención online. Mejora la convivencia en casa, pon límites sanos y fortalece el diálogo con tus hijos hoy mismo.',
+        keywords: 'terapia familiar lima, psicologo familiar peru, peleas en casa familia, psicologo adolescentes lima, consultorio america peru'
       },
       en: {
-        titulo: 'Systemic Family Therapy in Lima & Online | America Clinic',
-        descripcion: 'Family psychotherapy in Lima and online to improve household harmony, parenting consistency, and teen communication.',
-        keywords: 'family therapy lima, systemic family counseling peru, parenting psychologist lima'
+        titulo: 'Family Therapy in Lima and Online | Consultorio América Peru',
+        descripcion: 'Family psychologist in Lima and online care. Improve harmony at home, set healthy limits gently, and build better daily connection with your kids and teens.',
+        keywords: 'family therapy lima, family counseling peru, teen behavior help lima, parent support peru, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -408,7 +408,7 @@ export const serviciosSemilla = [
     galeria: [
       { src: '/imgwii/servicios/terapia-infantil.webp', alt: 'Terapia infantil lúdica y modificación de conducta en Lima' },
       { src: '/imgwii/consultorio-interior.webp', alt: 'Consultorio adaptado con materiales didácticos para niños' },
-      { src: '/imgwii/psicologa-terapia.webp', alt: 'Psicóloga infantil Sofía Reynaga guiando regulación emocional' }
+      { src: '/imgwii/psicologa-terapia.webp', alt: 'Terapia del juego infantil para regulación emocional en Lima' }
     ],
     horarios: ['09:00', '10:30', '15:00', '16:30', '18:00'],
     paquetes: [
@@ -447,7 +447,7 @@ export const serviciosSemilla = [
     sobreExperiencia: {
       es: [
         'Los niños no expresan su malestar como los adultos; suelen hacerlo mediante rabietas intensas, oposición a las normas, mordidas, miedos para dormir solos, timidez extrema en el colegio o dificultad para tolerar la frustración.',
-        'En Consultorio Psicológico América combinamos Terapia del Juego con técnicas cognitivo-conductuales adaptadas a cada edad (3 a 12 años) para que el niño aprenda a nombrar sus emociones, esperar turnos, calmar su cuerpo y seguir rutinas diarias.',
+        'En Consultorio América Perú combinamos Terapia del Juego con técnicas cognitivo-conductuales adaptadas a cada edad (3 a 12 años) para que el niño aprenda a nombrar sus emociones, esperar turnos, calmar su cuerpo y seguir rutinas diarias.',
         'Creemos firmemente que el éxito de la terapia infantil depende del equipo con la familia: por ello destinamos espacio de devolución continua con mamá y papá brindando herramientas exactas para manejar berrinches, horas de pantalla, deberes escolares y sueño en casa.',
         'Las sesiones infantiles se realizan presencialmente en Villa El Salvador (Lima); en los casos de asesoría directa a padres o preadolescentes (9-12 años) también habilitamos formato online.'
       ],
@@ -496,14 +496,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Psicólogo Infantil en Villa El Salvador Lima | Conducta y Juego',
-        descripcion: 'Terapia infantil y modificación de conducta para rabietas, miedos y límites en niños de 3 a 12 años en Lima Sur con orientación continua a padres.',
-        keywords: 'psicologo infantil villa el salvador, terapia conducta ninos lima, manejo de rabietas infantiles, terapia del juego lima sur'
+        titulo: 'Psicólogo Infantil en Lima y Online | Consultorio América Peru',
+        descripcion: 'Psicología infantil en Lima y online para niños de 3 a 12 años con rabietas, miedos o mala conducta. Jugando aprenden a calmarse, con guía útil para padres.',
+        keywords: 'psicologo infantil lima, psicologo para ninos peru, rabietas ninos lima, problemas conducta infantil, consultorio america peru'
       },
       en: {
-        titulo: 'Child Psychologist & Play Therapy in Lima | America Clinic',
-        descripcion: 'Evidence-based child behavior therapy and play intervention for ages 3–12 in Lima, featuring practical parent coaching.',
-        keywords: 'child psychologist lima, play therapy peru, pediatric behavior therapy lima'
+        titulo: 'Child Psychologist Lima and Online | Consultorio América Peru',
+        descripcion: 'Child psychologist in Lima and online guidance for kids ages 3–12 facing tantrums, fears, or behavior issues. Kids learn calm habits while parents get tools.',
+        keywords: 'child psychologist lima, kids behavior help peru, play therapy lima, tantrums help kids, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -619,14 +619,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Terapia de Aprendizaje y TEA en Villa El Salvador, Lima | América',
-        descripcion: 'Intervención psicopedagógica en lectura, atención y Teoría de la Mente para niños TEA y TDAH en Lima Sur con la Lic. Sofía Reynaga.',
-        keywords: 'terapia de aprendizaje villa el salvador, terapia tea ninos lima, teoria de la mente autismo, psicopedagogia infantil lima'
+        titulo: 'Terapia Aprendizaje y TEA en Lima | Consultorio América Peru',
+        descripcion: 'Apoyo infantil en Lima y atención online para mejorar lectura, atención, tareas escolares y habilidades sociales en niños con problemas de aprendizaje o TEA.',
+        keywords: 'terapia de aprendizaje lima, terapia autismo tea ninos, problemas lectura atencion lima, psicologo escolar online peru, consultorio america peru'
       },
       en: {
-        titulo: 'ASD Theory of Mind & Learning Therapy in Lima | America Clinic',
-        descripcion: 'Structured psychopedagogical intervention and Theory of Mind coaching for children with learning difficulties or ASD in Lima.',
-        keywords: 'autism learning therapy lima, theory of mind kids peru, psychopedagogy lima'
+        titulo: 'Learning & Autism Therapy in Lima | Consultorio América Peru',
+        descripcion: 'Support in Lima and online for children struggling with reading, focus, school homework, or autism (ASD). Patient step-by-step progress together with parents.',
+        keywords: 'autism therapy kids lima, learning support lima, reading focus help peru, child social skills, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -694,7 +694,7 @@ export const serviciosSemilla = [
       es: [
         'Vivir con dudas sobre déficit de atención (TDAH), espectro autista (TEA), dislexia o un perfil cognitivo particular genera años de autoexigencia injusta tanto en niños en etapa escolar como en adultos que sienten que "se esfuerzan el doble" para rendir.',
         'Un descarte clínico serio nunca se resume en un test rápido de internet. Nuestra evaluación combina entrevista evolutiva profunda, escalas validadas para informantes (padres/pareja/docentes), pruebas estandarizadas de atención, funciones ejecutivas y cognición social.',
-        'Al integrar los resultados, redactamos un informe psicológico oficial completo con firma y sello de colegiatura vigente C.Ps.P. N° 49425 de la Lic. Sofía Reynaga Pachas, útil para colegios, universidades, trámites médicos o inicio de terapia dirigida.',
+        'Al integrar los resultados, redactamos un informe psicológico oficial completo con firma y sello oficial vigente C.Ps.P. N° 49425, útil para colegios, universidades, trámites médicos o inicio de terapia dirigida.',
         'Realizamos evaluaciones presenciales en Villa El Salvador (Lima) y adaptamos baterías estandarizadas validadas para evaluación online en adolescentes y adultos.'
       ],
       en: [
@@ -742,14 +742,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Evaluación y Descarte TDAH y TEA en Lima | Informe C.Ps.P.',
-        descripcion: 'Evaluación diagnóstica de TDAH, TEA y perfil cognitivo para niños y adultos en Lima y online. Incluye informe psicológico oficial C.Ps.P. 49425.',
-        keywords: 'descarte tdah lima, evaluacion tea adultos ninos peru, informe psicologico cpsp, evaluacion neuropsicologica villa el salvador'
+        titulo: 'Evaluación TDAH y TEA Lima y Online | Consultorio América Peru',
+        descripcion: 'Descarte de TDAH y autismo (TEA) para niños, jóvenes y adultos en Lima y atención online. Pruebas completas e informe psicológico válido ante colegios hoy.',
+        keywords: 'descarte tdah lima, evaluacion autismo tea lima, test psicologico tdah adultos ninos, informe psicologico colegio peru, consultorio america peru'
       },
       en: {
-        titulo: 'ADHD & ASD Diagnostic Assessment in Lima | Official C.Ps.P. Report',
-        descripcion: 'Comprehensive ADHD and Autism Spectrum diagnostic evaluation for children and adults in Lima and online.',
-        keywords: 'adhd assessment lima, adult autism evaluation peru, licensed psychological report lima'
+        titulo: 'ADHD & ASD Assessment Lima & Online | Consultorio América Peru',
+        descripcion: 'Complete ADHD and autism (ASD) evaluation for kids, teens, and adults in Lima and online. Detailed testing process with an official report accepted by schools.',
+        keywords: 'adhd test lima, autism assessment peru, school psychological report lima, adult adhd evaluation peru, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -777,7 +777,7 @@ export const serviciosSemilla = [
     galeria: [
       { src: '/imgwii/talleres/taller-habilidades-sociales.webp', alt: 'Taller grupal de habilidades sociales para adolescentes en Lima' },
       { src: '/imgwii/taller-bienestar.webp', alt: 'Dinámicas vivenciales en grupos reducidos por edades' },
-      { src: '/imgwii/sala-espera.webp', alt: 'Instalaciones seguras de Consultorio Psicológico América en Villa El Salvador' }
+      { src: '/imgwii/sala-espera.webp', alt: 'Instalaciones seguras de Consultorio América Perú en Villa El Salvador' }
     ],
     horarios: ['10:30', '16:30', '18:00'],
     paquetes: [
@@ -865,14 +865,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Taller de Habilidades Sociales para Adolescentes en Lima | América',
-        descripcion: 'Taller presencial en Villa El Salvador para vencer la timidez, mejorar comunicación asertiva y hacer amigos en púberes y adolescentes. Cupos limitados.',
-        keywords: 'taller habilidades sociales adolescentes lima, curso asertividad jovenes, vencer timidez adolescente villa el salvador'
+        titulo: 'Taller Habilidades Sociales en Lima | Consultorio América Peru',
+        descripcion: 'Taller presencial en Lima para que adolescentes y jóvenes venzan la timidez, hagan nuevos amigos, expresen sus ideas y hablen con mayor seguridad emocional.',
+        keywords: 'taller habilidades sociales lima, taller para adolescentes timidos, hacer amigos jovenes lima, confianza juvenil peru, consultorio america peru'
       },
       en: {
-        titulo: 'Teen Social Skills Workshop in Lima | America Clinic',
-        descripcion: 'Small-group workshop in Lima helping pre-teens and teens build confidence, friendships, and assertive communication.',
-        keywords: 'teen social skills workshop lima, youth assertiveness training peru'
+        titulo: 'Teen Social Skills Workshop in Lima | Consultorio América Peru',
+        descripcion: 'Practical group workshop in Lima and online helping teens overcome shyness, build lasting friendships, express opinions clearly, and speak with real confidence.',
+        keywords: 'teen social skills lima, shyness help teens peru, youth confidence workshop, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -988,14 +988,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Taller de Autoestima y Amor Propio para Adolescentes | América',
-        descripcion: 'Taller de autoestima, aceptación corporal, límites saludables y afectividad responsable para adolescentes y jóvenes en Lima y online.',
-        keywords: 'taller autoestima adolescentes lima, taller amor propio jovenes, educacion afectiva saludable lima, limites pareja jovenes'
+        titulo: 'Taller Autoestima y Amor Propio Lima | Consultorio América Peru',
+        descripcion: 'Taller vivencial en Lima y atención online para adolescentes y jóvenes. Fortalece tu autoestima, seguridad personal y aprende a cuidar tus límites sanos hoy.',
+        keywords: 'taller autoestima adolescentes lima, amor propio jovenes peru, seguridad personal adolescente, taller jovenes online, consultorio america peru'
       },
       en: {
-        titulo: 'Self-Esteem & Healthy Relationships Workshop | America Clinic',
-        descripcion: 'Teen and young adult workshop on self-worth, body confidence, and healthy relationship boundaries in Lima and online.',
-        keywords: 'self esteem workshop teens lima, healthy relationships youth workshop peru'
+        titulo: 'Teen Self-Esteem Workshop in Lima | Consultorio América Peru',
+        descripcion: 'Empowering workshop in Lima and online helping teens and young adults build lasting self-worth, personal security, and healthy limits in everyday life today.',
+        keywords: 'self esteem teens lima, youth confidence peru, healthy relationships workshop, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -1111,14 +1111,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Taller de Inteligencia Emocional Infantil en Lima | América',
-        descripcion: 'Taller lúdico en Villa El Salvador para que niños y púberes controlen la ira, toleren la frustración y regulen emociones con calma.',
-        keywords: 'taller inteligencia emocional ninos lima, control ira infantil, tolerancia frustracion ninos villa el salvador'
+        titulo: 'Inteligencia Emocional Niños Lima | Consultorio América Peru',
+        descripcion: 'Taller práctico en Lima para que los niños aprendan a controlar el enojo, manejar la frustración diaria y expresar lo que sienten con mucha calma y alegría.',
+        keywords: 'taller inteligencia emocional ninos lima, controlar enojo ninos, frustracion infantil peru, taller emociones ninos lima, consultorio america peru'
       },
       en: {
-        titulo: 'Kids Emotional Intelligence Workshop in Lima | America Clinic',
-        descripcion: 'Playful group workshop in Lima teaching children emotional regulation, calm breathing, and frustration tolerance.',
-        keywords: 'kids emotional regulation workshop lima, child anger management peru'
+        titulo: 'Kids Emotional Intelligence Workshop | Consultorio América Peru',
+        descripcion: 'Engaging workshop in Lima and online teaching children how to manage strong anger, handle everyday frustration, and share feelings with genuine calm and joy.',
+        keywords: 'kids emotional skills lima, child anger help peru, kids feelings workshop lima, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -1234,14 +1234,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Taller de Arteterapia y Teatro Terapéutico en Lima | América',
-        descripcion: 'Taller vivencial en Villa El Salvador con pintura, arcilla y teatro terapéutico para niños y adolescentes. Materiales incluidos.',
-        keywords: 'arteterapia ninos lima, taller teatro terapeutico adolescentes, taller expresion artistica villa el salvador'
+        titulo: 'Taller Arteterapia para Niños Lima | Consultorio América Peru',
+        descripcion: 'Taller de pintura, arcilla y teatro en Lima para niños y adolescentes. Libera el estrés escolar, despierta su creatividad jugando y gana seguridad emocional.',
+        keywords: 'arteterapia ninos lima, taller pintura teatro ninos, liberar estres infantil peru, taller creativo ninos lima, consultorio america peru'
       },
       en: {
-        titulo: 'Art Therapy & Therapeutic Theater Workshop in Lima | America Clinic',
-        descripcion: 'Creative art expression and therapeutic theater workshop in Lima for kids and teens with all supplies included.',
-        keywords: 'art therapy kids lima, therapeutic theater teens peru'
+        titulo: 'Kids Art Therapy Workshop in Lima | Consultorio América Peru',
+        descripcion: 'Creative painting, clay, and theater workshop in Lima for kids and teens. Helps release school stress, explore emotions playfully, and build self-confidence.',
+        keywords: 'art therapy kids lima, kids theater workshop peru, creative therapy lima, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -1357,14 +1357,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Taller de Oratoria y Liderazgo Juvenil en Lima | América',
-        descripcion: 'Pierde el miedo a exponer, domina el pánico escénico y entrena liderazgo y habilidades blandas. Presencial en Villa El Salvador y online.',
-        keywords: 'oratoria adolescentes lima, taller liderazgo jovenes villa el salvador, superar panico escenico exposiciones, habilidades blandas peru'
+        titulo: 'Oratoria y Liderazgo Juvenil Lima | Consultorio América Peru',
+        descripcion: 'Taller en Lima y atención online para vencer el miedo a hablar en público, exponer con voz segura en clase y entrenar tu liderazgo desde joven en tu colegio.',
+        keywords: 'curso oratoria adolescentes lima, perder miedo hablar en publico, liderazgo juvenil peru, exponer sin nervios online, consultorio america peru'
       },
       en: {
-        titulo: 'Youth Public Speaking & Leadership Workshop | America Clinic',
-        descripcion: 'Overcome stage fright, structure speeches clearly, and practice empathetic leadership in Lima and online.',
-        keywords: 'teen public speaking lima, youth leadership workshop peru'
+        titulo: 'Youth Public Speaking Lima & Online | Consultorio América Peru',
+        descripcion: 'Workshop in Lima and online helping teens beat stage fright, speak clearly during school presentations, and practice confident leadership from a young age.',
+        keywords: 'teen public speaking lima, overcome stage fright peru, youth leadership workshop, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
@@ -1433,7 +1433,7 @@ export const serviciosSemilla = [
         'Elegir carrera profesional presionado por el qué dirán, la moda o las dudas del último año escolar suele derivar en desmotivación y cambios costosos en los primeros ciclos universitarios.',
         'Nuestra Orientación Vocacional va mucho más allá de un cuestionario gratuito en línea: aplicamos pruebas psicométricas validadas que cruzan cuatro pilares —intereses genuinos, aptitudes reales, rasgos de personalidad y expectativas del proyecto de vida.',
         'Analizamos junto al estudiante las opciones académicas más compatibles en universidades o institutos del Perú y el extranjero, aclarando mitos sobre campo laboral y habilidades clave requeridas.',
-        'Finalizamos con un Informe Vocacional detallado firmado por la Lic. Sofía Reynaga (C.Ps.P. 49425) y una sesión de devolución amigable junto a los padres para apoyar la decisión con serenidad.'
+        'Finalizamos con un Informe Vocacional detallado firmado con respaldo C.Ps.P. N° 49425 y una sesión de devolución amigable junto a los padres para apoyar la decisión con serenidad.'
       ],
       en: [
         'Choosing a university major under pressure or rushing based on online quizzes often leads to burnout and costly degree changes.',
@@ -1480,14 +1480,14 @@ export const serviciosSemilla = [
     },
     seo: {
       es: {
-        titulo: 'Orientación Vocacional y Test de Carreras en Lima | América',
-        descripcion: 'Test vocacional psicométrico completo con informe de carreras afines y sesión con padres. Atención presencial en Lima y online en todo el Perú.',
-        keywords: 'orientacion vocacional lima, test vocacional psicologo peru, elegir carrera universitaria, orientacion vocacional villa el salvador'
+        titulo: 'Orientación Vocacional Lima Online | Consultorio América Peru',
+        descripcion: 'Ayudamos a tu hijo en Lima y online a elegir su carrera universitaria o técnica con tests vocacionales, resultados claros y guía cercana para los padres hoy.',
+        keywords: 'orientacion vocacional lima, test vocacional carreras peru, elegir carrera colegio lima, orientacion vocacional online, consultorio america peru'
       },
       en: {
-        titulo: 'Vocational Guidance & Career Testing in Lima | America Clinic',
-        descripcion: 'Complete vocational assessment with standardized psychometric testing, career profile report, and parent feedback.',
-        keywords: 'vocational guidance lima, career psychometric testing peru'
+        titulo: 'Vocational Career Test Lima Online | Consultorio América Peru',
+        descripcion: 'Help your teen in Lima and online choose the right college or technical career path with clear vocational testing, honest guidance, and parent feedback now.',
+        keywords: 'vocational test lima, choose college career peru, career guidance teens lima, consultorio america peru'
       }
     },
     publicado: '2026/10/01',
