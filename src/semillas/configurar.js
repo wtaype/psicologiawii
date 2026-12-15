@@ -56,24 +56,20 @@ export const configurarSistema = {
       'Atención Online a Nivel Nacional e Internacional'
     ],
     duracionSesionDefectoMin: 50,
-    toleranciaCitaMin: 10,
-    regimenesTributarios: [
-      'Régimen Cuarta Categoría (Recibo por Honorarios)',
-      'Régimen Especial de Renta (RER)',
-      'Régimen MYPE Tributario (RMT)'
-    ]
+    toleranciaCitaMin: 10
   },
 
-  // 🗄️ Las 7 Colecciones Canónicas de Firestore (Cero redundancias)
+  // 🗄️ Colecciones reales en Firebase Firestore (operación privada & clínica)
   colecciones: {
     usuarios: 'smiles',
+    citas: 'citas',
+    pacientes: 'pacientes',
     cliente: 'cliente',
-    negocio: 'negocio',
-    catalogo: 'servicios',
-    blogs: 'blogs',
-    noticias: 'noticias',
-    galeria: 'galeria'
+    certificados: 'certificados'
   },
+
+  // ⚡ Tablas en Cloudflare D1 (sitio público, CMS, formularios & reseñas)
+  tablasD1: ['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'forms', 'reviews'],
 
   // 🗺️ Rutas Maestras del Sistema
   rutas: {
@@ -106,7 +102,6 @@ export const configurarSistema = {
     grupo1Titulo: 'Especialidades Clínicas (TCC & ACT)',
     grupo2Titulo: 'Talleres Vivenciales de Desarrollo Emocional',
     campoEspecialCliente: 'Motivo de Consulta',
-    comprobanteConceptoDefault: 'Atención Psicoterapéutica Individual',
     rolClienteNombre: 'Paciente / Consultante',
     rolPersonalNombre: 'Lic. Sofía Reynaga / Especialista',
     buscadorPlaceholder: 'Buscar especialidad, taller, terapia de pareja, ansiedad...',
@@ -135,7 +130,6 @@ export const configurarPersonal = {
     { id: 'blogs',     nombre: 'Blogs',       icono: 'newspaper',           activo: true },
     { id: 'galeria',   nombre: 'Galería',     icono: 'images',              activo: true },
     { id: 'noticias',  nombre: 'Noticias',    icono: 'bullhorn',            activo: true },
-    { id: 'sunat',     nombre: 'Honorarios',  icono: 'file-invoice-dollar', activo: true },
     { id: 'personal',  nombre: 'Equipo',      icono: 'users',               activo: true },
     { id: 'perfil',    nombre: 'Mi perfil',   icono: 'user-gear',           activo: true },
     { id: 'ajustes',   nombre: 'Ajustes',     icono: 'gear',                activo: true },
@@ -190,7 +184,7 @@ export const resolverIcono = (ico = '') => {
 
 /**
  * Consulta si un módulo de Personal está activo en el sistema
- * @param {string} id - Identificador del módulo ('sunat', 'clientes', etc.)
+ * @param {string} id - Identificador del módulo ('productos', 'clientes', etc.)
  * @returns {boolean}
  */
 export const tieneCapacidad = (id) =>

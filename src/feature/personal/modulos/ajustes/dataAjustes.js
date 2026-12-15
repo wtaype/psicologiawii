@@ -4,8 +4,6 @@
 
 import { getls, savels } from '@widev/storage.js';
 import { datosNegocio } from '@/negocio.js';
-import negocioSemilla from '@semillas/negocio.js';
-import serviciosSemilla from '@semillas/servicios.js';
 
 export const STORAGE_KEY = 'wi_ajustes_sistema';
 
@@ -43,62 +41,12 @@ export function generarBackupCompletoJson() {
     negocio: datosNegocio.nombre || 'Mi Negocio',
     sede: datosNegocio.direccionSede || '',
     ajustes: obtenerAjustes(),
-    comprobantes: getls('wi_sunat_comprobantes') || [],
+    servicios: getls('wi_servicios') || [],
     clientes: getls('wi_crm_clientes') || [],
     personal: getls('wi_equipo_personal') || [],
-    blogs: getls('wi_blogs_data') || [],
+    blogs: getls('wi_blogs_data_v9') || [],
     galeria: getls('wi_galeria_media') || []
   };
 
   return JSON.stringify(backup, null, 2);
-}
-
-/**
- * ⚡ Siembra / Restaura Firestore y LocalStorage desde las semillas locales
- * Ejecutable 100% desde el frontend para pruebas visuales inmediatas.
- */
-export async function sembrarDesdeSemillasFrontend() {
-  // 1. Sincronizar en caché local (0ms)
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('wi_negocio', JSON.stringify(negocioSemilla));
-      localStorage.setItem('wi_servicios', JSON.stringify(serviciosSemilla));
-    }
-  } catch (e) {}
-
-  // 2. Sincronizar en Firestore
-  try {
-    const { getDb } = await import('@core/servicios/firebase.js');
-    const db = await getDb();
-    if (db) {
-      const { doc, setDoc, serverTimestamp } = await import('firebase/firestore');
-
-      // Sembrar Negocio Principal
-      await setDoc(doc(db, 'negocio', 'principal'), {
-        ...negocioSemilla,
-        actualizado: serverTimestamp()
-      }, { merge: true });
-
-      // Sembrar Catálogo de Servicios
-      if (Array.isArray(serviciosSemilla)) {
-        for (const prod of serviciosSemilla) {
-          if (prod.id) {
-            await setDoc(doc(db, 'servicios', prod.id), {
-              ...prod,
-              actualizado: serverTimestamp()
-            }, { merge: true });
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('[dataAjustes] Siembra Firestore parcial o sin red:', err);
-  }
-
-  // 3. Notificar reactivamente a la UI viva
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('wi:negocio-actualizado', { detail: negocioSemilla }));
-  }
-
-  return true;
 }

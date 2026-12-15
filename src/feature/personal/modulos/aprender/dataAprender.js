@@ -18,7 +18,7 @@ export const top7Temas = [
         nombre: 'Portal Privado de Clientes',
         badge: 'Exclusivo Clientes',
         icono: 'fa-solid fa-address-book',
-        descripcion: 'El espacio privado donde tus clientes consultan sus cotizaciones, estados de pedidos, comprobantes y soporte sin tener que llamarte a cada rato.'
+        descripcion: 'El espacio privado donde tus pacientes consultan sus citas programadas, certificados clínicos y perfil sin tener que escribirte por cada dato.'
       },
       {
         id: 'redes',
@@ -98,7 +98,7 @@ export const top7Temas = [
       {
         num: '05',
         pregunta: '¿Cómo se guardan mis cambios y cómo los publico en Internet?',
-        respuesta: 'Tu sistema tiene dos capas de seguridad: \n1. **Guardado en la Nube:** Al presionar "Guardar Cambios", los datos se suben a tu base de datos Firebase Firestore protegida. \n2. **Publicación Global:** Cuando el sistema te pregunte si deseas actualizar la web pública, confirmas y se compila una versión ultrarrápida en la red mundial de Cloudflare.',
+        respuesta: 'Tu sistema tiene dos capas de seguridad: \n1. **Guardado en la Nube:** Al presionar "Guardar Cambios", tu contenido público (servicios, blogs, noticias, galería, negocio) se guarda en **Cloudflare D1**, y la agenda privada de citas y pacientes en Firebase.\n2. **Publicación Global:** Cuando confirmes la actualización de la web pública, se compila una versión ultrarrápida en la red mundial de Cloudflare.',
         icono: 'fa-solid fa-cloud-arrow-up'
       },
       {
@@ -153,11 +153,11 @@ export const top7Temas = [
       },
       {
         paso: '2',
-        titulo: 'Base de Datos Firebase Firestore (Google)',
+        titulo: 'Base de Datos Híbrida (Cloudflare D1 + Firebase)',
         icono: 'fa-solid fa-cloud-arrow-up',
         color: 'var(--brand-primary)',
-        subtitulo: 'Respaldo seguro en tiempo real',
-        explicacion: 'Cuando presionas "Guardar Cambios", tus datos se sincronizan con los servidores seguros de Google en la nube. Si abres tu panel en tu laptop y luego en tu celular, ambos dispositivos verán exactamente lo mismo.',
+        subtitulo: 'Respaldo veloz en tiempo real',
+        explicacion: 'Cuando presionas "Guardar Cambios", los datos públicos se sincronizan al instante con Cloudflare D1 en Edge y la operación clínica privada con Google Firebase. Si abres tu panel en laptop o celular, ambos ven lo mismo.',
         analogia: 'Analogía: Funciona igual que Google Drive o WhatsApp Web: lo que escribes en un lado aparece respaldado en el otro.'
       },
       {

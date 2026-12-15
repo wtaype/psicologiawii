@@ -250,7 +250,7 @@ const t = getFeatureLang(locales, idioma, localesPadre);
 </div>
 
 <script>
-  import { guardarReclamoFirestore, enviarConfirmacionCorreo } from './libroReclamacionesLogic.js';
+  import { guardarReclamoD1, enviarConfirmacionCorreo } from './libroReclamacionesLogic.js';
 
   function initReclamaciones() {
     const form = document.getElementById('formLibroReclamaciones') as HTMLFormElement | null;
@@ -317,7 +317,7 @@ const t = getFeatureLang(locales, idioma, localesPadre);
 
       try {
         await Promise.all([
-          guardarReclamoFirestore(payload),
+          guardarReclamoD1(payload),
           enviarConfirmacionCorreo(payload)
         ]);
       } catch (err) {

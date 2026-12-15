@@ -9,7 +9,7 @@ const CLOUDFLARE_CORREO_ENDPOINT = (import.meta.env.PUBLIC_CORREO_WORKER || 'htt
 /**
  * Guarda la reclamación en Cloudflare D1 (/api/public/formularios) y en caché local
  */
-export async function guardarReclamoFirestore(reclamo) {
+export async function guardarReclamoD1(reclamo) {
   try {
     const listRaw = localStorage.getItem('wiReclamaciones');
     const lista = listRaw ? JSON.parse(listRaw) : [];
