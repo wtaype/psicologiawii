@@ -132,6 +132,28 @@ const workerUrl = import.meta.env.PUBLIC_CORREO_WORKER || 'https://correo.consul
 
       </div>
 
+      <!-- Tarjeta Institucional de Presentación -->
+      <section class="contacto-tarjeta-box" aria-label={t.tarjeta_tit}>
+        <div class="contacto-tarjeta-head">
+          <span class="contacto-tarjeta-badge">
+            <i class="fa-solid fa-id-card"></i> {t.tarjeta_badge}
+          </span>
+          <h3>{t.tarjeta_tit}</h3>
+          <p>{t.tarjeta_desc}</p>
+        </div>
+        <div class="contacto-tarjeta-media">
+          <img
+            src="/imgwii/tarjeta-consultorio-america.webp"
+            alt={t.tarjeta_alt}
+            width="1200"
+            height="730"
+            loading="lazy"
+            decoding="async"
+            class="contacto-tarjeta-img"
+          />
+        </div>
+      </section>
+
       <!-- Formulario Directo -> Worker correo.consultorioamerica.com -->
       <section class="contacto-form-card" id="contactoFormSection" data-worker={workerUrl} data-enviando={t.btn_enviando}>
         <div class="contacto-form-head">

@@ -291,3 +291,70 @@
   font-weight: 700;
   color: var(--mco);
 }
+
+/* Tarjeta Institucional */
+.contacto-tarjeta-box {
+  background: var(--wb);
+  border: 1px solid var(--border-card, var(--brd));
+  border-radius: var(--r_l, 1.25rem);
+  padding: 1.6rem 2rem 2rem;
+  margin-bottom: 3.5vh;
+  box-shadow: 0 3px 14px -2px rgba(16, 67, 86, 0.05);
+}
+
+.contacto-tarjeta-head {
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto 1.3rem;
+}
+
+.contacto-tarjeta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--r_full, 9999px);
+  background: var(--mbg);
+  color: var(--mco);
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 0.55rem;
+}
+
+.contacto-tarjeta-head h3 {
+  font-family: var(--ff_O);
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-bright, var(--tx));
+  margin: 0 0 0.35rem;
+}
+
+.contacto-tarjeta-head p {
+  font-size: 0.92rem;
+  color: var(--tx2);
+  margin: 0;
+}
+
+.contacto-tarjeta-media {
+  max-width: 680px;
+  margin: 0 auto;
+  border-radius: var(--r_m, 1rem);
+  overflow: hidden;
+  border: 1px solid var(--border-card, var(--brd));
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.contacto-tarjeta-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 730;
+  object-fit: cover;
+}
+
+@media (max-width: 768px) {
+  .contacto-tarjeta-box {
+    padding: 1.3rem 1.2rem 1.5rem;
+  }
+}

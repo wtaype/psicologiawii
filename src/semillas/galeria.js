@@ -408,5 +408,40 @@ export const galeriaSemilla = [
     "creado": "2026-10-23T05:00:00Z",
     "actualizado": "2026-10-23T05:00:00Z"
   }
+,
+  {
+    "id": "img_flyer_atencion",
+    "nombre": "flyer-atencion-consultorio-america.webp",
+    "titulo": "Flyer Atención Psicológica · Niños, Adolescentes y Adultos",
+    "alt": "Flyer informativo de Consultorio América Perú para niños, adolescentes y adultos",
+    "url": "/imgwii/flyer-atencion-consultorio-america.webp",
+    "categoria": "servicios",
+    "pesoKb": 102.4,
+    "dimensiones": "1131x685",
+    "pin": true,
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/12/14",
+    "fechaSubida": "2026-12-14",
+    "creado": "2026-12-14T22:00:00Z",
+    "actualizado": "2026-12-14T22:00:00Z"
+  },
+  {
+    "id": "img_tarjeta_consultorio",
+    "nombre": "tarjeta-consultorio-america.webp",
+    "titulo": "Tarjeta Oficial Consultorio América Perú",
+    "alt": "Tarjeta institucional de Consultorio Psicológico América - Sofía Reynaga",
+    "url": "/imgwii/tarjeta-consultorio-america.webp",
+    "categoria": "branding",
+    "pesoKb": 53.1,
+    "dimensiones": "1200x730",
+    "pin": true,
+    "estado": "publicado",
+    "userId": "",
+    "publicado": "2026/12/14",
+    "fechaSubida": "2026-12-14",
+    "creado": "2026-12-14T22:05:00Z",
+    "actualizado": "2026-12-14T22:05:00Z"
+  }
 ];
 export default galeriaSemilla;

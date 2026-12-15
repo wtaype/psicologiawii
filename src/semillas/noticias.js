@@ -147,6 +147,80 @@ export const noticiasSemilla = [
     "userId": "",
     "creado": "2026-10-27T14:00:00Z",
     "actualizado": "2026-10-27T14:00:00Z"
+  },
+  {
+    "id": "nt-05-atencion-integral",
+    "likes": 0,
+    "pin": false,
+    "estadoTipo": "activo",
+    "titulo": {
+      "es": "Atención Integral: Niños, Adolescentes y Adultos",
+      "en": "Comprehensive Care: Kids, Teens & Adults"
+    },
+    "badge": {
+      "es": "Psicología Clínica",
+      "en": "Clinical Care"
+    },
+    "fecha": {
+      "es": "Publicado dic 14",
+      "en": "Published Dec 14"
+    },
+    "fechaInicio": "2026/12/14",
+    "fechaFin": "2027/06/30",
+    "estado": {
+      "es": "Vigente · Lima y Online",
+      "en": "Active · Lima & Online"
+    },
+    "flyerImg": "/imgwii/flyer-atencion-consultorio-america.webp",
+    "thumbImg": "/imgwii/flyer-atencion-consultorio-america.webp",
+    "descripcion": {
+      "es": "Si atraviesas una etapa difícil o necesitas orientación psicológica para ti o tu familia, agenda tu cita presencial en Lima u online en Consultorio América Perú.",
+      "en": "If you are going through a difficult moment or need guidance for yourself or your family, book an in-person session in Lima or online at Consultorio América Peru."
+    },
+    "wsMsg": {
+      "es": "¡Hola Lic. Sofía! Vi el flyer de atención integral y deseo agendar una cita.",
+      "en": "Hello Lic. Sofía! I saw the care flyer and would like to schedule an appointment."
+    },
+    "userId": "",
+    "creado": "2026-12-14T22:00:00Z",
+    "actualizado": "2026-12-14T22:00:00Z"
+  },
+  {
+    "id": "nt-06-tarjeta-presentacion",
+    "likes": 0,
+    "pin": false,
+    "estadoTipo": "activo",
+    "titulo": {
+      "es": "Consultorio América Perú · Canales Oficiales y Citas",
+      "en": "Consultorio América Peru · Official Contact & Booking"
+    },
+    "badge": {
+      "es": "Tarjeta Oficial",
+      "en": "Official Card"
+    },
+    "fecha": {
+      "es": "Publicado dic 14",
+      "en": "Published Dec 14"
+    },
+    "fechaInicio": "2026/12/14",
+    "fechaFin": "2027/06/30",
+    "estado": {
+      "es": "Disponible · Previa Cita",
+      "en": "Available · By Appointment"
+    },
+    "flyerImg": "/imgwii/tarjeta-consultorio-america.webp",
+    "thumbImg": "/imgwii/tarjeta-consultorio-america.webp",
+    "descripcion": {
+      "es": "Comparte o guarda nuestra tarjeta institucional de Psicología Clínica y Educativa en Lima y modalidad online para solicitar horarios disponibles.",
+      "en": "Save or share our official presentation card for Clinical and Educational Psychology in Lima and online to request available hours."
+    },
+    "wsMsg": {
+      "es": "¡Hola Lic. Sofía! Deseo consultar horarios disponibles en Consultorio América Perú.",
+      "en": "Hello Lic. Sofía! I would like to check available session hours at Consultorio América Peru."
+    },
+    "userId": "",
+    "creado": "2026-12-14T22:05:00Z",
+    "actualizado": "2026-12-14T22:05:00Z"
   }
 ];
 export default noticiasSemilla;

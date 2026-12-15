@@ -548,8 +548,8 @@
 
 /* Movil: foto protagonista (mas alta), badges compactos abajo sobre degradado: no tapan el rostro */
 @media (max-width: 768px) {
-  .noticia-showcase__media-wrap { aspect-ratio: 4 / 4.6; }
-  .noticia-showcase__img { object-position: center 12%; }
+  .noticia-showcase__media-wrap { aspect-ratio: 16 / 10; }
+  .noticia-showcase__img { object-position: center; }
   .noticia-showcase__media-wrap::after {
     content: '';
     position: absolute;

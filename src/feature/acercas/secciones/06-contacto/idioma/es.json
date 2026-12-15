@@ -32,5 +32,9 @@
   "distritos_titulo": "Cobertura Presencial y Atención Virtual Google Meet",
   "mensaje_rapido_tit": "¿Deseas coordinar tu primera sesión terapéutica?",
   "mensaje_rapido_desc": "Escríbenos directamente por WhatsApp o visítanos en nuestro consultorio en Villa El Salvador.",
-  "ws_msg": "Hola {nombre}, deseo agendar una consulta psicológica."
+  "ws_msg": "Hola {nombre}, deseo agendar una consulta psicológica.",
+  "tarjeta_badge": "TARJETA OFICIAL",
+  "tarjeta_tit": "Presentación de Consultorio América Perú",
+  "tarjeta_desc": "Guarda o comparte nuestros datos directos de atención clínica presencial en Lima y sesiones online.",
+  "tarjeta_alt": "Tarjeta oficial de Consultorio Psicológico América - Sofía Reynaga - 960 332 958"
 }
