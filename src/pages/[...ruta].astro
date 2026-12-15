@@ -11,8 +11,11 @@ import BlogCatalog from '@feature/blogs/components/BlogCatalog.astro';
 import PostPage from '@feature/blogs/components/PostPage.astro';
 import PostSidebar from '@feature/blogs/components/PostSidebar.astro';
 import AgendarPage from '@feature/agendar/AgendarPage.astro';
+import ServicioPage from '@feature/servicios/servicioPage.astro';
 
-import { consultarBlogsFirestoreFresco, datosNegocio } from '@/negocio.js';
+import { consultarBlogsD1, consultarServiciosD1, datosNegocio } from '@/negocio.js';
+import { esServicioPublicado, aplanarProducto } from '@feature/personal/modulos/productos/dataProductos.js';
+import { buildServicioSeo } from '@core/seo.js';
 import { IDIOMAS, DEFAULT_LANG, buildRuta, getCoreLang, type Idioma } from '@idioma';
 
 export async function getStaticPaths() {
@@ -35,7 +38,7 @@ export async function getStaticPaths() {
     }))
   );
 
-  const blogsData = await consultarBlogsFirestoreFresco();
+  const blogsData = await consultarBlogsD1();
   const allPosts = (blogsData || []).filter((p: any) => p?.estado === 'publicado' && p?.slug);
 
   const pathsBlogs = idiomasList.flatMap((code) => {
@@ -83,24 +86,61 @@ export async function getStaticPaths() {
     });
   });
 
-  return [...pathsFijos, ...pathsBlogs];
+  const serviciosData = await consultarServiciosD1();
+  const allServicios = (serviciosData || []).filter((s: any) => esServicioPublicado(s) && s?.slug);
+  const ocupadasBlogs = new Set(allPosts.map((p: any) => `${p.lang || DEFAULT_LANG}:${p.slug}`));
+
+  const pathsServicios = idiomasList.flatMap((code) =>
+    allServicios
+      .filter((srv: any) => !ocupadasBlogs.has(`${code}:${srv.slug}`))
+      .map((srv: any) => {
+        const mismosTipo = allServicios.filter((x: any) => x.slug !== srv.slug && x.tipo === srv.tipo);
+        const otrosDiff = allServicios.filter((x: any) => x.slug !== srv.slug && x.tipo !== srv.tipo);
+        const otrosServicios = [...mismosTipo, ...otrosDiff].slice(0, 3);
+        const rutasIdioma = Object.fromEntries(
+          idiomasList.map((c) => [c, buildRuta(`/${srv.slug}`, c)])
+        );
+        return {
+          params: { ruta: buildRuta(`/${srv.slug}`, code).replace(/^\/|\/$/g, '') },
+          props: {
+            idioma: code,
+            modulo: 'servicio',
+            postProps: null,
+            servicioProps: {
+              servicio: srv,
+              otrosServicios,
+              rutasIdioma
+            }
+          }
+        };
+      })
+  );
+
+  return [...pathsFijos, ...pathsBlogs, ...pathsServicios];
 }
 
-const { idioma = DEFAULT_LANG, modulo = 'inicio', postProps = null } = Astro.props as {
+const { idioma = DEFAULT_LANG, modulo = 'inicio', postProps = null, servicioProps = null } = Astro.props as {
   idioma: Idioma;
   modulo: string;
   postProps: any;
+  servicioProps?: any;
 };
 
 const esAcerca = (MODULOS_ACERCAS as readonly string[]).includes(modulo);
 const nombreNegocio = datosNegocio.nombre || 'Consultorio Psicológico América';
 const tRutas = getCoreLang(idioma).rutas_seo || {};
-const rutaBase = modulo === 'post' && postProps?.post ? `/${postProps.post.slug}` : (modulo === 'inicio' ? '/' : `/${modulo}`);
+const rutaBase = modulo === 'post' && postProps?.post
+  ? `/${postProps.post.slug}`
+  : (modulo === 'servicio' && servicioProps?.servicio
+    ? `/${servicioProps.servicio.slug}`
+    : (modulo === 'inicio' ? '/' : `/${modulo}`));
 const rutaActual = buildRuta(rutaBase, idioma);
+const srvPlan = modulo === 'servicio' && servicioProps?.servicio ? aplanarProducto(servicioProps.servicio, idioma) : null;
+const srvSeo = srvPlan ? buildServicioSeo(srvPlan, idioma) : null;
 
 let blogCatalogPosts: any[] = [];
 if (modulo === 'blog') {
-  const blogsData = await consultarBlogsFirestoreFresco();
+  const blogsData = await consultarBlogsD1();
   blogCatalogPosts = (blogsData || []).filter((p: any) => (p.lang || DEFAULT_LANG) === idioma && p.estado === 'publicado');
 }
 
@@ -137,6 +177,23 @@ const modSeo = tRutas[modulo] || {};
     >
       <PostSidebar slot="sidebar" post={postProps.post} latest={postProps.latest} related={postProps.related} lang={idioma} />
     </PostPage>
+  </Principal>
+) : modulo === 'servicio' && servicioProps?.servicio && srvSeo ? (
+  <Principal
+    idioma={idioma}
+    ruta={rutaActual}
+    rutasIdioma={servicioProps.rutasIdioma}
+    title={srvSeo.title}
+    description={srvSeo.description}
+    keywords={srvSeo.keywords}
+    image={srvSeo.ogImage}
+    schemaExtra={srvSeo.jsonLd}
+  >
+    <ServicioPage
+      servicio={servicioProps.servicio}
+      idioma={idioma}
+      otrosServicios={servicioProps.otrosServicios || []}
+    />
   </Principal>
 ) : (
   <Principal

@@ -9,6 +9,7 @@ import { initGeneral } from './tabs/general/general.js';
 import { initCitas } from './tabs/citas/citas.js';
 import { initCertificados } from './tabs/certificados/certificados.js';
 import { initAjustes } from './tabs/ajustes/ajustes.js';
+import { initResenas } from './tabs/resenas/resenas.js';
 
 async function diagnosticarAcceso(error) {
   if (error.code !== 'permission-denied') return 'Sin actualizar';
@@ -42,7 +43,8 @@ export function inicializarModuloClientes() {
     directorio: document.getElementById('clTabDirectorio'),
     citas: document.getElementById('clTabCitas'),
     certificados: document.getElementById('clTabCertificados'),
-    ajustes: document.getElementById('clTabAjustes')
+    ajustes: document.getElementById('clTabAjustes'),
+    resenas: document.getElementById('clTabResenas')
   };
 
   let solicitudesCargadas = false;
@@ -50,6 +52,7 @@ export function inicializarModuloClientes() {
   let citasCtrl = null;
   let certsCtrl = null;
   let ajustesCtrl = null;
+  let resenasCtrl = null;
 
   const ctx = {
     cambiarTab: (tabName) => cambiarTabPrincipal(tabName),
@@ -78,6 +81,7 @@ export function inicializarModuloClientes() {
   citasCtrl = initCitas(ctx);
   certsCtrl = initCertificados();
   ajustesCtrl = initAjustes();
+  resenasCtrl = initResenas();
 
   function refrescarTodoUI() {
     generalCtrl?.actualizarKpis();
@@ -116,6 +120,7 @@ export function inicializarModuloClientes() {
     }
     if (tabName === 'certificados') certsCtrl?.actualizarVistaPreviaCert();
     if (tabName === 'ajustes') ajustesCtrl?.cargarFormulariosAjustesYPlantillas();
+    if (tabName === 'resenas') resenasCtrl?.cargarResenas();
   }
 
   tabsBar?.querySelectorAll('.cl-tab-btn').forEach((btn) => {

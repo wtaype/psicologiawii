@@ -74,7 +74,7 @@ export function obtenerNoticias(force = false) {
   return _memoriaNoticias;
 }
 
-export async function sincronizarNoticiasFirestore(forzar = false) {
+export async function sincronizarNoticiasD1(forzar = false) {
   const remotosRaw = await leerD1('noticias');
   if (Array.isArray(remotosRaw) && remotosRaw.length > 0) {
     return guardarNoticias(remotosRaw.map(normalizarNoticia));

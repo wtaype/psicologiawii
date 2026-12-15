@@ -6,7 +6,7 @@ import { wiGaleria } from '@widev/galeria.js';
 import { wiInit } from '@widev/wiinit.js';
 import { imgwii } from '@widev/imgwii.js';
 import { hoySlash } from '@widev/fecha.js';
-import { consultarBlogsFirestoreFresco, resolverTexto, datosNegocio, STORAGE_KEY_BLOGS } from '@/negocio.js';
+import { consultarBlogsD1, resolverTexto, datosNegocio, STORAGE_KEY_BLOGS } from '@/negocio.js';
 import { initYtModal, cleanupYtModal } from './lib/modalyt.js';
 import { formatearMetrica, aplicarStatsBlogs, refrescarStatsBlogs } from '@servicios/metricas.js';
 
@@ -199,7 +199,7 @@ export function initBlogCatalog() {
   if (Array.isArray(local) && local.length) hidratar(local);
   refrescarStatsBlogs();
 
-  consultarBlogsFirestoreFresco().then((frescos) => {
+  consultarBlogsD1().then((frescos) => {
     if (Array.isArray(frescos) && frescos.length) hidratar(frescos);
   }).catch(() => {});
 }

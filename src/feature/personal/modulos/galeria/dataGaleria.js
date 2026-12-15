@@ -218,8 +218,6 @@ export async function sincronizarGaleriaD1(forzar = false) {
   }
 }
 
-export const sincronizarGaleriaConFirestore = sincronizarGaleriaD1;
-
 function verificarSyncBackground(forzar = false) {
   if (typeof window === 'undefined') return;
   setTimeout(() => {

@@ -29,6 +29,7 @@ interface Props {
   type?: string;
   noindex?: boolean;
   articleData?: any;
+  schemaExtra?: any;
 }
 
 const { 
@@ -41,17 +42,18 @@ const {
   image: customImage,
   type: customType,
   noindex = false,
-  articleData
+  articleData,
+  schemaExtra
 } = Astro.props;
 
 const meta = getMeta(ruta, idioma);
-const jsonLd = getJsonLd(ruta, idioma);
 
 const finalTitle = customTitle || meta.title;
 const finalDesc = customDesc || meta.description;
 const finalKeywords = customKeywords || meta.keywords;
 const finalImage = customImage || meta.ogImage;
 const finalType = customType || meta.ogType;
+const jsonLd = getJsonLd(ruta, idioma, { title: finalTitle, description: finalDesc });
 
 const siteOrigin = (Astro.site?.origin || datosNegocio.linkweb || linkweb).replace(/\/+$/, '');
 const idiomaMeta = getIdiomaMeta(idioma);
@@ -218,8 +220,11 @@ const breadcrumbSchema = articleData ? {
   {articleSchema && (
     <script type="application/ld+json" set:html={JSON.stringify(articleSchema)} />
   )}
-  {breadcrumbSchema && (
+  {!schemaExtra && breadcrumbSchema && (
     <script type="application/ld+json" set:html={JSON.stringify(breadcrumbSchema)} />
+  )}
+  {schemaExtra && (
+    <script type="application/ld+json" set:html={JSON.stringify(schemaExtra)} />
   )}
 
   <!-- Fuentes Locales Precargadas Críticas (Above-the-Fold: Outfit-700 & Poppins-400) -->

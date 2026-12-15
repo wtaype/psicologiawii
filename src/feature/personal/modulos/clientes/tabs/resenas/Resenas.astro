@@ -1,0 +1,74 @@
+---
+// src/feature/personal/modulos/clientes/tabs/resenas/Resenas.astro
+// 5ta Pestaña en /personal/clientes: Reseñas Públicas por Servicio (Responder, Verificar, Ocultar, Eliminar)
+import './resenas.css';
+---
+<div class="cl-tab-panel" id="clTabResenas">
+  <div class="rev-adm-wrap">
+
+    <!-- Métricas -->
+    <div class="rev-kpi-grid">
+      <div class="rev-kpi-card">
+        <span class="rev-kpi-ico is-total"><i class="fa-solid fa-comments"></i></span>
+        <div>
+          <strong class="rev-kpi-num" id="revStatTotal">0</strong>
+          <small class="rev-kpi-lbl">Total Reseñas</small>
+        </div>
+      </div>
+      <div class="rev-kpi-card">
+        <span class="rev-kpi-ico is-star"><i class="fa-solid fa-star"></i></span>
+        <div>
+          <strong class="rev-kpi-num" id="revStatAvg">5.0</strong>
+          <small class="rev-kpi-lbl">Promedio Global</small>
+        </div>
+      </div>
+      <div class="rev-kpi-card">
+        <span class="rev-kpi-ico is-ver"><i class="fa-solid fa-circle-check"></i></span>
+        <div>
+          <strong class="rev-kpi-num" id="revStatVer">0</strong>
+          <small class="rev-kpi-lbl">Verificadas</small>
+        </div>
+      </div>
+      <div class="rev-kpi-card">
+        <span class="rev-kpi-ico is-hide"><i class="fa-regular fa-eye-slash"></i></span>
+        <div>
+          <strong class="rev-kpi-num" id="revStatOcultas">0</strong>
+          <small class="rev-kpi-lbl">Ocultas</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra de Filtros -->
+    <div class="rev-toolbar">
+      <div class="rev-filters">
+        <select id="revFilterServicio" class="rev-select" aria-label="Filtrar por servicio">
+          <option value="todos">Todos los servicios</option>
+        </select>
+        <select id="revFilterEstado" class="rev-select" aria-label="Filtrar por estado">
+          <option value="todos">Todos los estados</option>
+          <option value="aprobada">Publicadas</option>
+          <option value="oculta">Ocultas</option>
+          <option value="verificada">Verificadas</option>
+        </select>
+      </div>
+      <div class="rev-actions">
+        <div class="rev-search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="search" id="revSearchInput" class="rev-search-input" placeholder="Buscar por nombre o comentario..." />
+        </div>
+        <button type="button" class="rev-btn-sync" id="revBtnRecargar">
+          <i class="fa-solid fa-rotate"></i> Actualizar
+        </button>
+      </div>
+    </div>
+
+    <!-- Lista de Reseñas -->
+    <div class="rev-list" id="revListContainer">
+      <div class="rev-empty">
+        <i class="fa-regular fa-comment-dots"></i>
+        <p>Cargando reseñas desde Cloudflare D1...</p>
+      </div>
+    </div>
+
+  </div>
+</div>

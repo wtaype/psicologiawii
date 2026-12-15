@@ -1,0 +1,457 @@
+---
+// src/feature/servicios/servicioPage.astro
+// Landing SEO & Conversión para cada Servicio / Taller (/{slug} y /en/{slug})
+import './servicioPage.css';
+import { buildRuta } from '@idioma';
+import { datosNegocio } from '@/negocio.js';
+import { SERVICIOS_UI, AJUSTES_SERVICIOS_SEED, aplanarProducto, construirUrlWhatsAppServicio } from '@feature/personal/modulos/productos/dataProductos.js';
+import esDict from './idioma/es.json';
+import enDict from './idioma/en.json';
+
+const DICTS: Record<string, any> = { es: esDict, en: enDict };
+
+interface Props {
+  servicio: any;
+  idioma?: string;
+  otrosServicios?: any[];
+}
+
+const { servicio, idioma = 'es', otrosServicios = [] } = Astro.props;
+const lang = String(idioma || 'es').toLowerCase();
+const t = DICTS[lang] || DICTS.es;
+
+const srv = aplanarProducto(servicio, lang);
+const aj = datosNegocio?.serviciosAjustes || AJUSTES_SERVICIOS_SEED;
+const ajLang = aj.idiomas?.[lang] || aj.idiomas?.es || {};
+const tel = (aj.whatsappOverride || datosNegocio?.contacto?.celular || '51960332958').replace(/\D/g, '') || '51960332958';
+
+const galeriaImgs = (() => {
+  const base = [{ src: srv.imagen, alt: srv.nombre }];
+  const extra = (srv.galeria || []).filter((g: any) => g?.src && g.src !== srv.imagen);
+  return [...base, ...extra];
+})();
+
+const horarios = srv.horarios?.length ? srv.horarios : (aj.horariosDefecto || ['09:00', '10:30', '15:00', '16:30', '18:00']);
+const garantias = srv.garantias?.length ? srv.garantias : (ajLang.garantias || []);
+const rutaInicio = buildRuta('/', lang);
+const rutaAgendar = buildRuta('/agendar', lang);
+const catNombre = srv.tipo === 'taller' ? t.navCatalogoTaller : t.navCatalogoPsicologia;
+const catAnchor = `${rutaInicio}#${srv.tipo === 'taller' ? 'talleres' : 'servicios'}`;
+
+const fmtIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hoyFecha = new Date();
+const hoyIso = fmtIso(hoyFecha);
+const mananaFecha = new Date(hoyFecha.getFullYear(), hoyFecha.getMonth(), hoyFecha.getDate() + 1);
+const mananaIso = fmtIso(mananaFecha);
+
+const opcionUnica = (srv.paquetes || []).find((pk: any) => Number(pk?.sesiones || 1) === 1) || srv.paquetes?.[0] || {
+  id: 'sesion-1',
+  label: t.sesionUnica,
+  sesiones: 1,
+  precioPEN: Number(srv.precioPEN || 85)
+};
+const precioInicial = Number(srv.precioPEN ?? opcionUnica?.precioPEN ?? 85);
+const hrefWaInicial = construirUrlWhatsAppServicio({
+  servicio: srv.nombre,
+  precioTxt: `S/ ${precioInicial}`,
+  modalidad: t.modVirtual,
+  opcion: opcionUnica?.label || t.sesionUnica,
+  sesiones: 1,
+  totalTxt: `S/ ${precioInicial}`,
+  esDetalle: true,
+  lang,
+  ajustes: aj,
+  telefono: tel
+});
+
+const stepIcons = SERVICIOS_UI.pasoIconos || ['fa-comments', 'fa-magnifying-glass-chart', 'fa-toolbox', 'fa-seedling'];
+const chips = [
+  { ico: SERVICIOS_UI.chipsIconos.duracion, lbl: t.chipDuracion, val: srv.duracion },
+  { ico: SERVICIOS_UI.chipsIconos.modalidad, lbl: t.chipModalidad, val: srv.modalidad },
+  { ico: SERVICIOS_UI.chipsIconos.publico, lbl: t.chipPublico, val: srv.publico },
+  { ico: SERVICIOS_UI.chipsIconos.enfoque, lbl: t.chipEnfoque, val: srv.enfoque }
+].filter((c) => c.val);
+
+const configJson = JSON.stringify({
+  slug: srv.slug,
+  lang,
+  nombre: srv.nombre,
+  precioPEN: precioInicial,
+  opcionTxt: opcionUnica?.label || t.sesionUnica,
+  telefono: tel,
+  rutaAgendar,
+  waTemplate: ajLang.waPlantillaDetalle || '',
+  tModVirtual: t.modVirtual,
+  tModPresencial: t.modPresencial,
+  tResenasSin: t.resenasSin,
+  tResenasCount: t.resenasCount,
+  tRevExito: t.revExito,
+  ratingSeed: Number(srv.rating ?? 5.0),
+  resenasSeed: Number(srv.resenasQ ?? 0)
+});
+---
+
+<div class="conwii srv-conwii" id="srvShowcaseRoot" data-srv-slug={srv.slug} data-srv-lang={lang} data-config={configJson}>
+
+  <!-- Breadcrumb -->
+  <nav class="srv-breadcrumb" aria-label="Breadcrumb">
+    <a href={rutaInicio}>{t.navInicio}</a>
+    <i class="fa-solid fa-chevron-right"></i>
+    <a href={catAnchor}>{catNombre}</a>
+    <i class="fa-solid fa-chevron-right"></i>
+    <span class="srv-bc-cur">{srv.nombre}</span>
+  </nav>
+
+  <!-- Título Principal H1 -->
+  <h1 class="srv-h1">{srv.tituloLargo || srv.nombre}</h1>
+
+  <div class="srv-layout">
+
+    <!-- ══ COLUMNA PRINCIPAL (IZQUIERDA) ══ -->
+    <div class="srv-main-col">
+
+      <!-- 1. Galería Fotográfica + Lightbox -->
+      <section class="srv-gallery-card" aria-label={srv.nombre}>
+        <div class="srv-stage-box" id="srvStageBox">
+          <img
+            id="srvStageImg"
+            class="srv-stage-img"
+            src={galeriaImgs[0]?.src || srv.imagen}
+            alt={galeriaImgs[0]?.alt || srv.nombre}
+            fetchpriority="high"
+          />
+          {srv.badgeIzq && <span class="srv-photo-chip is-left">{srv.badgeIzq}</span>}
+          {srv.badgeDer && <span class="srv-photo-chip is-right">{srv.badgeDer}</span>}
+          <button type="button" class="srv-zoom-pill" id="srvBtnZoom">
+            <i class="fa-solid fa-expand"></i> {t.verFotos} ({galeriaImgs.length})
+          </button>
+        </div>
+
+        <div class="srv-thumbs-strip" id="srvThumbsStrip">
+          {galeriaImgs.map((img: any, idx: number) => (
+            <button
+              type="button"
+              class={`srv-thumb-btn ${idx === 0 ? 'active' : ''}`}
+              data-src={img.src}
+              data-alt={img.alt || srv.nombre}
+              aria-label={img.alt || srv.nombre}
+            >
+              <img class="srv-thumb-img" src={img.src} alt={img.alt || srv.nombre} loading={idx === 0 ? 'eager' : 'lazy'} />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <!-- 2. Ficha Resumen & 4 Chips Clínicos -->
+      <section class="srv-card srv-summary-card">
+        <div class="srv-badges-line">
+          {srv.badge && (
+            <span class="srv-badge-main">
+              <i class={srv.badgeIcon || 'fa-solid fa-star'}></i> {srv.badge}
+            </span>
+          )}
+          <a href="#srvReviewsSection" class="srv-badge-rating">
+            <i class="fa-solid fa-star"></i>
+            <span id="srvTopRatingTxt">{Number(srv.rating ?? 5.0).toFixed(1)} ({srv.resenasQ ?? 0})</span>
+          </a>
+          <span class="srv-badge-cpsp">
+            <i class="fa-solid fa-shield-halved"></i> C.Ps.P. 49425
+          </span>
+        </div>
+
+        <p class="srv-lead">{srv.descripcion}</p>
+
+        <div class="srv-chips-grid">
+          {chips.map((c) => (
+            <div class="srv-chip-box">
+              <span class="srv-chip-ico"><i class={c.ico}></i></span>
+              <div>
+                <span class="srv-chip-lbl">{c.lbl}</span>
+                <span class="srv-chip-val">{c.val}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <!-- 3. Sobre la Experiencia / Atención -->
+      {srv.sobreExperiencia?.length > 0 && (
+        <section class="srv-card">
+          <h2 class="srv-sec-title"><i class="fa-solid fa-heart-pulse"></i> {t.secSobre}</h2>
+          <div class="srv-prose-list">
+            {srv.sobreExperiencia.map((p: string) => <p>{p}</p>)}
+          </div>
+        </section>
+      )}
+
+      <!-- 4. Proceso Terapéutico Paso a Paso -->
+      {srv.proceso?.length > 0 && (
+        <section class="srv-card">
+          <h2 class="srv-sec-title"><i class="fa-solid fa-route"></i> {t.secProceso}</h2>
+          <div class="srv-steps-grid">
+            {srv.proceso.map((st: any, idx: number) => (
+              <article class="srv-step-card">
+                <div class="srv-step-top">
+                  <span class="srv-step-fase">
+                    <i class={`fa-solid ${stepIcons[idx % stepIcons.length]}`}></i>
+                    {st.fase || `0${idx + 1}`}
+                  </span>
+                  {st.hora && <span class="srv-step-hora">{st.hora}</span>}
+                </div>
+                <h3 class="srv-step-tit">{st.titulo}</h3>
+                <p class="srv-step-desc">{st.desc}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <!-- 5. Incluye vs No Incluye -->
+      {(garantias.length > 0 || srv.noIncluye?.length > 0) && (
+        <section class="srv-card">
+          <div class="srv-inc-grid">
+            {garantias.length > 0 && (
+              <div>
+                <h2 class="srv-sec-title"><i class="fa-solid fa-circle-check"></i> {t.secIncluye}</h2>
+                <ul class="srv-ul-check is-ok">
+                  {garantias.map((g: string) => (
+                    <li><i class="fa-solid fa-check"></i> <span>{g}</span></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {srv.noIncluye?.length > 0 && (
+              <div>
+                <h2 class="srv-sec-title"><i class="fa-solid fa-circle-info"></i> {t.secNoIncluye}</h2>
+                <ul class="srv-ul-check is-no">
+                  {srv.noIncluye.map((n: string) => (
+                    <li><i class="fa-solid fa-minus"></i> <span>{n}</span></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      <!-- 6. Sedes y Modalidades -->
+      <section class="srv-card">
+        <h2 class="srv-sec-title"><i class="fa-solid fa-location-dot"></i> {t.secSedes}</h2>
+        <div class="srv-sedes-grid">
+          <div class="srv-sede-card">
+            <span class="srv-sede-ico"><i class="fa-solid fa-video"></i></span>
+            <div>
+              <strong>{t.sedeVirtualTit}</strong>
+              <p>{t.sedeVirtualDesc}</p>
+            </div>
+          </div>
+          <div class="srv-sede-card">
+            <span class="srv-sede-ico"><i class="fa-solid fa-building"></i></span>
+            <div>
+              <strong>{t.sedePresencialTit}</strong>
+              <p>{t.sedePresencialDesc}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Preguntas Frecuentes (FAQ Schema) -->
+      {srv.faqs?.length > 0 && (
+        <section class="srv-card">
+          <h2 class="srv-sec-title"><i class="fa-solid fa-circle-question"></i> {t.secFaqs}</h2>
+          <div class="srv-faqs-list">
+            {srv.faqs.map((faq: any, i: number) => (
+              <details class="srv-faq-item" open={i === 0}>
+                <summary class="srv-faq-q">
+                  <span>{faq.q}</span>
+                  <i class="fa-solid fa-chevron-down srv-faq-chevron"></i>
+                </summary>
+                <p class="srv-faq-a">{faq.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <!-- 8. Reseñas Públicas D1 (Solo Nombre + Publicación Inmediata + Aviso Público) -->
+      <section class="srv-card" id="srvReviewsSection">
+        <div class="srv-rev-head">
+          <h2 class="srv-sec-title"><i class="fa-solid fa-star"></i> {t.secResenas}</h2>
+          <span class="srv-rev-summary">
+            <i class="fa-solid fa-star"></i>
+            <span id="srvSecRatingTxt">{Number(srv.rating ?? 5.0).toFixed(1)}</span>
+          </span>
+        </div>
+
+        <form class="srv-rev-form" id="srvRevForm">
+          <div class="srv-rev-row">
+            <div class="srv-rev-field">
+              <label for="srvRevNombre">{t.revNombreLbl}</label>
+              <input type="text" id="srvRevNombre" class="srv-rev-input" placeholder={t.revNombrePh} required maxlength="60" />
+            </div>
+            <div class="srv-rev-field">
+              <label>{t.revRatingLbl}</label>
+              <div class="srv-rev-stars-pick" role="radiogroup" aria-label={t.revRatingLbl}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button type="button" class="srv-star-btn active" data-star={String(n)} aria-label={`${n} estrellas`}>
+                    <i class="fa-solid fa-star"></i>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div class="srv-rev-field">
+            <label for="srvRevComentario">{t.revComLbl}</label>
+            <textarea id="srvRevComentario" class="srv-rev-textarea" rows="3" placeholder={t.revComPh} required maxlength="600"></textarea>
+          </div>
+
+          <div class="srv-rev-foot">
+            <span class="srv-rev-notice">
+              <i class="fa-solid fa-circle-info"></i> {t.revNotice}
+            </span>
+            <button type="submit" class="srv-rev-submit" id="srvRevSubmit">
+              <i class="fa-regular fa-paper-plane"></i> {t.revEnviar}
+            </button>
+          </div>
+        </form>
+
+        <div class="srv-rev-list" id="srvRevList">
+          <div class="srv-rev-empty">{t.resenasSin}</div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ══ SIDEBAR STICKY CALCULADORA & CONVERSIÓN (DERECHA) ══ -->
+    <aside class="srv-sidebar-sticky" id="srvCalcCard" aria-label={t.tarifaDesde}>
+      <div class="srv-price-head">
+        <span class="srv-price-cap">{t.tarifaDesde}</span>
+        <div>
+          <span class="srv-price-big" id="srvPriceTop">S/ {precioInicial}</span>
+          <span class="srv-price-unit">{t.porSesion}</span>
+        </div>
+      </div>
+
+      <!-- Modalidad -->
+      <div class="srv-calc-group">
+        <span class="srv-calc-lbl">{t.modalidadLabel}</span>
+        <div class="srv-mod-toggle">
+          <button type="button" class="srv-mod-btn active" data-mod="virtual">
+            <i class="fa-solid fa-video"></i> {t.modVirtual}
+          </button>
+          <button type="button" class="srv-mod-btn" data-mod="presencial">
+            <i class="fa-solid fa-building"></i> {t.modPresencial}
+          </button>
+        </div>
+      </div>
+
+      <!-- Opción Única de Sesión (Sin Packs) -->
+      <div class="srv-calc-group">
+        <span class="srv-calc-lbl">{t.opcionLabel}</span>
+        <div class="srv-pack-list">
+          <div class="srv-pack-btn active">
+            <span>{opcionUnica.label}</span>
+            <strong id="srvPackPrecio">S/ {precioInicial}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fecha de Cita (Por defecto: Mañana) -->
+      <div class="srv-calc-group">
+        <label class="srv-calc-lbl" for="srvInputFecha">{t.fechaLabel}</label>
+        <input
+          type="date"
+          id="srvInputFecha"
+          class="srv-input-fecha"
+          min={hoyIso}
+          value={mananaIso}
+          aria-label={t.fechaLabel}
+        />
+      </div>
+
+      <!-- Horario -->
+      <div class="srv-calc-group">
+        <label class="srv-calc-lbl" for="srvSelectHorario">{t.horarioLabel}</label>
+        <select id="srvSelectHorario" class="srv-select-hora">
+          {horarios.map((h: string) => <option value={h}>{h} hrs</option>)}
+        </select>
+      </div>
+
+      <div class="srv-total-row">
+        <span>{t.totalEstimado}</span>
+        <span class="srv-total-num" id="srvCalcTotal">S/ {precioInicial}</span>
+      </div>
+
+      <a id="srvBtnAgendar" href={`${rutaAgendar}?servicio=${encodeURIComponent(srv.slug)}&modalidad=virtual&fecha=${encodeURIComponent(mananaIso)}`} class="srv-btn-book">
+        <i class="fa-regular fa-calendar-check"></i> {ajLang.btnAgendar || t.btnAgendar}
+      </a>
+
+      <a id="srvBtnWhatsapp" href={hrefWaInicial} target="_blank" rel="noopener noreferrer" class="srv-btn-wa">
+        <i class="fa-brands fa-whatsapp"></i> {ajLang.btnWhatsapp || t.btnWhatsapp}
+      </a>
+
+      {garantias.length > 0 && (
+        <ul class="srv-side-guarantees">
+          {garantias.slice(0, 3).map((g: string) => (
+            <li><i class="fa-solid fa-circle-check"></i> <span>{g}</span></li>
+          ))}
+        </ul>
+      )}
+
+      {ajLang.notaEtica && <p class="srv-side-ethics">{ajLang.notaEtica}</p>}
+    </aside>
+
+  </div>
+
+  <!-- ══ OTROS SERVICIOS Y TALLERES RELACIONADOS ══ -->
+  {otrosServicios.length > 0 && (
+    <section class="srv-otros-sec">
+      <h2 class="srv-sec-title"><i class="fa-solid fa-compass"></i> {t.secOtros}</h2>
+      <div class="srv-otros-grid">
+        {otrosServicios.map((o: any) => {
+          const item = aplanarProducto(o, lang);
+          const url = buildRuta(`/${item.slug}`, lang);
+          return (
+            <a href={url} class="srv-other-card">
+              <img class="srv-other-img" src={item.imagen} alt={item.nombre} loading="lazy" />
+              <div class="srv-other-body">
+                <h3>{item.nombre}</h3>
+                <p>{item.descripcion}</p>
+                <div class="srv-other-foot">
+                  <span data-srv-price-slug={item.slug}>S/ {item.precioPEN}</span>
+                  <span>{t.verDetalle} <i class="fa-solid fa-arrow-right"></i></span>
+                </div>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  )}
+
+  <!-- Barra Sticky Móvil (flota limpia sobre #dock y se oculta si calculadora visible) -->
+  <div class="srv-mobile-bar" id="srvMobileBar">
+    <a href="#srvCalcCard" class="srv-mobile-summary" id="srvMobileCalcJump" aria-label={t.totalEstimado}>
+      <small class="srv-price-cap">{t.totalEstimado}</small>
+      <div class="srv-mobile-price-row">
+        <span class="srv-mobile-price" id="srvMobilePrice">S/ {precioInicial}</span>
+        <span class="srv-mobile-edit" aria-hidden="true"><i class="fa-solid fa-sliders"></i></span>
+      </div>
+    </a>
+    <div class="srv-mobile-actions">
+      <a id="srvMobileWa" href={hrefWaInicial} target="_blank" rel="noopener noreferrer" class="srv-btn-wa" aria-label="WhatsApp">
+        <i class="fa-brands fa-whatsapp"></i>
+      </a>
+      <a id="srvMobileAgendar" href={`${rutaAgendar}?servicio=${encodeURIComponent(srv.slug)}&modalidad=virtual&fecha=${encodeURIComponent(mananaIso)}`} class="srv-btn-book">
+        <i class="fa-regular fa-calendar-check"></i>
+        <span>{ajLang.btnAgendar || t.btnAgendar}</span>
+      </a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  import './servicios.js';
+</script>

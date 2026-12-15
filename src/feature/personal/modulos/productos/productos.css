@@ -12,6 +12,70 @@
   box-sizing: border-box;
 }
 
+/* Sub-Tabs Productos (Catálogo | Ajustes & WhatsApp) */
+.pr-tabs-bar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 5px;
+  border-radius: 1.2vh;
+  background: var(--surface, var(--wb, #ffffff));
+  border: 1px solid var(--line, var(--brd, #e2e8f0));
+}
+
+.pr-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 1vh;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, var(--tx2, #64748b));
+  font-family: var(--ff_P, 'Poppins', sans-serif);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.pr-tab-btn:hover {
+  color: var(--ink, var(--tx));
+  background: var(--mbg, rgba(56, 189, 248, 0.08));
+}
+
+.pr-tab-btn.active {
+  background: var(--mco);
+  border-color: var(--mco);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 119, 255, 0.22);
+}
+
+.pr-tab-pill-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.2);
+  color: inherit;
+}
+
+.pr-tab-btn:not(.active) .pr-tab-pill-cnt {
+  background: var(--bg, #f1f5f9);
+  color: var(--tx2);
+}
+
+.pr-container[hidden],
+#prTabAjustes[hidden] {
+  display: none !important;
+}
+
 /* ── 1. BARRA DE MÉTRICAS / INVENTARIO ── */
 .pr-metrics-grid {
   display: grid;
@@ -197,7 +261,138 @@
 
 .pr-card.pausado {
   opacity: 0.72;
-  background: #fbfbfb;
+  background: var(--bg);
+}
+
+.pr-card-badges,
+.pr-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pr-code-chip {
+  font-family: 'Consolas', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 0.8vh;
+  background: var(--bg);
+  border: 1px solid var(--brd);
+  color: var(--tx2);
+}
+
+.pr-btn-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 0.8vh;
+  border: 1px solid var(--brd);
+  background: var(--bg);
+  color: var(--tx2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pr-btn-pin.is-pinned {
+  background: rgba(255, 193, 7, 0.16);
+  border-color: var(--warning, #ffc107);
+  color: var(--warning, #d97706);
+}
+
+.pr-badge-tag.badge-serenidad {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--success, #10b981);
+}
+
+.pr-badge-tag.badge-vital {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--warning, #d97706);
+}
+
+.pr-badge-tag.badge-calma {
+  background: rgba(0, 119, 255, 0.12);
+  color: var(--info, #0077ff);
+}
+
+.pr-badge-tag.badge-oro {
+  background: rgba(234, 179, 8, 0.16);
+  color: #ca8a04;
+}
+
+.pr-media-overlay {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.pr-rating-pill,
+.pr-pack-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 1vh;
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  backdrop-filter: blur(4px);
+}
+
+.pr-rating-pill i { color: #fbbf24; }
+
+.pr-slug-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 9px;
+  margin-bottom: 10px;
+  border-radius: 0.9vh;
+  background: var(--bg);
+  border: 1px solid var(--brd);
+}
+
+.pr-slug-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  font-family: 'Consolas', monospace;
+  font-size: 0.73rem;
+  color: var(--mco);
+  text-decoration: none;
+}
+
+.pr-slug-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-ext-ico {
+  font-size: 0.65rem;
+  opacity: 0.75;
+}
+
+.pr-btn-copy-slug {
+  border: none;
+  background: transparent;
+  color: var(--tx2);
+  cursor: pointer;
+  padding: 2px 5px;
+  font-size: 0.76rem;
+}
+
+.pr-btn-copy-slug:hover {
+  color: var(--mco);
 }
 
 .pr-card-header {
@@ -392,7 +587,7 @@
 .pr-quick-prefix {
   font-size: 0.85rem;
   font-weight: 700;
-  color: var(--ink, #ffffff);
+  color: var(--tx);
 }
 
 .pr-quick-input {
@@ -402,7 +597,7 @@
   font-family: var(--ff_O, 'Outfit', sans-serif);
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--ink, #ffffff);
+  color: var(--tx);
   padding: 3px 6px;
   border-radius: 6px;
   transition: all 0.2s ease;
@@ -411,10 +606,10 @@
 
 .pr-quick-input:focus {
   outline: none;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--mco, var(--brand-sky, #38bdf8));
-  color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+  background: var(--wb);
+  border-color: var(--mco);
+  color: var(--tx);
+  box-shadow: 0 0 0 2px var(--mbg, rgba(41, 199, 10, 0.2));
 }
 
 .pr-quick-input.pr-input-saved {

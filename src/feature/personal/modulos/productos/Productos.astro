@@ -1,91 +1,82 @@
 ---
 // src/feature/personal/modulos/productos/Productos.astro
-// Módulo: Catálogo de Productos & Servicios Universal
-// 100% JS Nativo · Integrado con Firestore + Semillas
-import { configurarSistema } from '@semillas/configurar.js';
+// Gestión de Servicios, Talleres & Ajustes Globales (D1 + Edge Cache 0ms)
+import './productos.css';
+import ModalProducto from './modales/ModalProducto.astro';
+import AjustesProductos from './tabs/ajustes/Ajustes.astro';
 
-interface Props {
-  esActivo?: boolean;
-}
-
-const { esActivo = false } = Astro.props;
-const term = configurarSistema.terminologia || {};
-const tituloCat = term.catalogoTitulo || 'Catálogo de Productos & Servicios';
-const subCat = term.catalogoSubtitulo || 'Gestión centralizada del catálogo comercial. Conectado a Firestore y reflejo en la Web Pública.';
-const itemSingular = term.itemSingular || 'Producto';
-const itemsPlural = term.itemsPlural || 'productos';
-const grupo1 = term.grupo1Titulo || 'Categoría 1';
-const grupo2 = term.grupo2Titulo || 'Categoría 2';
+const { tabActivo = 'productos' } = Astro.props;
+const esActivo = tabActivo === 'productos';
 ---
 
 <section class={`ps-panel ${esActivo ? 'active' : ''}`} id="panel-productos">
-  <!-- Encabezado de Sección -->
+  <!-- Encabezado Sticky Oficial de Sección -->
   <div class="ps-section-header">
     <div class="ps-section-title-wrap">
-      <h1 class="ps-section-title">
-        <i class="fa-solid fa-box-archive sn-header-icon" style="color: var(--brand-primary, var(--mco, #104356));"></i>
-        {tituloCat}
-      </h1>
-      <p class="ps-section-sub">
-        {subCat}
-      </p>
+      <h1 class="ps-section-title"><i class="fa-solid fa-boxes-stacked sn-header-icon"></i> Catálogo de Servicios &amp; Talleres</h1>
+      <p class="ps-section-sub">Administra especialidades clínicas, páginas SEO (/&#123;slug&#125;), paquetes y plantillas de WhatsApp en tiempo real.</p>
     </div>
     <div class="ps-header-actions">
-      <button type="button" class="ps-btn ps-btn-secondary" id="prBtnSincronizar" title="Sincronizar con Firestore">
-        <i class="fa-solid fa-rotate"></i> Sincronizar
+      <button type="button" class="ps-btn ps-btn-secondary" id="prBtnSincronizar" title="Sincronizar catálogo con Cloudflare D1">
+        <i class="fa-solid fa-rotate"></i> Sincronizar D1
       </button>
       <button type="button" class="ps-btn ps-btn-primary" id="prBtnNuevo">
-        <i class="fa-solid fa-plus"></i> Nuevo {itemSingular}
+        <i class="fa-solid fa-plus"></i> Nuevo Servicio
       </button>
     </div>
   </div>
 
-  <div class="pr-container">
-    
-    <!-- 1. Barra de Métricas del Catálogo -->
+  <!-- Sub-navegación de Módulo -->
+  <nav class="pr-tabs-bar" id="prTabsBar" aria-label="Vistas de Servicios">
+    <button type="button" class="pr-tab-btn active" data-pr-tab="catalogo">
+      <i class="fa-solid fa-table-cells-large"></i> Catálogo <span class="pr-tab-pill-cnt" id="prTabBadgeTotal">0</span>
+    </button>
+    <button type="button" class="pr-tab-btn" data-pr-tab="ajustes">
+      <i class="fa-solid fa-sliders"></i> Ajustes &amp; WhatsApp
+    </button>
+  </nav>
+
+  <!-- ══ PESTAÑA 1: CATÁLOGO ══ -->
+  <div class="pr-container" id="prTabCatalogo">
+    <!-- 1. Barra de Métricas -->
     <div class="pr-metrics-grid">
       <div class="pr-metric-card">
-        <div class="pr-metric-icon total">
-          <i class="fa-solid fa-boxes-stacked"></i>
-        </div>
+        <div class="pr-metric-icon total"><i class="fa-solid fa-layer-group"></i></div>
         <div class="pr-metric-info">
           <span class="pr-metric-num" id="prStatTotal">0</span>
-          <span class="pr-metric-label">Total en Catálogo</span>
+          <span class="pr-metric-label">Total Catálogo</span>
         </div>
       </div>
 
       <div class="pr-metric-card">
-        <div class="pr-metric-icon active">
-          <i class="fa-solid fa-fire-flame-curved"></i>
-        </div>
+        <div class="pr-metric-icon active"><i class="fa-solid fa-brain"></i></div>
         <div class="pr-metric-info">
           <span class="pr-metric-num" id="prStatServicios">0</span>
-          <span class="pr-metric-label">{grupo1}</span>
+          <span class="pr-metric-label">Especialidades Clínicas</span>
         </div>
       </div>
 
       <div class="pr-metric-card">
-        <div class="pr-metric-icon alert">
-          <i class="fa-solid fa-store"></i>
-        </div>
+        <div class="pr-metric-icon alert"><i class="fa-solid fa-people-group"></i></div>
         <div class="pr-metric-info">
           <span class="pr-metric-num" id="prStatAsesorias">0</span>
-          <span class="pr-metric-label">{grupo2}</span>
+          <span class="pr-metric-label">Talleres Vivenciales</span>
         </div>
       </div>
     </div>
 
-    <!-- 2. Toolbar: Filtros de Tipo y Buscador -->
+    <!-- 2. Toolbar: Filtros y Buscador -->
     <div class="pr-toolbar">
       <div class="pr-filters-group" id="prFiltrosGroup">
-        <button type="button" class="pr-filter-pill active" data-categoria="todos">
-          <i class="fa-solid fa-layer-group"></i> Todos
-        </button>
+        <button type="button" class="pr-filter-pill active" data-categoria="todos">Todos</button>
         <button type="button" class="pr-filter-pill" data-categoria="psicologia">
-          <i class="fa-solid fa-brain"></i> {grupo1}
+          <i class="fa-solid fa-user-doctor"></i> Psicoterapia
         </button>
         <button type="button" class="pr-filter-pill" data-categoria="taller">
-          <i class="fa-solid fa-people-group"></i> {grupo2}
+          <i class="fa-solid fa-shapes"></i> Talleres
+        </button>
+        <button type="button" class="pr-filter-pill" data-categoria="pin">
+          <i class="fa-solid fa-thumbtack"></i> Fijados
         </button>
       </div>
 
@@ -96,251 +87,35 @@ const grupo2 = term.grupo2Titulo || 'Categoría 2';
             type="search"
             id="prInputBuscar"
             class="pr-search-input"
-            placeholder={`Buscar ${itemsPlural}...`}
+            placeholder="Buscar servicio, slug o #50001..."
+            autocomplete="off"
           />
         </div>
       </div>
     </div>
 
     <!-- 3. Grid Dinámico de Tarjetas -->
-    <div class="pr-grid" id="prGridProductos">
-      <!-- Inyectado por productos.js desde Firestore / Caché -->
-    </div>
+    <div class="pr-grid" id="prGridProductos"></div>
 
-    <!-- 4. Estado Vacío (Zero Data) -->
-    <div class="pr-empty-box" id="prEmptyState" style="display: none;">
-      <div class="pr-empty-icon">
-        <i class="fa-solid fa-folder-open"></i>
-      </div>
-      <h3 class="pr-empty-title">No hay {itemsPlural} registrados en esta categoría</h3>
-      <p class="pr-empty-desc">
-        Aún no tienes ítems registrados. Haz clic en el botón para crear el primero o sincronizar desde semillas.
-      </p>
+    <!-- 4. Estado Vacío -->
+    <div class="pr-empty-box" id="prEmptyState" hidden>
+      <div class="pr-empty-icon"><i class="fa-solid fa-box-open"></i></div>
+      <h3 class="pr-empty-title">Aún no hay servicios en el catálogo</h3>
+      <p class="pr-empty-desc">Crea tu primer servicio terapéutico o taller para publicarlo en la portada y generar su página SEO automática.</p>
       <button type="button" class="ps-btn ps-btn-primary" id="prBtnCrearPrimero">
-        <i class="fa-solid fa-plus"></i> Crear Primer {itemSingular}
+        <i class="fa-solid fa-plus"></i> Crear Primer Servicio
       </button>
     </div>
+  </div>
 
+  <!-- ══ PESTAÑA 2: AJUSTES & WHATSAPP ══ -->
+  <div id="prTabAjustes" hidden>
+    <AjustesProductos />
   </div>
 </section>
 
-<!-- 5. Modal Bilingüe de Creación / Edición (Split 2 Columnas) -->
-<div class="modal-overlay modal pr-modal-backdrop" id="prModalBackdrop">
-  <div class="pr-modal-dialog">
-    <header class="pr-modal-header">
-      <h2 class="pr-modal-title" id="prModalTitle">
-        <i class="fa-solid fa-pen-to-square"></i> Ficha de Servicio / Asesoría
-      </h2>
-      <button type="button" class="modal-close-btn pr-modal-close" id="prBtnCerrarModal" data-modal-close title="Cerrar ventana">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-    </header>
-
-    <form id="prFormProducto" class="pr-modal-body-split">
-      <input type="hidden" id="prFormId" />
-
-      <!-- ── COLUMNA IZQUIERDA: COMERCIAL, FOTO Y PARÁMETROS BASE ── -->
-      <div class="pr-col-comercial">
-        <!-- Vista previa de imagen interactiva -->
-        <div class="pr-modal-preview-box">
-          <img id="prModalPreviewImg" src="/imgwii/servicios/psicoterapia-individual.webp" alt="Vista previa del ítem" class="pr-modal-preview-img" />
-          <div id="prModalPreviewEmpty" class="pr-modal-preview-empty" style="display: none;">
-            <i class="fa-solid fa-image"></i>
-            <span>Sin imagen cargada</span>
-          </div>
-        </div>
-
-        <!-- Input de link completo para copiar o reemplazar más fácil -->
-        <div class="pr-f-field">
-          <label class="pr-f-label" for="prFormImagen">Ruta de Imagen (URL Completa o WebP)</label>
-          <input type="text" id="prFormImagen" class="pr-f-input pr-f-input-url" placeholder="http://... o /imgwii/servicios/psicoterapia-individual.webp" />
-        </div>
-
-        <!-- Fila 1: Precio(s/) - Código (50001+) - Orden -->
-        <div class="pr-f-grid-3">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormPrecio">Precio (S/) *</label>
-            <input type="text" inputmode="decimal" id="prFormPrecio" class="pr-f-input" placeholder="85" required />
-          </div>
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormServicioId">Código (#50001+)</label>
-            <input type="text" inputmode="numeric" id="prFormServicioId" class="pr-f-input" placeholder="50001" />
-          </div>
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormOrden">Orden</label>
-            <input type="text" inputmode="numeric" id="prFormOrden" class="pr-f-input" placeholder="1" />
-          </div>
-        </div>
-
-        <!-- Fila 2: Duración - Categoría -->
-        <div class="pr-f-grid-2">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormDuracionEs">Duración / Frecuencia (ES)</label>
-            <input type="text" id="prFormDuracionEs" class="pr-f-input" placeholder="Ej: 45 - 60 min" />
-          </div>
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormCategoria">Categoría *</label>
-            <select id="prFormCategoria" class="pr-f-select" required>
-              <option value="psicologia">{grupo1}</option>
-              <option value="taller">{grupo2}</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Fila 3: Enfoque - Badge Texto -->
-        <div class="pr-f-grid-2">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormEnfoque">Enfoque Clínico (ES)</label>
-            <input type="text" id="prFormEnfoque" class="pr-f-input" placeholder="Cognitivo Conductual / ACT" />
-          </div>
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormBadgeTexto">Badge Texto (ES)</label>
-            <input type="text" id="prFormBadgeTexto" class="pr-f-input" placeholder="Ej: Más Solicitado" />
-          </div>
-        </div>
-
-        <!-- Fila 4: Estado - Estilo del Badge -->
-        <div class="pr-f-grid-2">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormEstado">Estado</label>
-            <select id="prFormEstado" class="pr-f-select">
-              <option value="publicado">Publicado (Visible)</option>
-              <option value="borrador">Borrador (Oculto)</option>
-            </select>
-          </div>
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormTagClase">Estilo del Badge</label>
-            <select id="prFormTagClase" class="pr-f-select">
-              <option value="badge-serenidad">Verde Serenidad</option>
-              <option value="badge-oro">Dorado Énfasis</option>
-              <option value="badge-emerald">Verde Destacado</option>
-              <option value="badge-blue">Azul Clínico</option>
-              <option value="badge-fire">Naranja Destacado</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Fila 5: Icono + Destacado Pin -->
-        <div class="pr-f-grid-2">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormBadgeIcon">Icono</label>
-            <div class="pr-icon-input-wrap">
-              <span class="pr-icon-preview" id="prBadgeIconPreview"><i class="fa-solid fa-star"></i></span>
-              <input type="text" id="prFormBadgeIcon" class="pr-f-input" placeholder="fa-solid fa-star" value="fa-solid fa-star" />
-            </div>
-          </div>
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormPin">Destacado (Pin)</label>
-            <select id="prFormPin" class="pr-f-select">
-              <option value="0">Normal</option>
-              <option value="1">Fijar en Portada (Pin)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── COLUMNA DERECHA: TEXTOS Y BENEFICIOS BILINGÜES ── -->
-      <div class="pr-col-ficha">
-        <div class="pr-modal-tabs">
-          <button type="button" class="pr-modal-tab-btn active" data-target="pane-es">
-            <i class="fa-solid fa-language"></i> Español
-          </button>
-          <button type="button" class="pr-modal-tab-btn" data-target="pane-en">
-            <i class="fa-solid fa-globe"></i> English
-          </button>
-        </div>
-
-        <!-- PESTAÑA ESPAÑOL -->
-        <div class="pr-lang-pane active" id="pane-es">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormNombreEs">Nombre Oficial *</label>
-            <input type="text" id="prFormNombreEs" class="pr-f-input" placeholder="Ej: Psicoterapia Individual (TCC & Contextual)" required />
-          </div>
-
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormDescEs">Descripción Detallada *</label>
-            <textarea id="prFormDescEs" class="pr-f-textarea" rows="3" placeholder="Abordaje empático y científico para el bienestar emocional..." required></textarea>
-          </div>
-
-          <div class="pr-f-grid-2">
-            <div class="pr-f-field">
-              <label class="pr-f-label" for="prFormModalidadEs">Modalidad de Atención</label>
-              <input type="text" id="prFormModalidadEs" class="pr-f-input" placeholder="Ej: Presencial y Online, Vía Google Meet" />
-            </div>
-            <div class="pr-f-field">
-              <label class="pr-f-label" for="prFormPublicoEs">Dirigido a / Público</label>
-              <input type="text" id="prFormPublicoEs" class="pr-f-input" placeholder="Ej: Adolescentes y Adultos, Parejas" />
-            </div>
-          </div>
-
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormGarantiasEs">Puntos Clave / Garantías Clínicas (Una por línea)</label>
-            <textarea id="prFormGarantiasEs" class="pr-f-textarea" rows="4" placeholder="Espacio seguro y 100% confidencial&#10;Herramientas prácticas para tu vida diaria&#10;Acompañamiento cálido basado en evidencia científica"></textarea>
-          </div>
-        </div>
-
-        <!-- PESTAÑA INGLÉS -->
-        <div class="pr-lang-pane" id="pane-en">
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormNombreEn">Official Name</label>
-            <input type="text" id="prFormNombreEn" class="pr-f-input" placeholder="Ex: Individual Psychotherapy (CBT & Contextual)" />
-          </div>
-
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormDescEn">Detailed Description</label>
-            <textarea id="prFormDescEn" class="pr-f-textarea" rows="3" placeholder="Evidence-based empathetic therapy for emotional wellness..."></textarea>
-          </div>
-
-          <div class="pr-f-grid-2">
-            <div class="pr-f-field">
-              <label class="pr-f-label" for="prFormModalidadEn">Modality</label>
-              <input type="text" id="prFormModalidadEn" class="pr-f-input" placeholder="Ex: In-Person & Online, Google Meet" />
-            </div>
-            <div class="pr-f-field">
-              <label class="pr-f-label" for="prFormPublicoEn">Target Audience</label>
-              <input type="text" id="prFormPublicoEn" class="pr-f-input" placeholder="Ex: Teens and Adults, Couples" />
-            </div>
-          </div>
-
-          <div class="pr-f-grid-2">
-            <div class="pr-f-field">
-              <label class="pr-f-label" for="prFormDuracionEn">Duration (EN)</label>
-              <input type="text" id="prFormDuracionEn" class="pr-f-input" placeholder="Ex: 45 - 60 mins" />
-            </div>
-            <div class="pr-f-field">
-              <label class="pr-f-label" for="prFormBadgeTextoEn">Badge Text (EN)</label>
-              <input type="text" id="prFormBadgeTextoEn" class="pr-f-input" placeholder="Ex: Most Requested, Recommended" />
-            </div>
-          </div>
-
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormEnfoqueEn">Clinical Approach (EN)</label>
-            <input type="text" id="prFormEnfoqueEn" class="pr-f-input" placeholder="Ex: Cognitive Behavioral / ACT" />
-          </div>
-
-          <div class="pr-f-field">
-            <label class="pr-f-label" for="prFormGarantiasEn">Key Highlights / Guarantees (One per line)</label>
-            <textarea id="prFormGarantiasEn" class="pr-f-textarea" rows="5" placeholder="Safe and 100% confidential space&#10;Practical tools for daily life&#10;Compassionate evidence-based care"></textarea>
-          </div>
-        </div>
-      </div>
-    </form>
-
-    <footer class="pr-modal-footer">
-      <div class="pr-modal-footer-info">
-        <i class="fa-solid fa-cloud-arrow-up"></i> Sincronizado con Cloudflare D1 Edge (0ms) & Smart Deploy SEO
-      </div>
-      <div class="pr-modal-footer-actions">
-        <button type="button" class="ps-btn ps-btn-secondary modal-close-btn" id="prBtnCancelarModal" data-modal-close>
-          Cancelar
-        </button>
-        <button type="submit" form="prFormProducto" class="ps-btn ps-btn-primary" id="prBtnGuardarModal">
-          <i class="fa-solid fa-floppy-disk"></i> Guardar en Catálogo
-        </button>
-      </div>
-    </footer>
-  </div>
-</div>
+<!-- 5. Modal Split 2 Columnas -->
+<ModalProducto />
 
 <script>
   import './productos.js';

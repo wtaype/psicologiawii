@@ -79,6 +79,13 @@ const autorPorDefecto = datosNegocio.especialista || datosNegocio.nombre || 'Aut
                   spellcheck="false" 
                   required 
                 />
+                <span id="blSlugCounter" class="bl-slug-cnt">0/70</span>
+                <button type="button" id="blBtnSlugAuto" class="bl-slug-auto-btn" data-witip="Generar slug desde el título" data-wtipo="top">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Auto
+                </button>
+                <span id="blSlugStatusIndicator" class="bl-slug-status" data-witip="Verificando ruta..." data-wtipo="top">
+                  <i class="fa-solid fa-circle-check"></i>
+                </span>
               </div>
             </div>
 

@@ -1,0 +1,391 @@
+---
+// src/feature/personal/modulos/productos/modales/ModalProducto.astro
+// Modal Split 2 Columnas (97vw × 96vh) · 4 Sub-tabs (Inicio | Página | Galería | SEO) · R2 WebP · Slug Cruzado · IA N Idiomas
+---
+<div class="modal-overlay modal pr-modal-backdrop" id="prModalBackdrop">
+  <div class="pr-modal-container" role="dialog" aria-modal="true" aria-labelledby="prModalTitle">
+
+    <!-- Cabecera Modal -->
+    <div class="pr-modal-header">
+      <div class="pr-modal-title-wrap">
+        <span class="pr-modal-head-ico"><i class="fa-solid fa-pen-to-square"></i></span>
+        <div class="pr-modal-title-txt">
+          <h2 class="pr-modal-title" id="prModalTitle">Editar Servicio / Taller</h2>
+          <span class="pr-modal-subpill" id="prModalSubUrl">URL: /nuevo-servicio/</span>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn pr-modal-close" id="prBtnCerrarModal" data-modal-close title="Cerrar ventana">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Cuerpo Split 2 Columnas -->
+    <form id="prFormProducto" class="pr-modal-body-split">
+      <input type="hidden" id="prFormId" />
+
+      <!-- ── COLUMNA IZQUIERDA: PARÁMETROS BASE, SLUG & PORTADA R2 ── -->
+      <aside class="pr-split-left">
+
+        <!-- Código ID + Fecha -->
+        <div class="pr-left-grid-2">
+          <div class="pr-f-group">
+            <label class="pr-f-label" for="prFormServicioId">
+              <i class="fa-solid fa-hashtag pr-c-info"></i> ID Interno
+              <i class="fa-regular fa-circle-question pr-tip-ico" data-witip="Código único secuencial (#50001+)" data-wtipo="top"></i>
+            </label>
+            <input type="text" id="prFormServicioId" class="pr-f-input pr-mono" readonly placeholder="50001" />
+          </div>
+          <div class="pr-f-group">
+            <label class="pr-f-label" for="prFormPublicado">
+              <i class="fa-regular fa-calendar pr-c-teal"></i> Publicado
+              <i class="fa-regular fa-circle-question pr-tip-ico" data-witip="Formato: YYYY/MM/DD (ej. 2026/10/01)" data-wtipo="top"></i>
+            </label>
+            <input type="text" id="prFormPublicado" class="pr-f-input pr-mono" placeholder="2026/10/01" />
+          </div>
+        </div>
+
+        <!-- Slug URL Pública con Validación Cruzada Servicios <-> Blogs -->
+        <div class="pr-f-group">
+          <div class="pr-label-row">
+            <label class="pr-f-label" for="prFormSlug">
+              <i class="fa-solid fa-link pr-c-ok"></i> Slug URL *
+              <i class="fa-regular fa-circle-question pr-tip-ico" data-witip="Ruta limpia /{slug} sin colisión con blogs ni servicios" data-wtipo="top"></i>
+            </label>
+            <button type="button" id="prBtnSlugAuto" class="pr-mini-action" data-witip="Generar slug limpio desde el nombre" data-wtipo="top">
+              <i class="fa-solid fa-wand-magic-sparkles pr-c-amber"></i> Auto
+            </button>
+          </div>
+          <div class="pr-slug-box">
+            <input type="text" id="prFormSlug" class="pr-slug-input" placeholder="psicoterapia-individual" spellcheck="false" required />
+            <span id="prSlugStatusIndicator" class="pr-slug-status" data-witip="Verificando ruta disponible..." data-wtipo="top">
+              <i class="fa-solid fa-circle-check"></i>
+            </span>
+          </div>
+        </div>
+
+        <!-- Portada + Subida Directa WebP R2 -->
+        <div class="pr-f-group">
+          <div class="pr-modal-preview-box">
+            <img id="prModalPreviewImg" src="/imgwii/servicios/psicoterapia-individual.webp" alt="Vista previa portada" class="pr-modal-preview-img" />
+            <div id="prModalPreviewEmpty" class="pr-modal-preview-empty" hidden>
+              <i class="fa-regular fa-image"></i>
+              <span>Sin imagen previa</span>
+            </div>
+            <div class="pr-preview-actions">
+              <input type="file" id="prInputFilePortada" accept="image/*" hidden />
+              <button type="button" id="prBtnSubirPortadaR2" class="pr-r2-btn" data-witip="Convertir a WebP y subir a Cloudflare R2" data-wtipo="top">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Subir WebP
+              </button>
+              <a id="prLinkImgPreview" href="/imgwii/servicios/psicoterapia-individual.webp" target="_blank" rel="noopener" class="pr-r2-btn pr-r2-btn-icon" data-witip="Abrir imagen en pestaña nueva" data-wtipo="top">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- URL Portada -->
+        <div class="pr-f-group">
+          <label class="pr-f-label" for="prFormImagen">
+            <i class="fa-solid fa-photo-film pr-c-purple"></i> Imagen Principal
+            <i class="fa-regular fa-circle-question pr-tip-ico" data-witip="Formato recomendado WebP optimizado (/imgwii/... o URL R2)" data-wtipo="top"></i>
+          </label>
+          <input type="text" id="prFormImagen" class="pr-f-input pr-f-input-url" placeholder="/imgwii/servicios/psicoterapia-individual.webp" />
+        </div>
+
+        <!-- Precio S/ y Orden -->
+        <div class="pr-left-grid-2">
+          <div class="pr-f-group">
+            <label class="pr-f-label" for="prFormPrecio"><i class="fa-solid fa-coins pr-c-amber"></i> Precio S/ *</label>
+            <input type="text" inputmode="decimal" id="prFormPrecio" class="pr-f-input" placeholder="85" required />
+          </div>
+          <div class="pr-f-group">
+            <label class="pr-f-label" for="prFormOrden"><i class="fa-solid fa-arrow-up-1-9 pr-c-info"></i> Orden</label>
+            <input type="text" inputmode="numeric" id="prFormOrden" class="pr-f-input" placeholder="1" />
+          </div>
+        </div>
+
+        <!-- Categoría/Tipo & Estilo Badge -->
+        <div class="pr-left-grid-2">
+          <div class="pr-f-group">
+            <label class="pr-f-label" for="prFormTipo"><i class="fa-solid fa-layer-group pr-c-purple"></i> Tipo *</label>
+            <select id="prFormTipo" class="pr-f-input">
+              <option value="psicologia">Especialidad Clínica</option>
+              <option value="taller">Taller Vivencial</option>
+            </select>
+          </div>
+          <div class="pr-f-group">
+            <label class="pr-f-label" for="prFormTagClase"><i class="fa-solid fa-palette pr-c-rose"></i> Estilo Badge</label>
+            <select id="prFormTagClase" class="pr-f-input">
+              <option value="badge-serenidad">Verde Serenidad</option>
+              <option value="badge-vital">Ámbar Vital</option>
+              <option value="badge-calma">Azul Calma</option>
+              <option value="badge-oro">Dorado / Destacado</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Icono FA -->
+        <div class="pr-f-group">
+          <label class="pr-f-label" for="prFormBadgeIcon"><i class="fa-solid fa-icons pr-c-amber"></i> Icono FontAwesome</label>
+          <input type="text" id="prFormBadgeIcon" class="pr-f-input pr-mono" placeholder="fa-solid fa-star" />
+        </div>
+
+        <!-- Switches Estado & Pin -->
+        <div class="pr-switches-box">
+          <label class="pr-switch-row" for="prFormEstado">
+            <div class="pr-switch-copy">
+              <strong><i class="fa-solid fa-eye pr-c-ok"></i> Servicio Activo (Visible)</strong>
+              <small>Se muestra en portada y genera /&#123;slug&#125;</small>
+            </div>
+            <span class="pr-toggle">
+              <input type="checkbox" id="prFormEstado" checked />
+              <span class="pr-toggle-slider"></span>
+            </span>
+          </label>
+
+          <label class="pr-switch-row" for="prFormPin">
+            <div class="pr-switch-copy">
+              <strong><i class="fa-solid fa-thumbtack pr-c-amber"></i> Fijar en Portada (Pin)</strong>
+              <small>Prioriza este servicio al inicio del catálogo</small>
+            </div>
+            <span class="pr-toggle">
+              <input type="checkbox" id="prFormPin" />
+              <span class="pr-toggle-slider"></span>
+            </span>
+          </label>
+        </div>
+
+      </aside>
+
+      <!-- ── COLUMNA DERECHA: 4 SUB-TABS + IDIOMAS + TRADUCTOR GEMINI IA ── -->
+      <section class="pr-split-right">
+
+        <!-- Sub-navegación fija superior -->
+        <div class="pr-right-topbar">
+          <div class="pr-subtabs-nav" id="prSubtabsNav">
+            <button type="button" class="pr-subtab-btn active" data-subtab="inicio">
+              <i class="fa-solid fa-house"></i> Inicio
+            </button>
+            <button type="button" class="pr-subtab-btn" data-subtab="pagina">
+              <i class="fa-solid fa-file-lines"></i> Página
+            </button>
+            <button type="button" class="pr-subtab-btn" data-subtab="galeria">
+              <i class="fa-solid fa-images"></i> Galería <span id="prGaleriaCount" class="pr-tab-badge">0</span>
+            </button>
+            <button type="button" class="pr-subtab-btn" data-subtab="seo">
+              <i class="fa-solid fa-magnifying-glass"></i> SEO
+            </button>
+          </div>
+
+          <div class="pr-lang-actions">
+            <div class="pr-lang-pills" id="prLangPills"></div>
+            <button type="button" class="pr-btn-ai" id="prBtnTraducirIA" data-witip="Traducir todos los campos de Español hacia los otros idiomas con Gemini IA" data-wtipo="top">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Traducir con IA</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Contenedor Scrolleable de Sub-Tabs -->
+        <div class="pr-right-scroll">
+
+          <!-- ▸ SUB-TAB 1: INICIO (TARJETA Y DATOS CLÍNICOS) -->
+          <div class="pr-subtab-pane active" id="prTabInicio" data-subpane="inicio">
+            <div class="pr-right-grid-3">
+              <div class="pr-f-group">
+                <label class="pr-f-label"><i class="fa-solid fa-award pr-c-amber"></i> Tag Superior (<span class="pr-cur-lang">ES</span>)</label>
+                <input type="text" id="prF_badge" class="pr-f-input" placeholder="Más Solicitado" />
+              </div>
+              <div class="pr-f-group">
+                <label class="pr-f-label"><i class="fa-solid fa-location-dot pr-c-rose"></i> Chip Izq Foto (<span class="pr-cur-lang">ES</span>)</label>
+                <input type="text" id="prF_badgeIzq" class="pr-f-input" placeholder="Presencial & Meet" />
+              </div>
+              <div class="pr-f-group">
+                <label class="pr-f-label"><i class="fa-solid fa-shield-halved pr-c-ok"></i> Chip Der Foto (<span class="pr-cur-lang">ES</span>)</label>
+                <input type="text" id="prF_badgeDer" class="pr-f-input" placeholder="C.Ps.P. 49425" />
+              </div>
+            </div>
+
+            <div class="pr-f-group">
+              <label class="pr-f-label"><i class="fa-solid fa-heading pr-c-info"></i> Nombre Comercial en Tarjeta (<span class="pr-cur-lang">ES</span>) *</label>
+              <input type="text" id="prF_nombre" class="pr-f-input" placeholder="Psicoterapia Individual" required />
+            </div>
+
+            <div class="pr-f-group">
+              <label class="pr-f-label"><i class="fa-solid fa-newspaper pr-c-mco"></i> Título Largo H1 (Página de Detalle · <span class="pr-cur-lang">ES</span>)</label>
+              <input type="text" id="prF_tituloLargo" class="pr-f-input" placeholder="Psicoterapia Individual TCC & ACT en Lima y Online..." />
+            </div>
+
+            <div class="pr-f-group">
+              <label class="pr-f-label"><i class="fa-solid fa-align-left pr-c-teal"></i> Resumen Breve en Tarjeta (<span class="pr-cur-lang">ES</span>) *</label>
+              <textarea id="prF_descripcion" class="pr-f-textarea" rows="2" placeholder="Abordaje empático y científico para manejo de ansiedad, estrés y bienestar..."></textarea>
+            </div>
+
+            <div class="pr-right-grid-2">
+              <div class="pr-f-group">
+                <label class="pr-f-label"><i class="fa-regular fa-clock pr-c-amber"></i> Duración / Frecuencia (<span class="pr-cur-lang">ES</span>)</label>
+                <input type="text" id="prF_duracion" class="pr-f-input" placeholder="45 - 60 min" />
+              </div>
+              <div class="pr-f-group">
+                <label class="pr-f-label"><i class="fa-solid fa-video pr-c-info"></i> Modalidad de Atención (<span class="pr-cur-lang">ES</span>)</label>
+                <input type="text" id="prF_modalidad" class="pr-f-input" placeholder="Presencial y Online" />
+              </div>
+              <div class="pr-f-group">
+                <label class="pr-f-label"><i class="fa-solid fa-users pr-c-purple"></i> Dirigido a / Público (<span class="pr-cur-lang">ES</span>)</label>
+                <input type="text" id="prF_publico" class="pr-f-input" placeholder="Adolescentes y Adultos" />
+              </div>
+              <div class="pr-f-group">
+                <label class="pr-f-label"><i class="fa-solid fa-brain pr-c-rose"></i> Enfoque Clínico (<span class="pr-cur-lang">ES</span>)</label>
+                <input type="text" id="prF_enfoque" class="pr-f-input" placeholder="Cognitivo Conductual / ACT" />
+              </div>
+            </div>
+
+            <!-- Lista Dinámica Garantías / ¿Qué incluye? -->
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-solid fa-circle-check pr-c-ok"></i> Lista "¿Qué Incluye?" (<span class="pr-cur-lang">ES</span>)</span>
+                <button type="button" class="pr-add-btn" id="prBtnAddGarantia"><i class="fa-solid fa-plus pr-c-ok"></i> Agregar</button>
+              </div>
+              <div class="pr-dyn-list" id="prListGarantias"></div>
+            </div>
+
+            <!-- Paquetes / Opciones de Sesiones (Opcional, Global) -->
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-solid fa-boxes-packing pr-c-info"></i> Opciones de Sesiones / Packs <span class="pr-tag-global">GLOBAL</span></span>
+                <button type="button" class="pr-add-btn" id="prBtnAddPaquete"><i class="fa-solid fa-plus pr-c-info"></i> Agregar Opción</button>
+              </div>
+              <p class="pr-block-hint">Opcional: permite al paciente elegir entre 1 Sesión o Pack (ej. 4 sesiones con descuento) en la calculadora lateral.</p>
+              <div class="pr-dyn-list" id="prListPaquetes"></div>
+            </div>
+
+            <!-- Horarios Globales -->
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-regular fa-clock pr-c-amber"></i> Horarios de Atención <span class="pr-tag-global">GLOBAL</span></span>
+              </div>
+              <input type="text" id="prFormHorarios" class="pr-f-input pr-mono" placeholder="09:00, 10:30, 12:00, 15:00, 16:30, 18:00" />
+            </div>
+          </div>
+
+          <!-- ▸ SUB-TAB 2: PÁGINA (CONTENIDO CLÍNICO DETALLADO Y SEO) -->
+          <div class="pr-subtab-pane" id="prTabPagina" data-subpane="pagina" hidden>
+            <div class="pr-page-stats-bar" id="prPageStatsBar">
+              <div class="pr-page-metrics">
+                <span class="pr-page-chip is-seo-ok"><i class="fa-solid fa-file-word pr-c-ok"></i> <span id="prStatWords">0 palabras clínicas SEO</span></span>
+                <span class="pr-page-chip"><i class="fa-solid fa-align-left pr-c-info"></i> <span id="prStatParrafos">0 párrafos</span></span>
+                <span class="pr-page-chip"><i class="fa-solid fa-route pr-c-amber"></i> <span id="prStatPasos">0 pasos</span></span>
+                <span class="pr-page-chip"><i class="fa-solid fa-circle-question pr-c-purple"></i> <span id="prStatFaqs">0 FAQs</span></span>
+              </div>
+              <button type="button" class="pr-mini-action" id="prBtnJumpSeo"><i class="fa-solid fa-magnifying-glass pr-c-amber"></i> Ver SEO SERP</button>
+            </div>
+
+            <!-- Sobre la Experiencia -->
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-solid fa-heart-pulse pr-c-rose"></i> Sobre la Atención / Contenido Clínico Largo (<span class="pr-cur-lang">ES</span>) <span class="pr-cnt-inline" id="prCntSobre">0</span></span>
+                <button type="button" class="pr-add-btn" id="prBtnAddSobre"><i class="fa-solid fa-plus pr-c-rose"></i> Agregar Párrafo</button>
+              </div>
+              <div class="pr-dyn-list" id="prListSobre"></div>
+            </div>
+
+            <!-- Proceso Terapéutico Paso a Paso -->
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-solid fa-route pr-c-info"></i> Proceso Terapéutico Paso a Paso (<span class="pr-cur-lang">ES</span>) <span class="pr-cnt-inline" id="prCntProceso">0</span></span>
+                <button type="button" class="pr-add-btn" id="prBtnAddProceso"><i class="fa-solid fa-plus pr-c-info"></i> Agregar Paso</button>
+              </div>
+              <div class="pr-dyn-list" id="prListProceso"></div>
+            </div>
+
+            <!-- No Incluye / Alcance Ético -->
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-solid fa-circle-exclamation pr-c-amber"></i> ¿Qué No Incluye / Alcance Ético? (<span class="pr-cur-lang">ES</span>) <span class="pr-cnt-inline" id="prCntNoIncluye">0</span></span>
+                <button type="button" class="pr-add-btn" id="prBtnAddNoIncluye"><i class="fa-solid fa-plus pr-c-amber"></i> Agregar</button>
+              </div>
+              <div class="pr-dyn-list" id="prListNoIncluye"></div>
+            </div>
+
+            <!-- Preguntas Frecuentes -->
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-solid fa-circle-question pr-c-purple"></i> Preguntas Frecuentes / FAQ Schema (<span class="pr-cur-lang">ES</span>) <span class="pr-cnt-inline" id="prCntFaqs">0</span></span>
+                <button type="button" class="pr-add-btn" id="prBtnAddFaq"><i class="fa-solid fa-plus pr-c-purple"></i> Agregar FAQ</button>
+              </div>
+              <div class="pr-dyn-list" id="prListFaqs"></div>
+            </div>
+          </div>
+
+          <!-- ▸ SUB-TAB 3: GALERÍA R2 & LIGHTBOX -->
+          <div class="pr-subtab-pane" id="prTabGaleria" data-subpane="galeria" hidden>
+            <div class="pr-block-card">
+              <div class="pr-block-head">
+                <span class="pr-block-title"><i class="fa-solid fa-images pr-c-purple"></i> Galería del Servicio (WebP & Lightbox)</span>
+                <div class="pr-gal-toolbar">
+                  <input type="file" id="prInputFileGaleria" accept="image/*" multiple hidden />
+                  <button type="button" class="pr-add-btn pr-add-btn-primary" id="prBtnSubirGaleriaR2">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Subir Fotos a R2
+                  </button>
+                  <button type="button" class="pr-add-btn" id="prBtnAddGaleriaRow">
+                    <i class="fa-solid fa-plus pr-c-purple"></i> Agregar URL
+                  </button>
+                </div>
+              </div>
+              <p class="pr-block-hint">Las fotos se convierten automáticamente a WebP optimizado antes de subirse a Cloudflare R2. La primera foto aparece en el visor principal junto a la portada.</p>
+              <div class="pr-dyn-list" id="prListGaleria"></div>
+            </div>
+          </div>
+
+          <!-- ▸ SUB-TAB 4: SEO & VISTA PREVIA SERP -->
+          <div class="pr-subtab-pane" id="prTabSeo" data-subpane="seo" hidden>
+            <div class="pr-f-group">
+              <div class="pr-label-row">
+                <label class="pr-f-label"><i class="fa-solid fa-tag pr-c-info"></i> Meta Title SEO (<span class="pr-cur-lang">ES</span>)</label>
+                <span class="pr-cnt-pill" id="prSeoTituloCnt">0/65</span>
+              </div>
+              <input type="text" id="prF_seoTitulo" class="pr-f-input" maxlength="90" placeholder="Psicoterapia Individual en Lima y Online | Consultorio América" />
+            </div>
+
+            <div class="pr-f-group">
+              <div class="pr-label-row">
+                <label class="pr-f-label"><i class="fa-solid fa-align-left pr-c-teal"></i> Meta Description SEO (<span class="pr-cur-lang">ES</span>)</label>
+                <span class="pr-cnt-pill" id="prSeoDescCnt">0/160</span>
+              </div>
+              <textarea id="prF_seoDesc" class="pr-f-textarea" rows="3" maxlength="220" placeholder="Terapia psicológica presencial y online con la Lic. Sofía Reynaga (C.Ps.P. 49425)..."></textarea>
+            </div>
+
+            <div class="pr-f-group">
+              <label class="pr-f-label"><i class="fa-solid fa-key pr-c-amber"></i> Keywords SEO (<span class="pr-cur-lang">ES</span>)</label>
+              <input type="text" id="prF_seoKw" class="pr-f-input" placeholder="psicoterapia individual lima, psicologo ansiedad, terapia online peru" />
+            </div>
+
+            <!-- Live Google SERP Preview -->
+            <div class="pr-serp-card">
+              <span class="pr-serp-badge"><i class="fa-brands fa-google pr-c-ok"></i> Vista Previa en Google (<span class="pr-cur-lang">ES</span>)</span>
+              <div class="pr-serp-url" id="prSerpUrl">consultorioamerica.com › psicoterapia-individual</div>
+              <div class="pr-serp-title" id="prSerpTitle">Psicoterapia Individual en Lima y Online | Consultorio América</div>
+              <div class="pr-serp-desc" id="prSerpDesc">Abordaje empático y científico para manejo de ansiedad, estrés y autoestima...</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </form>
+
+    <!-- Pie de Modal Fijo -->
+    <div class="pr-modal-footer">
+      <div class="pr-modal-footer-info">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <span>Sincronizado con Cloudflare D1 Edge (0ms) &amp; Smart Deploy SEO</span>
+      </div>
+      <div class="pr-modal-footer-actions">
+        <button type="button" class="ps-btn ps-btn-secondary modal-close-btn" id="prBtnCancelarModal" data-modal-close>Cancelar</button>
+        <button type="submit" form="prFormProducto" class="ps-btn ps-btn-primary" id="prBtnGuardarModal">
+          <i class="fa-solid fa-floppy-disk"></i> Guardar en Catálogo
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>

@@ -266,7 +266,7 @@ export function inicializarModuloGaleria() {
 
     if (editStorageBadge) {
       editStorageBadge.innerHTML = esNube
-        ? '<i class="fa-solid fa-cloud"></i> Cloudflare R2 & Firestore'
+        ? '<i class="fa-solid fa-cloud"></i> Cloudflare R2 & D1'
         : '<i class="fa-solid fa-hard-drive"></i> Recurso Local (Semilla)';
       editStorageBadge.className = `gl-edit-storage-badge ${esNube ? 'is-cloud' : 'is-local'}`;
     }

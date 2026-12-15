@@ -154,14 +154,14 @@ export function getMeta(ruta = '/', idioma = DEFAULT_LANG) {
   };
 }
 
-export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG) {
+export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG, override = {}) {
   const urlBase = getOriginBase();
   const idiomaMeta = getIdiomaMeta(idioma);
   const esHome = ruta === '/' || ruta === buildRuta('/', idioma);
   const metaActual = getMeta(ruta, idioma);
   const canonical = `${urlBase}${ruta}`;
-  const title = metaActual.title || datosNegocio.nombre;
-  const description = metaActual.description || datosNegocio.bio;
+  const title = override?.title || metaActual.title || datosNegocio.nombre;
+  const description = override?.description || metaActual.description || datosNegocio.bio;
   const schemaData = datosNegocio.seo?.schema || {};
 
   const preciosServicios = (datosNegocio.servicios || []).map((s) => Number(s.precioPEN ?? s.precio ?? 0)).filter((p) => !isNaN(p) && p > 0);
@@ -283,4 +283,102 @@ export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG) {
   };
 }
 
-export default { seo, SEO_IMAGEN, SEO_INICIO, getMeta, getJsonLd };
+export function buildServicioSeo(srvRaw = {}, idioma = DEFAULT_LANG) {
+  const lang = String(idioma || DEFAULT_LANG).toLowerCase();
+  const urlBase = getOriginBase();
+  const srv = srvRaw || {};
+  const slug = String(srv.slug || srv.id || '').trim();
+  const rutaSrv = buildRuta(`/${slug}`, lang);
+  const canonical = `${urlBase}${rutaSrv}`;
+
+  const seoMap = srv.seo?.[lang] || srv.seo?.es || {};
+  const titulo = seoMap.titulo || srv.tituloLargo || srv.nombre || datosNegocio.nombre;
+  const descripcion = seoMap.descripcion || srv.descripcion || datosNegocio.bio;
+  const keywords = seoMap.keywords || '';
+
+  const imgList = [
+    resolverImagenUrl(srv.imagen, urlBase),
+    ...(Array.isArray(srv.galeria) ? srv.galeria.map((g) => resolverImagenUrl(g?.src, urlBase)) : [])
+  ].filter(Boolean);
+  const ogImage = imgList[0] || resolverImagenUrl(SEO_IMAGEN.url, urlBase);
+
+  const esTaller = srv.tipo === 'taller';
+  const mainNode = {
+    '@type': esTaller ? 'Course' : ['Service', 'MedicalTherapy'],
+    '@id': `${canonical}#service`,
+    name: titulo,
+    description: descripcion,
+    url: canonical,
+    image: imgList,
+    provider: { '@id': `${urlBase}/#clinic` },
+    ...(esTaller
+      ? {
+          hasCourseInstance: {
+            '@type': 'CourseInstance',
+            courseMode: ['onsite', 'online'],
+            instructor: { '@id': `${urlBase}/#psychologist` }
+          }
+        }
+      : {
+          serviceType: srv.enfoque || srv.nombre || 'Psychological Therapy',
+          areaServed: [
+            { '@type': 'City', name: 'Lima' },
+            { '@type': 'Country', name: 'Peru' }
+          ]
+        }),
+    offers: {
+      '@type': 'Offer',
+      url: canonical,
+      priceCurrency: 'PEN',
+      price: Number(srv.precioPEN ?? 85).toFixed(2),
+      availability: 'https://schema.org/InStock',
+      seller: { '@id': `${urlBase}/#clinic` }
+    }
+  };
+
+  if (Number(srv.rating) > 0 && Number(srv.resenasQ) > 0) {
+    mainNode.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: String(srv.rating),
+      reviewCount: String(srv.resenasQ),
+      bestRating: '5',
+      worstRating: '1'
+    };
+  }
+
+  const graph = [
+    mainNode,
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${canonical}#breadcrumb`,
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: lang === 'en' ? 'Home' : 'Inicio', item: `${urlBase}${buildRuta('/', lang)}` },
+        { '@type': 'ListItem', position: 2, name: srv.nombre || titulo, item: canonical }
+      ]
+    }
+  ];
+
+  if (Array.isArray(srv.faqs) && srv.faqs.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonical}#faqpage`,
+      mainEntity: srv.faqs
+        .filter((f) => f?.q && f?.a)
+        .map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a }
+        }))
+    });
+  }
+
+  return {
+    title: `${titulo} · ${datosNegocio.nombre || 'Consultorio Psicológico América'}`,
+    description: descripcion,
+    keywords,
+    ogImage,
+    jsonLd: { '@context': 'https://schema.org', '@graph': graph }
+  };
+}
+
+export default { seo, SEO_IMAGEN, SEO_INICIO, getMeta, getJsonLd, buildServicioSeo };

@@ -1,6 +1,6 @@
 // src/semillas/tablas/servicios.js
-// Tabla: servicios (100% camelCase, 24 columnas, servicioId desde 50001+, solo estado 'publicado'|'borrador')
-import { toPipe, fromPipe, pickLang, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, detectarIdiomas, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
+// Tabla: servicios (100% camelCase, 38 columnas limpias sin *Json, servicioId desde 50001+, solo estado 'publicado'|'borrador')
+import { toPipe, fromPipe, safeJson, pickJsonCol, pickLang, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, detectarIdiomas, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
 
 export const BASE_SERVICIO_ID = 50001;
 
@@ -42,7 +42,21 @@ export const TABLA_SERVICIOS = {
     publicado: "TEXT DEFAULT ''",
     userId: "TEXT DEFAULT ''",
     creado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
-    actualizado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
+    actualizado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    badgeIcon: "TEXT DEFAULT 'fa-solid fa-star'",
+    galeria: "TEXT NOT NULL DEFAULT '[]'",
+    horarios: "TEXT NOT NULL DEFAULT '[]'",
+    paquetes: "TEXT NOT NULL DEFAULT '[]'",
+    rating: "REAL NOT NULL DEFAULT 5.0",
+    resenasQ: "INTEGER NOT NULL DEFAULT 0",
+    tituloLargo: "TEXT DEFAULT ''",
+    badgeIzq: "TEXT DEFAULT ''",
+    badgeDer: "TEXT DEFAULT ''",
+    sobre: "TEXT NOT NULL DEFAULT '[]'",
+    proceso: "TEXT NOT NULL DEFAULT '[]'",
+    noIncluye: "TEXT DEFAULT ''",
+    faqs: "TEXT NOT NULL DEFAULT '[]'",
+    seo: "TEXT NOT NULL DEFAULT '{}'"
   },
   indices: [
     'CREATE INDEX IF NOT EXISTS idx_servicios_lang ON servicios(lang, estado, orden ASC)',
@@ -51,7 +65,8 @@ export const TABLA_SERVICIOS = {
   ],
   async migrarTabla(db, actuales) {
     if (!actuales.size) return false;
-    const esVieja = actuales.has('precio_pen') || actuales.has('tag_clase') || actuales.has('user_id') || actuales.has('activo');
+    const tieneLegacyJson = ['galeriaJson', 'horariosJson', 'paquetesJson', 'canalesJson', 'sobreJson', 'procesoJson', 'faqsJson', 'seoJson'].some((c) => actuales.has(c));
+    const esVieja = tieneLegacyJson || actuales.has('precio_pen') || actuales.has('tag_clase') || actuales.has('user_id') || actuales.has('activo');
     const ddlRow = !esVieja
       ? await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'servicios' LIMIT 1`).first().catch(() => null)
       : null;
@@ -105,7 +120,21 @@ export const TABLA_SERVICIOS = {
         publicado: String(r.publicado || hoyLocalSlash()).replace(/-/g, '/'),
         userId: cleanUserId(r.userId ?? r.user_id),
         creado: toIsoUtc(r.creado),
-        actualizado: toIsoUtc(r.actualizado)
+        actualizado: toIsoUtc(r.actualizado),
+        badgeIcon: String(r.badgeIcon || 'fa-solid fa-star'),
+        galeria: pickJsonCol(r, 'galeria', 'galeriaJson', '[]'),
+        horarios: pickJsonCol(r, 'horarios', 'horariosJson', '[]'),
+        paquetes: pickJsonCol(r, 'paquetes', 'paquetesJson', '[]'),
+        rating: Number(r.rating ?? 5.0),
+        resenasQ: Number(r.resenasQ ?? 0),
+        tituloLargo: String(r.tituloLargo || ''),
+        badgeIzq: String(r.badgeIzq || ''),
+        badgeDer: String(r.badgeDer || ''),
+        sobre: pickJsonCol(r, 'sobre', 'sobreJson', '[]'),
+        proceso: pickJsonCol(r, 'proceso', 'procesoJson', '[]'),
+        noIncluye: String(r.noIncluye || ''),
+        faqs: pickJsonCol(r, 'faqs', 'faqsJson', '[]'),
+        seo: pickJsonCol(r, 'seo', 'seoJson', '{}')
       });
     }
     await batchUpsertFilas(db, 'servicios', 'id', filasMigrar);
@@ -139,7 +168,21 @@ export function filaServicioADto(r) {
     publicado: (r.publicado || '').replace(/-/g, '/'),
     userId: cleanUserId(r.userId),
     creado: r.creado ? toIsoUtc(r.creado) : '',
-    actualizado: r.actualizado ? toIsoUtc(r.actualizado) : ''
+    actualizado: r.actualizado ? toIsoUtc(r.actualizado) : '',
+    badgeIcon: r.badgeIcon || 'fa-solid fa-star',
+    galeria: safeJson(r.galeria, []),
+    horarios: safeJson(r.horarios, []),
+    paquetes: safeJson(r.paquetes, []),
+    rating: Number(r.rating ?? 5.0),
+    resenasQ: Number(r.resenasQ ?? 0),
+    tituloLargo: r.tituloLargo || '',
+    badgeIzq: r.badgeIzq || '',
+    badgeDer: r.badgeDer || '',
+    sobreExperiencia: safeJson(r.sobre, []),
+    proceso: safeJson(r.proceso, []),
+    noIncluye: fromPipe(r.noIncluye),
+    faqs: safeJson(r.faqs, []),
+    seo: safeJson(r.seo, {})
   };
 }
 
@@ -160,6 +203,7 @@ export function armarServiciosDesdeFilas(rows = []) {
     const estado = normalizarEstadoServicio(esRow.estado, esRow.activo);
     const mapOf = (col) => Object.fromEntries(lista.map((x) => [x.lang, x[col] || esRow[col] || '']));
     const pipeMapOf = (col) => Object.fromEntries(lista.map((x) => [x.lang, fromPipe(x[col] || esRow[col] || '')]));
+    const jsonMapOf = (col, fb) => Object.fromEntries(lista.map((x) => [x.lang, safeJson(x[col] || esRow[col], fb)]));
     const uuids = Object.fromEntries(lista.map((x) => [x.lang, x.id]));
     const precio = Number(esRow.precioPEN ?? esRow.precio_pen ?? 85);
 
@@ -183,8 +227,22 @@ export function armarServiciosDesdeFilas(rows = []) {
       modalidad: mapOf('modalidad'),
       badge: mapOf('badge'),
       tagClase: esRow.tagClase || esRow.tag_clase || 'badge-serenidad',
+      badgeIcon: esRow.badgeIcon || 'fa-solid fa-star',
       garantias: pipeMapOf('garantias'),
       imagen: esRow.imagen || '/imgwii/servicios/psicoterapia-individual.webp',
+      galeria: safeJson(esRow.galeria, []),
+      horarios: safeJson(esRow.horarios, []),
+      paquetes: safeJson(esRow.paquetes, []),
+      rating: Number(esRow.rating ?? 5.0),
+      resenasQ: Number(esRow.resenasQ ?? 0),
+      tituloLargo: mapOf('tituloLargo'),
+      badgeIzq: mapOf('badgeIzq'),
+      badgeDer: mapOf('badgeDer'),
+      sobreExperiencia: jsonMapOf('sobre', []),
+      proceso: jsonMapOf('proceso', []),
+      noIncluye: pipeMapOf('noIncluye'),
+      faqs: jsonMapOf('faqs', []),
+      seo: jsonMapOf('seo', {}),
       publicado: (esRow.publicado || '').replace(/-/g, '/'),
       userId: cleanUserId(esRow.userId),
       creado: esRow.creado ? toIsoUtc(esRow.creado) : '',
@@ -246,6 +304,9 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
       const gar = item.garantias && typeof item.garantias === 'object' && !Array.isArray(item.garantias)
         ? (item.garantias[lang] || item.garantias.es || [])
         : (item.garantias || []);
+      const noInc = item.noIncluye && typeof item.noIncluye === 'object' && !Array.isArray(item.noIncluye)
+        ? (item.noIncluye[lang] || item.noIncluye.es || [])
+        : (item.noIncluye || []);
 
       const hit = porClave.get(`s:${slug}|${lang}`) || porClave.get(`l:${langId}|${lang}`);
       const rowId = uuids[lang] || (esUuid(item.uid) && lang === 'es' ? item.uid : (esUuid(item.id) && langs.length === 1 ? item.id : '')) || hit?.id || crypto.randomUUID();
@@ -271,8 +332,28 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
         modalidad: String(pickLang(item.modalidad, lang, '') || ''),
         badge: String(pickLang(item.badge, lang, '') || ''),
         tagClase: String(item.tagClase || 'badge-serenidad'),
+        badgeIcon: String(item.badgeIcon || 'fa-solid fa-star'),
         garantias: toPipe(gar),
         imagen: String(item.imagen || '/imgwii/servicios/psicoterapia-individual.webp'),
+        galeria: JSON.stringify(Array.isArray(item.galeria) ? item.galeria : []),
+        horarios: JSON.stringify(Array.isArray(item.horarios) ? item.horarios : []),
+        paquetes: JSON.stringify(Array.isArray(item.paquetes) ? item.paquetes : []),
+        rating: Number(item.rating ?? 5.0),
+        resenasQ: Number(item.resenasQ ?? 0),
+        tituloLargo: String(pickLang(item.tituloLargo, lang, '') || pickLang(item.tituloLargo, 'es', '')),
+        badgeIzq: String(pickLang(item.badgeIzq, lang, '')),
+        badgeDer: String(pickLang(item.badgeDer, lang, '')),
+        sobre: JSON.stringify(pickLang(item.sobreExperiencia, lang, []) || []),
+        proceso: JSON.stringify(pickLang(item.proceso, lang, []) || []),
+        noIncluye: toPipe(noInc),
+        faqs: JSON.stringify(pickLang(item.faqs, lang, []) || []),
+        seo: JSON.stringify(
+          item.seo?.[lang] || (item.seo?.titulo ? {
+            titulo: pickLang(item.seo.titulo, lang, ''),
+            descripcion: pickLang(item.seo.descripcion, lang, ''),
+            keywords: pickLang(item.seo.keywords, lang, '')
+          } : {})
+        ),
         publicado: publicadoFmt,
         userId: ownerId,
         creado: creadoIso,

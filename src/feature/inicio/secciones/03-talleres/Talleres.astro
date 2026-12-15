@@ -2,8 +2,9 @@
 // src/feature/inicio/secciones/02b-talleres/Talleres.astro
 // 2B. SECCIÓN TALLERES VIVENCIALES Y DESARROLLO (6 TALLERES EN GRILLA 3x2)
 // Consultorio Psicológico América - Lic. Sofía Reynaga
-import { datosNegocio, consultarProductosFirestoreFresco } from '@/negocio.js';
-import { getFeatureLang } from '@idioma';
+import { datosNegocio, consultarServiciosD1 } from '@/negocio.js';
+import { getFeatureLang, buildRuta } from '@idioma';
+import { construirUrlWhatsAppServicio } from '@feature/personal/modulos/productos/dataProductos.js';
 import { imgwii } from '@widev/imgwii.js';
 const locales = import.meta.glob('./idioma/*.json', { eager: true, import: 'default' });
 
@@ -16,8 +17,8 @@ interface Props {
 const { idioma = Astro.props.idioma || Astro.currentLocale || 'es' } = Astro.props;
 const t = getFeatureLang(locales, idioma);
 
-// Consulta fresca directa de servicios y talleres (Firestore o Fallback Canónico infoServicios.json)
-const todos = await consultarProductosFirestoreFresco();
+// Consulta fresca directa de servicios y talleres (D1 / Edge Cache con fallback a semillas)
+const todos = await consultarServiciosD1();
 const talleresActivos = todos.filter((p: any) => p.tipo === 'taller' && (p.estado ? p.estado === 'publicado' : p.activo !== false));
 const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 ---
@@ -70,10 +71,22 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
           const guaranteeHeader = t.garantia_titulo.toUpperCase();
           const precioActual = p.precioPEN || p.precio || 50;
 
+          const slugRuta = p.slug || p.id;
+          const detalleUrl = buildRuta(`/${slugRuta}`, idioma);
+          const aj = datosNegocio?.serviciosAjustes || {};
+          const ajLang = aj.idiomas?.[idioma] || aj.idiomas?.es || {};
+          const mostrarDet = aj.mostrarVerDetalle !== false;
+          const btnDetTexto = ajLang.btnVerDetalle || (idioma === 'en' ? 'View details' : 'Ver detalle');
+
           const btnTexto = t.btn_ws_taller;
-          const templateMsg = t.ws_msg_taller;
-          const wsText = templateMsg.replace('{taller}', nombre);
-          const wsLink = `https://wa.me/${whatsappNumero}?text=${encodeURIComponent(wsText)}`;
+          const wsLink = construirUrlWhatsAppServicio({
+            servicio: nombre,
+            precioTxt: `S/ ${precioActual}`,
+            esDetalle: false,
+            lang: idioma,
+            ajustes: aj,
+            telefono: whatsappNumero
+          });
 
           const captionPrecio = esVocacional ? t.inversion_completa : t.inversion_caption;
 
@@ -95,16 +108,17 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
                 <!-- Imagen Fotográfica del Taller con Pastilla de Duración -->
                 <div class="taller-img-box">
-                  <img 
-                    src={imgwii.svg}
-                    data-src={p.imagen || '/imgwii/talleres/taller-habilidades-sociales.webp'} 
-                    alt={nombre} 
-                    class="taller-img wi_skeleton" 
- 
-                    decoding="async" 
-                    width="360" 
-                    height="201" 
-                  />
+                  <a href={detalleUrl} class="taller-media-link" aria-label={nombre}>
+                    <img 
+                      src={imgwii.svg}
+                      data-src={p.imagen || '/imgwii/talleres/taller-habilidades-sociales.webp'} 
+                      alt={nombre} 
+                      class="taller-img wi_skeleton" 
+                      decoding="async" 
+                      width="360" 
+                      height="201" 
+                    />
+                  </a>
                   <div class="taller-duracion-pill">
                     <i class="fa-solid fa-clock"></i>
                     <span>{duracion}</span>
@@ -112,7 +126,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                 </div>
 
                 <!-- Título Oficial del Taller -->
-                <h3 class="taller-title">{nombre}</h3>
+                <h3 class="taller-title"><a href={detalleUrl} class="taller-title-link">{nombre}</a></h3>
 
                 <!-- Descripción Pedagógica y Vivencial -->
                 {descripcion && (
@@ -169,6 +183,12 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
                 <!-- Botón de Acción Directo por WhatsApp -->
                 <div class="taller-actions">
+                  {mostrarDet && (
+                    <a href={detalleUrl} class="btn-taller-det" title={`${btnDetTexto}: ${nombre}`}>
+                      <i class="fa-solid fa-eye"></i>
+                      <span>{btnDetTexto}</span>
+                    </a>
+                  )}
                   <a 
                     href={wsLink} 
                     target="_blank" 
@@ -177,7 +197,7 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
                     title={btnTexto}
                   >
                     <i class="fa-brands fa-whatsapp"></i>
-                    <span>{btnTexto}</span>
+                    <span>{mostrarDet ? 'WhatsApp' : btnTexto}</span>
                   </a>
                 </div>
               </div>

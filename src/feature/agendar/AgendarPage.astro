@@ -384,9 +384,38 @@ const t = {
 
     // ?servicio= preselect
     try {
-      const qSrv = new URLSearchParams(window.location.search).get('servicio');
+      const qs = new URLSearchParams(window.location.search);
+      const qSrv = qs.get('servicio');
       if (qSrv && srvSelect?.querySelector(`option[value="${CSS.escape(qSrv)}"]`)) {
         srvSelect.value = qSrv;
+      }
+      const qMod = (qs.get('modalidad') || '').toLowerCase();
+      if (qMod === 'presencial' || qMod === 'virtual') {
+        const modBtns = Array.from(shell.querySelectorAll('.citas-mod-btn'));
+        const targetBtn = modBtns.find((b: any) =>
+          qMod === 'presencial'
+            ? String(b.dataset.modVal || '').toLowerCase().includes('presencial')
+            : String(b.dataset.modVal || '').toLowerCase().includes('virtual')
+        ) as HTMLElement | undefined;
+        if (targetBtn) {
+          modBtns.forEach((b) => b.classList.remove('is-selected'));
+          targetBtn.classList.add('is-selected');
+          if (modInp) modInp.value = targetBtn.dataset.modVal || 'Virtual Vía Google Meet';
+        }
+      }
+      const qFecha = qs.get('fecha');
+      if (qFecha && fechaInp && /^\d{4}-\d{2}-\d{2}$/.test(qFecha) && qFecha >= (fechaInp.min || '')) {
+        fechaInp.value = qFecha;
+        shell.querySelectorAll('[data-quick-date]').forEach((b: any) =>
+          b.classList.toggle('is-active', b.dataset.quickDate === qFecha)
+        );
+      }
+      const qHora = qs.get('hora');
+      if (qHora && horaInp && /^\d{2}:\d{2}/.test(qHora)) {
+        horaInp.value = qHora.slice(0, 5);
+        shell.querySelectorAll('.citas-hour-btn').forEach((b: any) =>
+          b.classList.toggle('is-selected', b.dataset.hour === horaInp.value)
+        );
       }
     } catch {}
 

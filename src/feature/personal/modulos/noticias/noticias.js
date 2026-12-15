@@ -2,7 +2,7 @@
 // 🎯 Controlador Admin de Noticias y Campañas (Likes + Fechas Locales PC + Delegación en Panel 0 Fugas + Gemini IA)
 import {
   obtenerNoticias,
-  sincronizarNoticiasFirestore,
+  sincronizarNoticiasD1,
   crearNoticia,
   actualizarNoticia,
   eliminarNoticia,
@@ -319,7 +319,7 @@ Campos ES:
     renderizarListaAdmin(listaInicial);
     refrescarGaleriaPicker(listaInicial);
   }
-  sincronizarNoticiasFirestore().then((act) => {
+  sincronizarNoticiasD1().then((act) => {
     if (Array.isArray(act) && act.length) {
       renderizarListaAdmin(act);
       refrescarGaleriaPicker(act);

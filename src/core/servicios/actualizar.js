@@ -5,8 +5,16 @@ import { Notificacion } from '@widev/mensajes.js';
 import { obtenerHeadersGestor } from '@servicios/firebase.js';
 import actualizarCss from './actualizar.css?inline';
 
-const RECURSO_MAP = { negocio: 'negocio', productos: 'servicios', servicios: 'servicios', blogs: 'blogs', noticias: 'noticias', galeria: 'galeria' };
-const RECURSOS_SEO = new Set(['negocio', 'servicios', 'blogs', 'noticias']);
+const RECURSO_MAP = {
+  negocio: 'negocio',
+  productos: 'servicios',
+  servicios: 'servicios',
+  'servicios-ajustes': 'servicios-ajustes',
+  blogs: 'blogs',
+  noticias: 'noticias',
+  galeria: 'galeria'
+};
+const RECURSOS_SEO = new Set(['negocio', 'servicios', 'servicios-ajustes', 'blogs', 'noticias']);
 const COOLDOWN_MS = 30_000, AUTO_DEPLOY_MS = 300_000, COMPILAR_MS = 45_000, DOCK_KEY = 'wi_smart_dock';
 
 let _timer = null, _desplegando = false;
@@ -223,6 +231,10 @@ function emitirVistaCero({ modulo, storageKey, evento, paraCache, redeploy }) {
     if (storageKey) {
       savels(storageKey, paraCache);
       if (modulo === 'productos' || modulo === 'servicios') savels('wi_servicios', paraCache);
+      if (modulo === 'servicios-ajustes') {
+        const neg = getls('wi_negocio');
+        if (neg && typeof neg === 'object') savels('wi_negocio', { ...neg, serviciosAjustes: paraCache });
+      }
     }
     limpiarThrottlesSync();
     savels('wi_force_fresh_boot', 1, 0.05);

@@ -201,6 +201,3 @@ export async function sincronizarNegocioD1() {
   }
   return normalizarConfig(obtenerSemillaLocal());
 }
-
-export const sincronizarDesdeFirestore = sincronizarNegocioD1;
-export const consultarNegocioDesdeFirestore = sincronizarNegocioD1;

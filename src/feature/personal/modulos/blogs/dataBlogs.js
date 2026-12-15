@@ -5,7 +5,7 @@ import { ahoraUtc, toIsoUtc, hoySlash } from '@widev/fecha.js';
 import blogsSemilla from '@semillas/blogs.js';
 import { slugify, countWords } from '../../../blogs/lib/procesarmd.js';
 import { actualizarCentral, eliminarCentral } from '@core/servicios/actualizar.js';
-import { datosNegocio, resolverUrlCompleta, arrayizarBlogs, cleanUid, STORAGE_KEY_BLOGS } from '@/negocio.js';
+import { datosNegocio, resolverUrlCompleta, arrayizarBlogs, cleanUid, STORAGE_KEY_BLOGS, STORAGE_KEY_PRODUCTOS } from '@/negocio.js';
 
 export { resolverUrlCompleta, arrayizarBlogs };
 
@@ -291,3 +291,41 @@ export const obtenerPostsOpuestos = (langActual = 'es') =>
 
 export const exportarBlogsMap = () =>
   Object.fromEntries(obtenerBlogs().map((b) => [b.id, b]));
+
+export function validarSlugBlog(rawSlug = '', lang = 'es', actualUuid = '') {
+  const slug = slugify(rawSlug);
+  if (!slug || slug.length < 2) {
+    return { disponible: false, slug, mensaje: 'Ingresa un slug válido (mín. 2 caracteres).' };
+  }
+  const langNorm = String(lang || 'es').toLowerCase();
+  const actualKey = String(actualUuid || '').trim();
+  const blogs = obtenerBlogs();
+  const hitBlog = blogs.find((b) =>
+    b.slug === slug && (b.lang || 'es').toLowerCase() === langNorm && b.id !== actualKey && b.postId !== actualKey
+  );
+  if (hitBlog) {
+    return {
+      disponible: false,
+      slug,
+      colision: 'blog',
+      mensaje: `Ya existe un artículo [${langNorm.toUpperCase()}] con "/${slug}" (#${hitBlog.postId || hitBlog.id}).`
+    };
+  }
+  let servicios = [];
+  try {
+    const lsSrv = getls(STORAGE_KEY_PRODUCTOS);
+    servicios = Array.isArray(lsSrv) && lsSrv.length ? lsSrv : (Array.isArray(datosNegocio?.productos) ? datosNegocio.productos : []);
+  } catch {}
+  const hitSrv = servicios.find((s) => String(s?.slug || s?.id || '').trim().toLowerCase() === slug);
+  if (hitSrv) {
+    const nom = typeof hitSrv.nombre === 'object' ? (hitSrv.nombre[langNorm] || hitSrv.nombre.es || hitSrv.slug) : hitSrv.nombre;
+    return {
+      disponible: false,
+      slug,
+      colision: 'servicio',
+      mensaje: `Colisión con servicio: "${nom || slug}" (#${hitSrv.servicioId || hitSrv.id}).`
+    };
+  }
+  const prefijo = langNorm === 'es' ? '' : `/${langNorm}`;
+  return { disponible: true, slug, mensaje: `Disponible: ${prefijo}/${slug}/` };
+}

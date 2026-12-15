@@ -38,7 +38,7 @@ const { esActivo = false } = Astro.props;
     </div>
 
     <div class="gl-toolbar-right">
-      <button type="button" class="gl-btn-sync" id="btnGlSync" title="Sincronizar galería con Cloudflare R2 y Firestore">
+      <button type="button" class="gl-btn-sync" id="btnGlSync" title="Sincronizar galería con Cloudflare R2 y D1">
         <i class="fa-solid fa-arrows-rotate"></i> Sincronizar
       </button>
       <span class="gl-stats-badge" id="glStatsBadge">Galería Multimedia</span>
@@ -95,7 +95,7 @@ const { esActivo = false } = Astro.props;
             </div>
             <div class="gl-edit-stage-footer">
               <span class="gl-edit-storage-badge is-cloud" id="glUploadStorageBadge">
-                <i class="fa-solid fa-cloud"></i> Listo para Cloudflare R2 & Firestore
+                <i class="fa-solid fa-cloud"></i> Listo para Cloudflare R2 & D1
               </span>
               <span class="gl-edit-meta-pill" id="glUploadPeso">-- KB · Original</span>
               <span class="gl-edit-meta-pill" id="glUploadDimensiones">-- x -- px</span>
@@ -146,7 +146,7 @@ const { esActivo = false } = Astro.props;
               </div>
               <div class="gl-edit-audit-item">
                 <span class="gl-audit-label"><i class="fa-solid fa-database"></i> Metadatos:</span>
-                <span class="gl-audit-value">Firestore Database</span>
+                <span class="gl-audit-value">Cloudflare D1</span>
               </div>
               <div class="gl-edit-audit-item">
                 <span class="gl-audit-label"><i class="fa-solid fa-bolt"></i> Rendimiento:</span>
@@ -189,7 +189,7 @@ const { esActivo = false } = Astro.props;
           </div>
           <div class="gl-edit-stage-footer">
             <span class="gl-edit-storage-badge" id="glEditStorageBadge">
-              <i class="fa-solid fa-cloud"></i> Cloudflare R2 & Firestore
+              <i class="fa-solid fa-cloud"></i> Cloudflare R2 & D1
             </span>
             <span class="gl-edit-meta-pill" id="glEditPeso">38 KB · WebP</span>
             <span class="gl-edit-meta-pill" id="glEditDimensiones">800x1000</span>

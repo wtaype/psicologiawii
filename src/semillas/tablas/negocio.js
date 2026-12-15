@@ -1,19 +1,8 @@
 // src/semillas/tablas/negocio.js
-// Tabla: negocio (24 columnas escalables · N-idiomas / N-sedes / N-redes · 100% camelCase · ISO-8601 UTC)
-import { toPipe, fromPipe, pickLang, ahoraUtc, toIsoUtc, cleanUserId, detectarIdiomas, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
+// Tabla: negocio (25 columnas escalables limpias sin *JSON · N-idiomas / N-sedes / N-redes · 100% camelCase · ISO-8601 UTC)
+import { toPipe, fromPipe, safeJson, pickJsonCol, pickLang, ahoraUtc, toIsoUtc, cleanUserId, detectarIdiomas, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
 
 const esUuid = (v = '') => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(v || '').trim());
-
-const safeJson = (raw, fallback) => {
-  if (raw && typeof raw === 'object') return raw;
-  if (typeof raw !== 'string' || !raw.trim()) return fallback;
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-};
 
 const SEDE_ONLINE_DEF = {
   es: { dir: 'Sesión Virtual HD vía Google Meet o Microsoft Teams', ref: 'Enlace privado y confidencial enviado tras confirmación de cita' },
@@ -36,15 +25,16 @@ export const TABLA_NEGOCIO = {
     grado: "TEXT DEFAULT ''",
     enfoques: "TEXT DEFAULT ''",
     bio: "TEXT DEFAULT ''",
-    mediaJSON: "TEXT NOT NULL DEFAULT '{}'",
-    contactoJSON: "TEXT NOT NULL DEFAULT '{}'",
-    horariosJSON: "TEXT NOT NULL DEFAULT '{}'",
-    heroJSON: "TEXT NOT NULL DEFAULT '{}'",
-    metricasJSON: "TEXT NOT NULL DEFAULT '{}'",
-    sedesJSON: "TEXT NOT NULL DEFAULT '[]'",
-    redesJSON: "TEXT NOT NULL DEFAULT '{}'",
-    zonasJSON: "TEXT NOT NULL DEFAULT '[]'",
-    seoJSON: "TEXT NOT NULL DEFAULT '{}'",
+    media: "TEXT NOT NULL DEFAULT '{}'",
+    contacto: "TEXT NOT NULL DEFAULT '{}'",
+    horarios: "TEXT NOT NULL DEFAULT '{}'",
+    hero: "TEXT NOT NULL DEFAULT '{}'",
+    metricas: "TEXT NOT NULL DEFAULT '{}'",
+    sedes: "TEXT NOT NULL DEFAULT '[]'",
+    redes: "TEXT NOT NULL DEFAULT '{}'",
+    zonas: "TEXT NOT NULL DEFAULT '[]'",
+    seo: "TEXT NOT NULL DEFAULT '{}'",
+    serviciosAjustes: "TEXT NOT NULL DEFAULT '{}'",
     userId: "TEXT DEFAULT ''",
     creado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
     actualizado: "TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
@@ -55,7 +45,8 @@ export const TABLA_NEGOCIO = {
   ],
   async migrarTabla(db, actuales) {
     if (!actuales.size) return false;
-    const esVieja = !actuales.has('id') || !actuales.has('heroJSON') || actuales.has('heroBadge') || actuales.has('sedeLimaNombre') || actuales.has('nombre_corto');
+    const tieneLegacyJson = ['mediaJSON', 'contactoJSON', 'horariosJSON', 'heroJSON', 'metricasJSON', 'sedesJSON', 'redesJSON', 'zonasJSON', 'seoJSON', 'serviciosAjustesJSON'].some((c) => actuales.has(c));
+    const esVieja = !actuales.has('id') || !actuales.has('hero') || tieneLegacyJson || actuales.has('heroBadge') || actuales.has('sedeLimaNombre') || actuales.has('nombre_corto');
     const ddlRow = !esVieja
       ? await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'negocio' LIMIT 1`).first().catch(() => null)
       : null;
@@ -71,13 +62,30 @@ export const TABLA_NEGOCIO = {
 
     const filasMigrar = filas.filter((r) => r?.lang).map((r) => {
       const lang = String(r.lang || 'es').trim().toLowerCase();
-      if (!esVieja && r.heroJSON) {
+      if (!actuales.has('heroBadge') && !actuales.has('sedeLimaNombre') && !actuales.has('nombre_corto') && (r.hero || r.heroJSON)) {
         return {
-          ...r,
           id: esUuid(r.id) ? r.id : crypto.randomUUID(),
           lang,
           langId: String(r.langId || 'principal'),
           estado: String(r.estado || 'publicado'),
+          nombre: String(r.nombre || ''),
+          nombreCorto: String(r.nombreCorto || ''),
+          especialista: String(r.especialista || 'Lic. Sofia Reynaga Pachas'),
+          colegiatura: String(r.colegiatura || '49425'),
+          titulo: String(r.titulo || ''),
+          grado: String(r.grado || ''),
+          enfoques: String(r.enfoques || ''),
+          bio: String(r.bio || ''),
+          media: pickJsonCol(r, 'media', 'mediaJSON', '{}'),
+          contacto: pickJsonCol(r, 'contacto', 'contactoJSON', '{}'),
+          horarios: pickJsonCol(r, 'horarios', 'horariosJSON', '{}'),
+          hero: pickJsonCol(r, 'hero', 'heroJSON', '{}'),
+          metricas: pickJsonCol(r, 'metricas', 'metricasJSON', '{}'),
+          sedes: pickJsonCol(r, 'sedes', 'sedesJSON', '[]'),
+          redes: pickJsonCol(r, 'redes', 'redesJSON', '{}'),
+          zonas: pickJsonCol(r, 'zonas', 'zonasJSON', '[]'),
+          seo: pickJsonCol(r, 'seo', 'seoJSON', '{}'),
+          serviciosAjustes: pickJsonCol(r, 'serviciosAjustes', 'serviciosAjustesJSON', '{}'),
           userId: cleanUserId(r.userId ?? r.user_id),
           creado: toIsoUtc(r.creado),
           actualizado: toIsoUtc(r.actualizado)
@@ -130,14 +138,14 @@ export const TABLA_NEGOCIO = {
         grado: String(r.grado || ''),
         enfoques: String(r.enfoques || ''),
         bio: String(r.bio || ''),
-        mediaJSON: JSON.stringify({
+        media: JSON.stringify({
           logo: String(r.logo || '/imgwii/logo.webp'),
           logoFull: String(r.logoFull ?? r.logo_full ?? '/imgwii/logo_full.webp'),
           fotoEspecialista: String(r.fotoEspecialista ?? r.foto_especialista ?? '/imgwii/hero/psicologa-sofia-reynaga.webp'),
           heroImg: String(r.heroImg ?? r.hero_img ?? '/imgwii/hero.webp'),
           lanzamientoFecha: String(r.lanzamientoFecha ?? r.lanzamiento_fecha ?? '2020-03-15')
         }),
-        contactoJSON: JSON.stringify({
+        contacto: JSON.stringify({
           whatsapp: String(r.whatsapp || ''),
           telefono: String(r.telefono || ''),
           email: String(r.email || ''),
@@ -145,11 +153,11 @@ export const TABLA_NEGOCIO = {
           horario: String(r.horario || ''),
           moneda: String(r.moneda || 'PEN')
         }),
-        horariosJSON: JSON.stringify({
+        horarios: JSON.stringify({
           semana: { abre: String(r.horaSemAbre ?? r.hora_sem_abre ?? '08:00'), cierra: String(r.horaSemCierra ?? r.hora_sem_cierra ?? '20:00') },
           sabado: { abre: String(r.horaSabAbre ?? r.hora_sab_abre ?? '08:00'), cierra: String(r.horaSabCierra ?? r.hora_sab_cierra ?? '20:00') }
         }),
-        heroJSON: JSON.stringify({
+        hero: JSON.stringify({
           badge: String(r.heroBadge ?? r.hero_badge ?? ''),
           titulo: String(r.heroTitulo ?? r.hero_titulo ?? ''),
           subtitulo: String(r.heroSubtitulo ?? r.hero_subtitulo ?? ''),
@@ -157,14 +165,14 @@ export const TABLA_NEGOCIO = {
           driverDesc: String(r.driverDesc ?? r.driver_desc ?? ''),
           driverPrecio: Number(r.driverPrecio ?? r.driver_precio ?? 85)
         }),
-        metricasJSON: JSON.stringify({
+        metricas: JSON.stringify({
           years: String(r.metricaYears ?? r.metrica_years ?? '6+'),
           pacientes: String(r.metricaPacientes ?? r.metrica_pacientes ?? '450+'),
           confidencialidad: String(r.metricaConfidencialidad ?? r.metrica_confidencialidad ?? '100%'),
           satisfaccion: String(r.metricaSatisfaccion ?? r.metrica_satisfaccion ?? '98%')
         }),
-        sedesJSON: JSON.stringify(sedes),
-        redesJSON: JSON.stringify({
+        sedes: JSON.stringify(sedes),
+        redes: JSON.stringify({
           whatsapp: r.whatsapp ? `https://wa.me/${String(r.whatsapp).replace(/\D/g, '')}` : '',
           facebook: String(r.facebook || ''),
           instagram: String(r.instagram || ''),
@@ -175,8 +183,8 @@ export const TABLA_NEGOCIO = {
           web: String(r.web || ''),
           orden: []
         }),
-        zonasJSON: '[]',
-        seoJSON: JSON.stringify({
+        zonas: '[]',
+        seo: JSON.stringify({
           titulo: String(r.seoTitulo ?? r.seo_titulo ?? ''),
           descripcion: String(r.seoDesc ?? r.seo_desc ?? ''),
           intencion: String(r.seoIntencion ?? r.seo_intencion ?? ''),
@@ -187,6 +195,7 @@ export const TABLA_NEGOCIO = {
           imagenCaption: String(r.seoImgCaption ?? r.seo_img_caption ?? ''),
           rangoPrecios: String(r.rangoPrecios ?? r.rango_precios ?? 'S/ 55 - S/ 230')
         }),
+        serviciosAjustes: '{}',
         userId: cleanUserId(r.userId ?? r.user_id),
         creado: toIsoUtc(r.creado),
         actualizado: toIsoUtc(r.actualizado)
@@ -201,15 +210,16 @@ export const TABLA_NEGOCIO = {
 function parsearFilaNegocio(r = {}) {
   return {
     ...r,
-    media: safeJson(r.mediaJSON, {}),
-    contacto: safeJson(r.contactoJSON, {}),
-    horarios: safeJson(r.horariosJSON, {}),
-    hero: safeJson(r.heroJSON, {}),
-    metricas: safeJson(r.metricasJSON, {}),
-    sedes: safeJson(r.sedesJSON, []),
-    redes: safeJson(r.redesJSON, {}),
-    zonas: safeJson(r.zonasJSON, []),
-    seo: safeJson(r.seoJSON, {})
+    media: safeJson(r.media, {}),
+    contacto: safeJson(r.contacto, {}),
+    horarios: safeJson(r.horarios, {}),
+    hero: safeJson(r.hero, {}),
+    metricas: safeJson(r.metricas, {}),
+    sedes: safeJson(r.sedes, []),
+    redes: safeJson(r.redes, {}),
+    zonas: safeJson(r.zonas, []),
+    seo: safeJson(r.seo, {}),
+    serviciosAjustes: safeJson(r.serviciosAjustes, {})
   };
 }
 
@@ -340,6 +350,13 @@ export function armarNegocioDesdeFilas(rows = []) {
         alt: mapJson('seo', 'imagenAlt', esRow.nombre || 'Consultorio Psicológico América'),
         caption: mapJson('seo', 'imagenCaption', '')
       }
+    },
+    serviciosAjustes: {
+      whatsappOverride: String(esRow.serviciosAjustes?.whatsappOverride || ''),
+      horariosDefecto: Array.isArray(esRow.serviciosAjustes?.horariosDefecto) ? esRow.serviciosAjustes.horariosDefecto : [],
+      mostrarVerDetalle: esRow.serviciosAjustes?.mostrarVerDetalle !== false,
+      mostrarAgendarDirecto: esRow.serviciosAjustes?.mostrarAgendarDirecto !== false,
+      idiomas: Object.fromEntries(parsed.map((r) => [r.lang, r.serviciosAjustes?.langData || {}]))
     }
   };
 }
@@ -359,8 +376,9 @@ export async function guardarNegocioD1(db, item = {}, uid = '') {
   const langs = detectarIdiomas(item, [iden.nombre, hero.titulo, seo.titulo]);
   const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
 
-  const { results: existentes = [] } = await db.prepare(`SELECT id, lang FROM negocio`).all().catch(() => ({ results: [] }));
+  const { results: existentes = [] } = await db.prepare(`SELECT id, lang, serviciosAjustes FROM negocio`).all().catch(() => ({ results: [] }));
   const uuidPorLang = new Map(existentes.map((e) => [String(e.lang || '').toLowerCase(), e.id]));
+  const ajPrevPorLang = new Map(existentes.map((e) => [String(e.lang || '').toLowerCase(), e.serviciosAjustes || '{}']));
 
   const filas = langs.map((lang) => {
     const idExistente = uuidPorLang.get(lang) || item.uuids?.[lang];
@@ -404,14 +422,14 @@ export async function guardarNegocioD1(db, item = {}, uid = '') {
       grado: String(pickLang(iden.grado, lang, '')),
       enfoques: String(pickLang(iden.enfoques, lang, '')),
       bio: String(pickLang(iden.bio, lang, '')),
-      mediaJSON: JSON.stringify({
+      media: JSON.stringify({
         logo: String(iden.logo || '/imgwii/logo.webp'),
         logoFull: String(iden.logoFull || '/imgwii/logo_full.webp'),
         fotoEspecialista: String(iden.imagenSede || '/imgwii/hero/psicologa-sofia-reynaga.webp'),
         heroImg: String(hero.imgHero || '/imgwii/hero.webp'),
         lanzamientoFecha: String(iden.lanzamientoFecha || '2020-03-15')
       }),
-      contactoJSON: JSON.stringify({
+      contacto: JSON.stringify({
         whatsapp: String(cont.whatsapp || '51960332958').replace(/\D/g, ''),
         telefono: String(cont.celular || cont.telefono || '+51 960 332 958'),
         celularSecundario: String(cont.celularSecundario || cont.celular || '+51 960 332 958'),
@@ -422,11 +440,11 @@ export async function guardarNegocioD1(db, item = {}, uid = '') {
         horario: String(pickLang(cont.horario, lang, '')),
         moneda: String(item.moneda || 'PEN')
       }),
-      horariosJSON: JSON.stringify({
+      horarios: JSON.stringify({
         semana: { abre: String(hor.semana?.abre || '08:00'), cierra: String(hor.semana?.cierra || '20:00') },
         sabado: { abre: String(hor.sabado?.abre || '08:00'), cierra: String(hor.sabado?.cierra || '20:00') }
       }),
-      heroJSON: JSON.stringify({
+      hero: JSON.stringify({
         badge: String(pickLang(hero.badge, lang, '')),
         titulo: String(pickLang(hero.titulo, lang, '')),
         subtitulo: String(pickLang(hero.subtitulo, lang, '')),
@@ -434,19 +452,19 @@ export async function guardarNegocioD1(db, item = {}, uid = '') {
         driverDesc: String(pickLang(hero.driverDesc, lang, '')),
         driverPrecio: Number(hero.driverPrecio ?? 85)
       }),
-      metricasJSON: JSON.stringify({
+      metricas: JSON.stringify({
         years: String(met.years || '6+'),
         pacientes: String(met.pacientes || '+450'),
         confidencialidad: String(met.confidencialidad || '100%'),
         satisfaccion: String(met.satisfaccion || '98%')
       }),
-      sedesJSON: JSON.stringify(sedesLoc),
-      redesJSON: JSON.stringify({
+      sedes: JSON.stringify(sedesLoc),
+      redes: JSON.stringify({
         ...redes,
         orden: Array.isArray(item.redesOrden) ? item.redesOrden : (Array.isArray(redes.orden) ? redes.orden : [])
       }),
-      zonasJSON: JSON.stringify(Array.isArray(item.zonas) ? item.zonas : []),
-      seoJSON: JSON.stringify({
+      zonas: JSON.stringify(Array.isArray(item.zonas) ? item.zonas : []),
+      seo: JSON.stringify({
         titulo: String(pickLang(seo.titulo, lang, '')),
         descripcion: String(pickLang(seo.descripcion, lang, '')),
         intencion: String(pickLang(seo.intencion, lang, '')),
@@ -457,6 +475,15 @@ export async function guardarNegocioD1(db, item = {}, uid = '') {
         imagenCaption: String(pickLang(seo.imagen?.caption ?? seo.imagenCaption, lang, '')),
         rangoPrecios: String(seo.rangoPrecios || 'S/ 55 - S/ 230')
       }),
+      serviciosAjustes: item.serviciosAjustes
+        ? JSON.stringify({
+            whatsappOverride: String(item.serviciosAjustes.whatsappOverride || '').replace(/\D/g, ''),
+            horariosDefecto: Array.isArray(item.serviciosAjustes.horariosDefecto) ? item.serviciosAjustes.horariosDefecto : [],
+            mostrarVerDetalle: item.serviciosAjustes.mostrarVerDetalle !== false,
+            mostrarAgendarDirecto: item.serviciosAjustes.mostrarAgendarDirecto !== false,
+            langData: item.serviciosAjustes.idiomas?.[lang] || item.serviciosAjustes.idiomas?.es || {}
+          })
+        : (ajPrevPorLang.get(lang) || '{}'),
       userId: ownerId,
       creado: creadoIso,
       actualizado: nowIso
@@ -465,4 +492,23 @@ export async function guardarNegocioD1(db, item = {}, uid = '') {
 
   await batchUpsertFilas(db, 'negocio', 'id', filas, ['creado']);
   return { ...item, id: 'principal', uuids: Object.fromEntries(filas.map((f) => [f.lang, f.id])), userId: ownerId, creado: creadoIso, actualizado: nowIso };
+}
+
+export async function guardarServiciosAjustesD1(db, ajustes = {}, uid = '') {
+  const { results: filas = [] } = await db.prepare(`SELECT id, lang FROM negocio`).all().catch(() => ({ results: [] }));
+  if (!filas.length) return ajustes;
+  const nowIso = ahoraUtc();
+  const base = {
+    whatsappOverride: String(ajustes.whatsappOverride || '').replace(/\D/g, ''),
+    horariosDefecto: Array.isArray(ajustes.horariosDefecto) ? ajustes.horariosDefecto : [],
+    mostrarVerDetalle: ajustes.mostrarVerDetalle !== false,
+    mostrarAgendarDirecto: ajustes.mostrarAgendarDirecto !== false
+  };
+  const stmts = filas.map((f) => {
+    const lang = String(f.lang || 'es').toLowerCase();
+    const payload = JSON.stringify({ ...base, langData: ajustes.idiomas?.[lang] || ajustes.idiomas?.es || {} });
+    return db.prepare(`UPDATE negocio SET serviciosAjustes = ?, userId = COALESCE(NULLIF(?, ''), userId), actualizado = ? WHERE id = ?`).bind(payload, cleanUserId(uid), nowIso, f.id);
+  });
+  if (stmts.length) await db.batch(stmts);
+  return { ...base, idiomas: ajustes.idiomas || {} };
 }

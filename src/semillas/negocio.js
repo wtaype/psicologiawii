@@ -209,6 +209,40 @@ export const negocioSemilla = {
       alt: 'Consultorio Psicología América - Lic. Sofía Reynaga en Lima y Online',
       caption: 'Atención psicológica profesional en Lima y sesiones virtuales'
     }
+  },
+  serviciosAjustes: {
+    whatsappOverride: '',
+    horariosDefecto: ['09:00', '10:30', '12:00', '15:00', '16:30', '18:00', '19:30'],
+    mostrarVerDetalle: true,
+    mostrarAgendarDirecto: true,
+    idiomas: {
+      es: {
+        btnVerDetalle: 'Ver detalle',
+        btnAgendar: 'Agendar',
+        btnWhatsapp: 'Consultar por WhatsApp',
+        waPlantillaCard: 'Hola Lic. Sofía, deseo consultar sobre "{servicio}" ({precio}).',
+        waPlantillaDetalle: 'Hola Lic. Sofía, quiero agendar "{servicio}" | Modalidad: {modalidad} | Opción: {opcion} | Ref: {total}',
+        notaEtica: 'Atención regida por secreto profesional (C.Ps.P. 49425). Reprogramaciones sin costo hasta 24h antes.',
+        garantias: [
+          'Espacio seguro y 100% confidencial',
+          'Psicóloga colegiada y habilitada (C.Ps.P. 49425)',
+          'Atención puntual presencial u online por Google Meet'
+        ]
+      },
+      en: {
+        btnVerDetalle: 'View details',
+        btnAgendar: 'Book',
+        btnWhatsapp: 'Ask on WhatsApp',
+        waPlantillaCard: 'Hello Lic. Sofia, I would like info about "{servicio}" ({precio}).',
+        waPlantillaDetalle: 'Hello Lic. Sofia, I want to book "{servicio}" | Modality: {modalidad} | Option: {opcion} | Est: {total}',
+        notaEtica: 'Protected by professional clinical confidentiality (C.Ps.P. 49425). Free rescheduling up to 24h in advance.',
+        garantias: [
+          'Safe and 100% confidential clinical space',
+          'Licensed clinical psychologist (C.Ps.P. 49425)',
+          'Punctual care in-person or online via Google Meet'
+        ]
+      }
+    }
   }
 };
 

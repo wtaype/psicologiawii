@@ -25,6 +25,7 @@ import {
   vincularPostsCluster,
   desvincularPostCluster,
   exportarBlogsMap,
+  validarSlugBlog,
   resolverUrlCompleta
 } from './dataBlogs.js';
 import { mdToHtml, wiSanihtml, slugify, countWords } from '../../../blogs/lib/procesarmd.js';
@@ -78,6 +79,7 @@ export function inicializarBlogs() {
   const formEditor = $('blFormEditor'), inId = $('blInputId'), inPostId = $('blInputPostId');
   const idStatusIndicator = $('blIdStatusIndicator');
   const inTitulo = $('blInputTitulo'), inSlug = $('blInputSlug'), inResumen = $('blInputResumen');
+  const btnSlugAuto = $('blBtnSlugAuto'), slugStatusIndicator = $('blSlugStatusIndicator'), slugCounter = $('blSlugCounter');
   const inKeywords = $('blInputKeywords'), inContenido = $('blInputContenido');
   const inCategoria = $('blInputCategoria'), inAutor = $('blInputAutor');
   const inTagsInput = $('blInputTagsText'), boxTags = $('blBoxTagsChips');
@@ -149,6 +151,39 @@ export function inicializarBlogs() {
     if (inPostId.value) validarIdEnTiempoReal();
   });
 
+  function validarSlugEnTiempoReal() {
+    if (!inSlug) return true;
+    const val = inSlug.value.trim();
+    if (slugCounter) slugCounter.textContent = `${val.length}/70`;
+    if (!val) {
+      if (slugStatusIndicator) {
+        slugStatusIndicator.className = 'bl-slug-status';
+        slugStatusIndicator.innerHTML = '<i class="fa-regular fa-circle"></i>';
+        slugStatusIndicator.setAttribute('data-witip', 'Escribe o genera un slug para validar disponibilidad');
+      }
+      wiTip();
+      return false;
+    }
+    const res = validarSlugBlog(val, inLang?.value || 'es', currentEditingUuid);
+    if (slugStatusIndicator) {
+      slugStatusIndicator.className = `bl-slug-status ${res.disponible ? 'is-available' : 'is-taken'}`;
+      slugStatusIndicator.innerHTML = res.disponible
+        ? '<i class="fa-solid fa-circle-check"></i>'
+        : '<i class="fa-solid fa-circle-xmark"></i>';
+      slugStatusIndicator.setAttribute('data-witip', res.mensaje);
+    }
+    wiTip();
+    return res.disponible;
+  }
+
+  btnSlugAuto?.addEventListener('click', () => {
+    if (!inSlug) return;
+    inSlug.dataset.manualEdited = 'false';
+    inSlug.value = slugify(inTitulo?.value || '');
+    validarSlugEnTiempoReal();
+  });
+  window.addEventListener('wi:servicios-actualizado', validarSlugEnTiempoReal);
+
   function actualizarEstadoVinculacion(post) {
     if (btnTraducirIA) {
       btnTraducirIA.disabled = false;
@@ -218,6 +253,7 @@ export function inicializarBlogs() {
       searchPlaceholder: 'Buscar idioma...',
       onChange: (val) => {
         actualizarSelectorLangId(val, currentClusterUid || '');
+        validarSlugEnTiempoReal();
         if (btnSubtabPreview?.classList.contains('active')) switchSubtab('preview');
       }
     });
@@ -407,10 +443,16 @@ ${JSON.stringify({
   }
 
   inTitulo?.addEventListener('input', () => {
-    if (inSlug && inSlug.dataset.manualEdited !== 'true') inSlug.value = slugify(inTitulo.value);
+    if (inSlug && inSlug.dataset.manualEdited !== 'true') {
+      inSlug.value = slugify(inTitulo.value);
+      validarSlugEnTiempoReal();
+    }
     actualizarContadores();
   });
-  inSlug?.addEventListener('input', () => { if (inSlug) inSlug.dataset.manualEdited = 'true'; });
+  inSlug?.addEventListener('input', () => {
+    if (inSlug) inSlug.dataset.manualEdited = 'true';
+    validarSlugEnTiempoReal();
+  });
   inResumen?.addEventListener('input', actualizarContadores);
   inKeywords?.addEventListener('input', actualizarContadores);
   inContenido?.addEventListener('input', actualizarContadores);
@@ -510,6 +552,7 @@ ${JSON.stringify({
 
     if (inTitulo) inTitulo.value = '';
     if (inSlug) { inSlug.value = ''; inSlug.dataset.manualEdited = 'false'; }
+    validarSlugEnTiempoReal();
     if (inResumen) inResumen.value = '';
     if (inKeywords) inKeywords.value = '';
     if (inContenido) inContenido.value = '';
@@ -536,6 +579,10 @@ ${JSON.stringify({
     if (!validarIdEnTiempoReal()) {
       inPostId?.focus();
       return Notificacion('El ID ingresado ya está en uso o no es válido.', 'error');
+    }
+    if (!validarSlugEnTiempoReal()) {
+      inSlug?.focus();
+      return Notificacion(slugStatusIndicator?.getAttribute('data-witip') || 'El slug ya está en uso en otro artículo o servicio.', 'error');
     }
     if (!inTitulo?.value.trim() || !inContenido?.value.trim()) {
       return Notificacion('Debes completar el título y el contenido del artículo.', 'warning');
@@ -585,6 +632,7 @@ ${JSON.stringify({
 
     if (inTitulo) inTitulo.value = post.titulo;
     if (inSlug) { inSlug.value = post.slug; inSlug.dataset.manualEdited = 'true'; }
+    validarSlugEnTiempoReal();
     if (inResumen) inResumen.value = post.descripcion || '';
     if (inKeywords) inKeywords.value = Array.isArray(post.keywords) ? post.keywords.join(', ') : '';
     if (inContenido) inContenido.value = post.contenidoMD || '';

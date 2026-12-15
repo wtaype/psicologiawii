@@ -20,7 +20,10 @@ import {
   guardarGaleriaD1,
   guardarGaleriaLoteD1,
   crearFormularioD1,
-  normalizarFilaForm
+  normalizarFilaForm,
+  ESTADOS_REVIEW,
+  guardarServiciosAjustesD1,
+  filaReviewADto
 } from './src/semillas/tablas/tablas.js';
 import negocioSemilla from './src/semillas/negocio.js';
 import serviciosSemilla from './src/semillas/servicios.js';
@@ -31,8 +34,8 @@ import galeriaSemilla from './src/semillas/galeria.js';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const ROLES_VALIDOS = new Set(['personal', 'gestor', 'admin']);
 const ESTADOS_GESTION = new Set(['pendiente', 'confirmada', 'confirmada_paciente', 'atendido', 'resuelto', 'descartada']);
-const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'blogs', 'noticias', 'galeria', 'formularios', 'forms']);
-const RECURSOS_REDEPLOY_SEO = new Set(['negocio', 'servicios', 'blogs', 'noticias']);
+const RECURSOS_GESTOR = new Set(['negocio', 'servicios', 'servicios-ajustes', 'blogs', 'noticias', 'galeria', 'formularios', 'forms', 'reviews']);
+const RECURSOS_REDEPLOY_SEO = new Set(['negocio', 'servicios', 'servicios-ajustes', 'blogs', 'noticias']);
 const PUB_CACHE_CC = 'public, max-age=0, s-maxage=300, must-revalidate';
 const MEDIA_CACHE_CC = 'public, max-age=31536000, immutable';
 const MIME_MEDIA_OK = new Set(['image/webp', 'image/jpeg', 'image/png', 'image/avif', 'image/gif', 'image/svg+xml']);
@@ -88,7 +91,7 @@ async function safeCacheMatch(req) {
 async function safeCachePut(req, res) {
   try { await getEdgeCache()?.put(req, res); } catch {}
 }
-async function purgePublicCache(origin) {
+async function purgePublicCache(origin, reviewSlug = '') {
   const c = getEdgeCache();
   if (!origin || !c) return;
   const rutas = [
@@ -99,7 +102,8 @@ async function purgePublicCache(origin) {
     '/api/public/noticias',
     '/api/public/galeria',
     '/api/public/negocio',
-    '/api/public/negocio?campos=version'
+    '/api/public/negocio?campos=version',
+    ...(reviewSlug ? [`/api/public/reviews?slug=${encodeURIComponent(reviewSlug)}`] : ['/api/public/reviews'])
   ];
   await Promise.allSettled(rutas.map((r) => c.delete(new Request(`${origin}${r}`, { method: 'GET' }))));
 }
@@ -587,6 +591,143 @@ async function handlePublicFormularios(request, env, url) {
   return json(res.ok ? { ok: true, id: res.id, codigo: res.codigo } : { ok: false, error: res.error }, res.status);
 }
 
+async function sha256Hex(txt = '') {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(txt || '')));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function toReviewUiDto(r = {}) {
+  const dto = filaReviewADto(r);
+  return {
+    ...dto,
+    servicioSlug: dto.slug,
+    nombre: dto.autorNombre,
+    respuesta: dto.respuestaGestor
+  };
+}
+
+async function recalcularRatingServicioD1(db, slug = '') {
+  if (!db || !slug) return;
+  await db.prepare(
+    `UPDATE servicios SET
+      rating = COALESCE((SELECT ROUND(AVG(rating), 1) FROM reviews WHERE slug = ? AND estado = 'aprobada'), 5.0),
+      resenasQ = COALESCE((SELECT COUNT(*) FROM reviews WHERE slug = ? AND estado = 'aprobada'), 0)
+    WHERE slug = ?`
+  ).bind(slug, slug, slug).run().catch(() => {});
+}
+
+async function handlePublicReviews(request, env, url, ctx) {
+  if (!env.DB) return json({ ok: false, error: 'D1 binding DB no configurado' }, 503);
+
+  if (request.method === 'GET') {
+    const freshParam = url.searchParams.get('fresh') === '1';
+    const slug = String(url.searchParams.get('slug') || '').trim().slice(0, 140);
+    const cacheReq = !freshParam
+      ? new Request(`${url.origin}/api/public/reviews${slug ? `?slug=${encodeURIComponent(slug)}` : ''}`, { method: 'GET' })
+      : null;
+
+    return responderConEtagCache({
+      request,
+      ctx,
+      cacheReq,
+      freshParam,
+      loadFn: async () => {
+        await prepararBaseD1(env.DB);
+        const { results = [] } = slug
+          ? await env.DB.prepare(`SELECT * FROM reviews WHERE slug = ? AND estado = 'aprobada' ORDER BY verificada DESC, creado DESC LIMIT 60`).bind(slug).all()
+          : await env.DB.prepare(`SELECT * FROM reviews WHERE estado = 'aprobada' ORDER BY creado DESC LIMIT 60`).all();
+        const items = results.map(toReviewUiDto);
+        const total = items.length;
+        const promedio = total > 0
+          ? Number((items.reduce((acc, r) => acc + Number(r.rating || 5), 0) / total).toFixed(1))
+          : 5.0;
+        return { ok: true, items, stats: { total, promedio } };
+      }
+    });
+  }
+
+  if (request.method === 'POST') {
+    if (!esMismoOrigen(request, url)) return json({ ok: false, error: 'Origen no autorizado' }, 403);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
+
+    const slug = String(body.servicioSlug || body.slug || '').trim().slice(0, 140);
+    const servicioNombre = String(body.servicioNombre || slug).trim().slice(0, 140);
+    const autorNombre = String(body.nombre || body.autorNombre || '').trim().slice(0, 60);
+    const comentario = String(body.comentario || '').trim().slice(0, 600);
+    const ratingNum = Math.max(1, Math.min(5, parseInt(String(body.rating || '5'), 10) || 5));
+
+    if (slug.length < 2) return json({ ok: false, error: 'Servicio no válido' }, 400);
+    if (autorNombre.length < 2) return json({ ok: false, error: 'Escribe tu nombre (mín. 2 caracteres)' }, 400);
+    if (comentario.length < 5) return json({ ok: false, error: 'Escribe una recomendación más detallada (mín. 5 caracteres)' }, 400);
+
+    await prepararBaseD1(env.DB);
+    const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'local';
+    const ipHash = await sha256Hex(`${ip}|${slug}`);
+    const cutoffIso = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const reciente = await env.DB
+      .prepare(`SELECT id FROM reviews WHERE ipHash = ? AND slug = ? AND creado > ? LIMIT 1`)
+      .bind(ipHash, slug, cutoffIso)
+      .first()
+      .catch(() => null);
+    if (reciente && !esHostLocal(url.host)) {
+      return json({ ok: false, error: 'Ya enviaste una opinión hace pocos minutos. ¡Gracias por tu tiempo!' }, 429);
+    }
+
+    const nowIso = ahoraUtc();
+    const ins = await env.DB
+      .prepare(`INSERT INTO reviews (slug, autorNombre, rating, comentario, estado, ipHash, creado, actualizado) VALUES (?, ?, ?, ?, 'aprobada', ?, ?, ?)`)
+      .bind(slug, autorNombre, ratingNum, comentario, ipHash, nowIso, nowIso)
+      .run();
+
+    const nuevoId = Number(ins?.meta?.last_row_id || 0);
+    await recalcularRatingServicioD1(env.DB, slug);
+
+    const { results = [] } = await env.DB
+      .prepare(`SELECT rating FROM reviews WHERE slug = ? AND estado = 'aprobada'`)
+      .bind(slug)
+      .all();
+    const total = results.length;
+    const promedio = total > 0
+      ? Number((results.reduce((acc, r) => acc + Number(r.rating || 5), 0) / total).toFixed(1))
+      : ratingNum;
+
+    await purgePublicCache(url.origin, slug);
+
+    const correoUrl = String(env.CORREO_WORKER_URL || 'https://correo.consultorioamerica.com').trim();
+    const notifCorreo = fetch(correoUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tipo: 'feedback',
+        app: 'Consultorio Psicológico América',
+        nombre: autorNombre,
+        servicio: servicioNombre,
+        rating: String(ratingNum),
+        categoria: 'Reseña Web Pública',
+        asunto: `Nueva Reseña ★${ratingNum}/5 en ${servicioNombre} — ${autorNombre}`,
+        mensaje: `${comentario}\n\nServicio: ${url.origin}/${slug}\nPublicada automáticamente en vivo. Gestiona en ${url.origin}/personal/clientes`
+      })
+    }).catch(() => {});
+    if (ctx?.waitUntil) ctx.waitUntil(notifCorreo);
+
+    const item = toReviewUiDto({
+      id: nuevoId,
+      slug,
+      autorNombre,
+      rating: ratingNum,
+      comentario,
+      verificada: 0,
+      estado: 'aprobada',
+      creado: nowIso,
+      actualizado: nowIso
+    });
+    return json({ ok: true, item, stats: { total, promedio } }, 201);
+  }
+
+  return json({ ok: false, error: 'Method Not Allowed' }, 405);
+}
+
 // =============================================================================
 // 2. ENDPOINTS DE GESTIÓN PRIVADA (/api/gestor/*)
 // =============================================================================
@@ -624,10 +765,55 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     }
   }
 
+  if (recurso === 'reviews') {
+    if (request.method === 'GET') {
+      const { results = [] } = await env.DB.prepare(`SELECT * FROM reviews ORDER BY creado DESC`).all();
+      return json({ ok: true, items: results.map(toReviewUiDto) });
+    }
+    if (request.method === 'POST') {
+      const body = await request.json().catch(() => null);
+      const raw = body?.datos || body;
+      const id = Number(raw?.id || 0);
+      if (!id) return json({ ok: false, error: 'ID de reseña requerido' }, 400);
+      const prev = await env.DB.prepare(`SELECT * FROM reviews WHERE id = ? LIMIT 1`).bind(id).first();
+      if (!prev) return json({ ok: false, error: 'Reseña no encontrada' }, 404);
+
+      const estado = ESTADOS_REVIEW.has(raw.estado) ? raw.estado : (prev.estado || 'aprobada');
+      const verificada = raw.verificada !== undefined ? (raw.verificada ? 1 : 0) : Number(prev.verificada || 0);
+      const respuestaGestor = String(raw.respuesta ?? raw.respuestaGestor ?? prev.respuestaGestor ?? '').trim().slice(0, 600);
+      const nowIso = ahoraUtc();
+      const respondido = respuestaGestor ? (prev.respondido || nowIso) : '';
+
+      await env.DB
+        .prepare(`UPDATE reviews SET estado = ?, verificada = ?, respuestaGestor = ?, respondido = ?, actualizado = ? WHERE id = ?`)
+        .bind(estado, verificada, respuestaGestor, respondido, nowIso, id)
+        .run();
+
+      await recalcularRatingServicioD1(env.DB, prev.slug);
+      await purgePublicCache(url.origin, prev.slug);
+
+      const updated = await env.DB.prepare(`SELECT * FROM reviews WHERE id = ? LIMIT 1`).bind(id).first();
+      return json({ ok: true, datos: toReviewUiDto(updated || prev) });
+    }
+    if (request.method === 'DELETE') {
+      const id = Number(url.searchParams.get('id') || 0);
+      if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+      const prev = await env.DB.prepare(`SELECT slug FROM reviews WHERE id = ? LIMIT 1`).bind(id).first();
+      await env.DB.prepare(`DELETE FROM reviews WHERE id = ?`).bind(id).run();
+      if (prev?.slug) await recalcularRatingServicioD1(env.DB, prev.slug);
+      await purgePublicCache(url.origin, prev?.slug || '');
+      return json({ ok: true, id });
+    }
+  }
+
   if (request.method === 'GET') {
     if (recurso === 'negocio') {
       const { results } = await env.DB.prepare(`SELECT * FROM negocio`).all();
       return json({ ok: true, datos: armarNegocioDesdeFilas(results || []) });
+    }
+    if (recurso === 'servicios-ajustes') {
+      const { results } = await env.DB.prepare(`SELECT * FROM negocio`).all();
+      return json({ ok: true, datos: armarNegocioDesdeFilas(results || []).serviciosAjustes });
     }
     if (recurso === 'servicios') {
       const { results } = await env.DB.prepare(`SELECT * FROM servicios ORDER BY orden ASC`).all();
@@ -650,7 +836,7 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ ok: false, error: 'JSON inválido' }, 400);
     const guardarLoteFn = { servicios: guardarServiciosLoteD1, blogs: guardarBlogsLoteD1, noticias: guardarNoticiasLoteD1, galeria: guardarGaleriaLoteD1 }[recurso];
-    const guardarFn = { negocio: guardarNegocioD1, galeria: guardarGaleriaD1 }[recurso];
+    const guardarFn = { negocio: guardarNegocioD1, 'servicios-ajustes': guardarServiciosAjustesD1, galeria: guardarGaleriaD1 }[recurso];
     if (!guardarLoteFn && !guardarFn) return json({ ok: false, error: 'Recurso no soportado' }, 400);
 
     const tz = request.cf?.timezone || '';
@@ -925,6 +1111,7 @@ export default {
     if (path === '/api/public/blogs/stats') return handlePublicBlogStats(request, env, url, ctx);
     if (path === '/api/public/noticias/stats') return handlePublicNoticiaStats(request, env, url, ctx);
     if (path === '/api/public/formularios' || path === '/api/public/forms') return handlePublicFormularios(request, env, url);
+    if (path === '/api/public/reviews') return handlePublicReviews(request, env, url, ctx);
 
     if (path === '/api/gestor/sembrar') return handleGestorSembrar(request, env, url);
     if (path === '/api/gestor/redeploy') return handleGestorRedeploy(request, env, url, ctx);

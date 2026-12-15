@@ -3,7 +3,7 @@
 // Fuente Primaria: Cloudflare D1 + Edge Cache (/api/public/psicologiawii)
 // Respaldo Local-First: LocalStorage ('wi_negocio', 'wi_servicios', 'wi_noticias', 'wi_blogs_data_v8')
 // Respaldo Semilla Offline: src/semillas/negocio.js, servicios.json, noticias.json, blogs.json
-// 100% Cero Lecturas Públicas en Firestore (cuota protegida + compatible con App Check Enforce)
+// 100% Cloudflare D1 + Edge Cache (cero lecturas públicas en Firestore)
 
 import { linkweb } from '@wii';
 import { getls, savels, removels } from '@widev/storage.js';
@@ -85,6 +85,42 @@ export function toLangMap(v, defEs = '', defEn = '', extraEn = '') {
   }
   const es = v || defEs;
   return { es, en: extraEn || defEn || es };
+}
+
+export function normalizarSeoMap(rawSeo = {}) {
+  const src = rawSeo && typeof rawSeo === 'object' ? rawSeo : {};
+  const esLegacy = src.titulo && typeof src.titulo === 'object';
+  if (esLegacy) {
+    const out = {};
+    const langs = new Set([
+      ...Object.keys(src.titulo || {}),
+      ...Object.keys(src.descripcion || {}),
+      ...Object.keys(src.keywords || {})
+    ]);
+    for (const k of langs) {
+      out[k] = {
+        titulo: String(src.titulo?.[k] || ''),
+        descripcion: String(src.descripcion?.[k] || ''),
+        keywords: String(src.keywords?.[k] || '')
+      };
+    }
+    if (!out.es) out.es = { titulo: '', descripcion: '', keywords: '' };
+    if (!out.en) out.en = { ...out.es };
+    return out;
+  }
+  const out = {};
+  for (const [lang, obj] of Object.entries(src)) {
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      out[lang] = {
+        titulo: String(obj.titulo || ''),
+        descripcion: String(obj.descripcion || ''),
+        keywords: String(obj.keywords || '')
+      };
+    }
+  }
+  if (!out.es) out.es = { titulo: '', descripcion: '', keywords: '' };
+  if (!out.en) out.en = { ...out.es };
+  return out;
 }
 
 export function normalizarConfig(c = {}) {
@@ -229,6 +265,32 @@ export function normalizarConfig(c = {}) {
         ...rawSeo,
         imagen: seoImagen
       };
+    })(),
+    serviciosAjustes: (() => {
+      const aj = cfg.serviciosAjustes && typeof cfg.serviciosAjustes === 'object' ? cfg.serviciosAjustes : {};
+      const baseAj = base.serviciosAjustes || {};
+      const idiomas = {};
+      for (const code of ['es', 'en', ...Object.keys(aj.idiomas || {})]) {
+        const o = aj.idiomas?.[code] || {};
+        const s = baseAj.idiomas?.[code] || baseAj.idiomas?.es || {};
+        const rawAgendar = o.btnAgendar === 'Agendar Cita Online' ? 'Agendar' : (o.btnAgendar === 'Book Online' ? 'Book' : o.btnAgendar);
+        idiomas[code] = {
+          btnVerDetalle: o.btnVerDetalle || s.btnVerDetalle || 'Ver detalle',
+          btnAgendar: rawAgendar || s.btnAgendar || (code === 'en' ? 'Book' : 'Agendar'),
+          btnWhatsapp: o.btnWhatsapp || s.btnWhatsapp || 'Consultar por WhatsApp',
+          waPlantillaCard: o.waPlantillaCard || s.waPlantillaCard || '',
+          waPlantillaDetalle: o.waPlantillaDetalle || s.waPlantillaDetalle || '',
+          notaEtica: o.notaEtica || s.notaEtica || '',
+          garantias: Array.isArray(o.garantias) && o.garantias.length ? o.garantias : (s.garantias || [])
+        };
+      }
+      return {
+        whatsappOverride: String(aj.whatsappOverride ?? baseAj.whatsappOverride ?? '').replace(/\D/g, ''),
+        horariosDefecto: Array.isArray(aj.horariosDefecto) && aj.horariosDefecto.length ? aj.horariosDefecto : (baseAj.horariosDefecto || []),
+        mostrarVerDetalle: aj.mostrarVerDetalle ?? baseAj.mostrarVerDetalle ?? true,
+        mostrarAgendarDirecto: aj.mostrarAgendarDirecto ?? baseAj.mostrarAgendarDirecto ?? true,
+        idiomas
+      };
     })()
   };
 }
@@ -255,10 +317,32 @@ export function resolverTexto(campo, idioma = 'es') {
 /**
  * Normaliza cualquier servicio/taller (Opción B: mapas { es, en } limpios sin *En ni activo ni precio duplicado)
  */
-export function normalizarProductoFirestore(docRaw = {}) {
+export function normalizarServicioD1(docRaw = {}) {
   const item = docRaw || {};
   const slug = String(item.slug || (!/^[0-9a-f]{8}-/i.test(String(item.id || '')) && item.id ? item.id : '')).trim();
   const id = slug || String(item.id || '');
+  const seedFallback = Array.isArray(serviciosSemilla) && serviciosSemilla.length
+    ? serviciosSemilla.find((s) => (s.slug && s.slug === slug) || (item.servicioId && s.servicioId === item.servicioId))
+    : null;
+  const seedMasNueva = Boolean(seedFallback?.actualizado && item.actualizado && Date.parse(seedFallback.actualizado) > Date.parse(item.actualizado));
+  const faltaContenido = Boolean(seedFallback && !item.tituloLargo?.es && !item.faqs?.es?.length && !item.proceso?.es?.length && !item.sobreExperiencia?.es?.length);
+  const srcRich = (seedFallback && (faltaContenido || seedMasNueva))
+    ? {
+        ...seedFallback,
+        ...item,
+        galeria: seedMasNueva ? seedFallback.galeria : (item.galeria?.length ? item.galeria : seedFallback.galeria),
+        horarios: item.horarios?.length ? item.horarios : seedFallback.horarios,
+        paquetes: item.paquetes?.length ? item.paquetes : seedFallback.paquetes,
+        tituloLargo: seedMasNueva ? seedFallback.tituloLargo : (item.tituloLargo?.es ? item.tituloLargo : seedFallback.tituloLargo),
+        badgeIzq: item.badgeIzq?.es ? item.badgeIzq : seedFallback.badgeIzq,
+        badgeDer: item.badgeDer?.es ? item.badgeDer : seedFallback.badgeDer,
+        sobreExperiencia: seedMasNueva ? seedFallback.sobreExperiencia : (item.sobreExperiencia?.es?.length ? item.sobreExperiencia : seedFallback.sobreExperiencia),
+        proceso: seedMasNueva ? seedFallback.proceso : (item.proceso?.es?.length ? item.proceso : seedFallback.proceso),
+        noIncluye: seedMasNueva ? seedFallback.noIncluye : (item.noIncluye?.es?.length ? item.noIncluye : seedFallback.noIncluye),
+        faqs: seedMasNueva ? seedFallback.faqs : (item.faqs?.es?.length ? item.faqs : seedFallback.faqs),
+        seo: seedMasNueva ? seedFallback.seo : (item.seo?.es?.titulo ? item.seo : seedFallback.seo)
+      }
+    : item;
   const precioPEN = Number(item.precioPEN ?? item.precio ?? item.price ?? 85);
   const estado = (item.estado === 'borrador' || item.estado === 'pausado' || item.activo === false) ? 'borrador' : 'publicado';
 
@@ -279,6 +363,11 @@ export function normalizarProductoFirestore(docRaw = {}) {
     return { es, en };
   };
 
+  const toObjArrMap = (val) => {
+    if (val && typeof val === 'object' && !Array.isArray(val)) return val;
+    return { es: Array.isArray(val) ? val : [], en: Array.isArray(val) ? val : [] };
+  };
+
   return {
     id,
     ...(item.uid ? { uid: item.uid } : {}),
@@ -293,14 +382,37 @@ export function normalizarProductoFirestore(docRaw = {}) {
     precioPEN,
     nombre: toMapField(item.nombre, 'nombreEn'),
     descripcion: toMapField(item.descripcion, 'descripcionEn'),
-    duracion: toMapField(item.duracion, 'duracionEn', '50 min', '50 mins'),
+    duracion: toMapField(item.duracion, 'duracionEn', '45 - 60 min', '45 - 60 mins'),
     enfoque: toMapField(item.enfoque, 'enfoqueEn', 'Cognitivo Conductual / ACT', 'Cognitive Behavioral / ACT'),
     publico: toMapField(item.publico, 'publicoEn', 'Adolescentes y Adultos', 'Teens and Adults'),
     modalidad: toMapField(item.modalidad, 'modalidadEn', 'Presencial y Online', 'In-Person & Online'),
     badge: toMapField(item.badge, 'badgeEn'),
     tagClase: item.tagClase || 'badge-serenidad',
+    badgeIcon: item.badgeIcon || 'fa-solid fa-star',
     garantias: toGarMap(item.garantias, item.garantiasEn),
     imagen: item.imagen || '/imgwii/servicios/psicoterapia-individual.webp',
+    galeria: Array.isArray(srcRich.galeria) ? srcRich.galeria : [],
+    horarios: Array.isArray(srcRich.horarios) ? srcRich.horarios : [],
+    paquetes: Array.isArray(srcRich.paquetes)
+      ? srcRich.paquetes
+          .filter((pk) => pk && typeof pk === 'object')
+          .map((pk, idx, arr) => ({
+            ...pk,
+            id: pk.id || `pack-${idx + 1}`,
+            sesiones: Math.max(1, Number(pk.sesiones || 1)),
+            precioPEN: (arr.length <= 1 && Number(pk.sesiones || 1) === 1) ? precioPEN : Number(pk.precioPEN ?? precioPEN)
+          }))
+      : [],
+    rating: Number(item.rating ?? 5.0),
+    resenasQ: Number(item.resenasQ ?? 0),
+    tituloLargo: toMapField(srcRich.tituloLargo, 'tituloLargoEn'),
+    badgeIzq: toMapField(srcRich.badgeIzq, 'badgeIzqEn'),
+    badgeDer: toMapField(srcRich.badgeDer, 'badgeDerEn'),
+    sobreExperiencia: toGarMap(srcRich.sobreExperiencia),
+    proceso: toObjArrMap(srcRich.proceso),
+    noIncluye: toGarMap(srcRich.noIncluye),
+    faqs: toObjArrMap(srcRich.faqs),
+    seo: normalizarSeoMap(srcRich.seo),
     publicado: item.publicado || '',
     userId: cleanUid(item.userId),
     creado: item.creado || '',
@@ -311,7 +423,7 @@ export function normalizarProductoFirestore(docRaw = {}) {
 /**
  * Normaliza cualquier noticia/campaña
  */
-export function normalizarNoticiaFirestore(docRaw = {}) {
+export function normalizarNoticiaD1(docRaw = {}) {
   const item = docRaw || {};
   const id = item.id || '';
   const toMap = toLangMap;
@@ -358,10 +470,10 @@ export function ordenarNoticias(lista = []) {
 const esBlogPublicado = (b) => b && (b.estado ? b.estado === 'publicado' : b.activo !== false);
 const esServicioPublicado = (s) => s && (s.estado ? s.estado === 'publicado' : s.activo !== false);
 export const esNoticiaActiva = (a) => Boolean(a) && ['activo', 'vigente'].includes(String(a?.estadoTipo || (a?.activo === false ? 'finalizado' : 'activo')).toLowerCase());
-let _datosBuildFirestore = null;
-let _serviciosBuildFirestore = Array.isArray(serviciosSemilla) ? serviciosSemilla.map(s => normalizarProductoFirestore(s)) : [];
-let _noticiasBuildFirestore = Array.isArray(noticiasSemilla) ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a))) : [];
-let _blogsBuildFirestore = arrayizarBlogsLocal(blogsSemilla);
+let _datosBuildD1 = null;
+let _serviciosBuildD1 = Array.isArray(serviciosSemilla) ? serviciosSemilla.map(s => normalizarServicioD1(s)) : [];
+let _noticiasBuildD1 = Array.isArray(noticiasSemilla) ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaD1(a))) : [];
+let _blogsBuildD1 = arrayizarBlogsLocal(blogsSemilla);
 
 // =============================================================================
 // 3. BOOTSTRAP UNIFICADO EDGE CACHE + D1 (/api/public/psicologiawii)
@@ -428,19 +540,19 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
       _bootstrapMem = data;
 
       if (data.negocio && typeof data.negocio === 'object') {
-        _datosBuildFirestore = data.negocio;
+        _datosBuildD1 = data.negocio;
       }
       if (Array.isArray(data.servicios) && data.servicios.length > 0) {
-        _serviciosBuildFirestore = data.servicios
-          .map(d => normalizarProductoFirestore(d))
+        _serviciosBuildD1 = data.servicios
+          .map(d => normalizarServicioD1(d))
           .filter(esServicioPublicado)
           .sort((a, b) => (a.orden || 999) - (b.orden || 999));
       }
       if (Array.isArray(data.noticias) && data.noticias.length > 0) {
-        _noticiasBuildFirestore = ordenarNoticias(data.noticias.map(d => normalizarNoticiaFirestore(d)));
+        _noticiasBuildD1 = ordenarNoticias(data.noticias.map(d => normalizarNoticiaD1(d)));
       }
       if (Array.isArray(data.blogs)) {
-        _blogsBuildFirestore = data.blogs.filter(esBlogPublicado);
+        _blogsBuildD1 = data.blogs.filter(esBlogPublicado);
       }
 
       if (isBrowser) {
@@ -453,19 +565,19 @@ export async function consultarBootstrapD1Fresco(forzar = false) {
             window.dispatchEvent(new CustomEvent('wi:negocio-actualizado', { detail: negNorm }));
           }
           if (Array.isArray(data.servicios) && data.servicios.length > 0) {
-            savels(STORAGE_KEY_PRODUCTOS, _serviciosBuildFirestore, 24);
+            savels(STORAGE_KEY_PRODUCTOS, _serviciosBuildD1, 24);
             savels('wi_sync_servicios_ts', 1, SYNC_TTL_HOURS);
-            window.dispatchEvent(new CustomEvent('wi:servicios-actualizado', { detail: _serviciosBuildFirestore }));
+            window.dispatchEvent(new CustomEvent('wi:servicios-actualizado', { detail: _serviciosBuildD1 }));
           }
           if (Array.isArray(data.noticias) && data.noticias.length > 0) {
-            savels(STORAGE_KEY_NOTICIAS, _noticiasBuildFirestore, 24);
+            savels(STORAGE_KEY_NOTICIAS, _noticiasBuildD1, 24);
             savels('wi_sync_noticias_ts', 1, SYNC_TTL_HOURS);
-            window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: _noticiasBuildFirestore }));
+            window.dispatchEvent(new CustomEvent('wi:noticias-actualizado', { detail: _noticiasBuildD1 }));
           }
           if (Array.isArray(data.blogs) && data.blogs.length > 0) {
-            savels(STORAGE_KEY_BLOGS, _blogsBuildFirestore, 24);
+            savels(STORAGE_KEY_BLOGS, _blogsBuildD1, 24);
             savels('wi_sync_blogs_ts', 1, SYNC_TTL_HOURS);
-            window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: _blogsBuildFirestore }));
+            window.dispatchEvent(new CustomEvent('wi:blogs-actualizado', { detail: _blogsBuildD1 }));
           }
           if (Array.isArray(data.galeria) && data.galeria.length > 0) {
             savels('wi_galeria_media', data.galeria, 24);
@@ -499,8 +611,8 @@ export function obtenerDatosNegocio() {
       }
     } catch (e) {}
   }
-  if (_datosBuildFirestore) {
-    return normalizarConfig(_datosBuildFirestore);
+  if (_datosBuildD1) {
+    return normalizarConfig(_datosBuildD1);
   }
   return normalizarConfig(negocioSemilla);
 }
@@ -510,7 +622,7 @@ export const obtenerNegocioLocal = obtenerDatosNegocio;
 /**
  * Consulta servicios desde D1 + Edge Cache (/api/public/psicologiawii) -> LocalStorage -> Semilla
  */
-export async function consultarProductosFirestoreFresco(forzar = false) {
+export async function consultarServiciosD1(forzar = false) {
   if (typeof window !== 'undefined' && !forzar && !getls('wi_force_fresh_boot') && getls('wi_sync_servicios_ts')) {
     const local = getls(STORAGE_KEY_PRODUCTOS);
     const lista = arrayizarBlogsLocal(local);
@@ -519,7 +631,7 @@ export async function consultarProductosFirestoreFresco(forzar = false) {
 
   const boot = await consultarBootstrapD1Fresco(forzar);
   if (boot?.servicios?.length) {
-    return _serviciosBuildFirestore;
+    return _serviciosBuildD1;
   }
 
   if (typeof window !== 'undefined') {
@@ -527,15 +639,15 @@ export async function consultarProductosFirestoreFresco(forzar = false) {
     if (lista && lista.length > 0) return lista.filter(esServicioPublicado);
   }
 
-  return _serviciosBuildFirestore;
+  return _serviciosBuildD1;
 }
 
 /**
  * Consulta noticias desde D1 + Edge Cache -> LocalStorage -> Semillas
  */
-export async function consultarNoticiasFirestoreFresco(forzar = false) {
+export async function consultarNoticiasD1(forzar = false) {
   const semillasNormalizadas = Array.isArray(noticiasSemilla)
-    ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaFirestore(a)))
+    ? ordenarNoticias(noticiasSemilla.map(a => normalizarNoticiaD1(a)))
     : [];
 
   if (typeof window !== 'undefined' && !forzar && getls('wi_sync_noticias_ts')) {
@@ -545,7 +657,7 @@ export async function consultarNoticiasFirestoreFresco(forzar = false) {
 
   const boot = await consultarBootstrapD1Fresco(forzar);
   if (boot?.noticias?.length) {
-    return _noticiasBuildFirestore;
+    return _noticiasBuildD1;
   }
 
   if (typeof window !== 'undefined') {
@@ -553,13 +665,13 @@ export async function consultarNoticiasFirestoreFresco(forzar = false) {
     if (Array.isArray(local) && local.length > 0) return ordenarNoticias(local);
   }
 
-  return _noticiasBuildFirestore.length ? _noticiasBuildFirestore : semillasNormalizadas;
+  return _noticiasBuildD1.length ? _noticiasBuildD1 : semillasNormalizadas;
 }
 
 /**
  * Consulta blogs desde D1 + Edge Cache -> LocalStorage -> Semillas
  */
-export async function consultarBlogsFirestoreFresco(forzar = false) {
+export async function consultarBlogsD1(forzar = false) {
   if (typeof window !== 'undefined' && !forzar && getls('wi_sync_blogs_ts')) {
     const lista = arrayizarBlogsLocal(getls(STORAGE_KEY_BLOGS));
     if (lista && lista.length > 0) return lista.filter(esBlogPublicado);
@@ -567,7 +679,7 @@ export async function consultarBlogsFirestoreFresco(forzar = false) {
 
   const boot = await consultarBootstrapD1Fresco(forzar);
   if (boot?.blogs?.length) {
-    return _blogsBuildFirestore;
+    return _blogsBuildD1;
   }
 
   if (typeof window !== 'undefined') {
@@ -575,7 +687,7 @@ export async function consultarBlogsFirestoreFresco(forzar = false) {
     if (lista && lista.length > 0) return lista.filter(esBlogPublicado);
   }
 
-  return _blogsBuildFirestore;
+  return _blogsBuildD1;
 }
 
 export const datosNegocio = {
@@ -683,14 +795,15 @@ export const datosNegocio = {
   get redes() { return this.raw.redes || {}; },
   get sedes() { return this.raw.sedes || []; },
   get distritos() { return this.sedes; },
-  get productos() { return _serviciosBuildFirestore; },
-  get servicios() { return _serviciosBuildFirestore.filter(s => s.tipo === 'psicologia'); },
-  get talleres() { return _serviciosBuildFirestore.filter(s => s.tipo === 'taller'); },
-  get noticias() { return ordenarNoticias(_noticiasBuildFirestore); },
-  get noticiasActivas() { return ordenarNoticias(_noticiasBuildFirestore.filter(esNoticiaActiva)); },
-  get blogs() { return _blogsBuildFirestore; },
-  get blogsActivos() { return _blogsBuildFirestore.filter(esBlogPublicado); },
+  get productos() { return _serviciosBuildD1; },
+  get servicios() { return _serviciosBuildD1.filter(s => s.tipo === 'psicologia'); },
+  get talleres() { return _serviciosBuildD1.filter(s => s.tipo === 'taller'); },
+  get noticias() { return ordenarNoticias(_noticiasBuildD1); },
+  get noticiasActivas() { return ordenarNoticias(_noticiasBuildD1.filter(esNoticiaActiva)); },
+  get blogs() { return _blogsBuildD1; },
+  get blogsActivos() { return _blogsBuildD1.filter(esBlogPublicado); },
   get seo() { return this.raw.seo || null; },
+  get serviciosAjustes() { return this.raw.serviciosAjustes || negocioSemilla.serviciosAjustes; },
   get linkweb() {
     return this.raw.linkweb || (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : linkweb.replace(/\/+$/, ''));
   },

@@ -12,6 +12,17 @@ export const fromPipe = (s) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
+export const safeJson = (raw, fallback) => {
+  if (raw && typeof raw === 'object') return raw;
+  if (typeof raw !== 'string' || !raw.trim()) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 export const toEpochMs = (val, fallback = 0) => {
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   if (val && typeof val === 'object' && typeof val.seconds === 'number') return val.seconds * 1000;
@@ -56,6 +67,11 @@ export const toIsoUtc = (val, fallback = ahoraUtc()) => {
 export const cleanUserId = (val = '') => {
   const s = String(val ?? '').trim();
   return (s === 'admin' || s === 'admin_sofia' || s === 'sistema') ? '' : s;
+};
+
+export const pickJsonCol = (row = {}, cleanKey = '', legacyKey = '', fallback = '{}') => {
+  const val = row[cleanKey] ?? row[legacyKey];
+  return (typeof val === 'string' && val.trim()) ? val : fallback;
 };
 
 export const pickLang = (val, lang = 'es', fallback = '') => {
@@ -129,7 +145,11 @@ function esDdlTablaCompatible(def, ddlSql = '') {
   for (const col of Object.keys(def.columnas || {})) {
     if (!new RegExp(`(?:\\(|,)\\s*["'\`]?${col}["'\`]?\\s+`, 'i').test(ddlSql)) return false;
   }
-  const colsLegacy = ['tipo', 'contenido_html', 'precio_pen', 'tag_clase', 'user_id', 'activo', 'heroBadge', 'sedeLimaNombre'];
+  const colsLegacy = [
+    'tipo', 'contenido_html', 'precio_pen', 'tag_clase', 'user_id', 'activo', 'heroBadge', 'sedeLimaNombre',
+    'galeriaJson', 'horariosJson', 'paquetesJson', 'canalesJson', 'sobreJson', 'procesoJson', 'faqsJson', 'seoJson',
+    'mediaJSON', 'contactoJSON', 'horariosJSON', 'heroJSON', 'metricasJSON', 'sedesJSON', 'redesJSON', 'zonasJSON', 'seoJSON', 'serviciosAjustesJSON'
+  ];
   for (const legacy of colsLegacy) {
     if (!(legacy in (def.columnas || {})) && new RegExp(`(?:\\(|,)\\s*["'\`]?${legacy}["'\`]?\\s+`, 'i').test(ddlSql)) {
       return false;

@@ -1,0 +1,141 @@
+---
+// src/feature/personal/modulos/productos/tabs/ajustes/Ajustes.astro
+// Sub-pestaña Ajustes Globales & Simulador WhatsApp del Catálogo de Servicios
+import './ajustes.css';
+---
+<div class="paj-wrap" id="prAjustesRoot">
+
+  <div class="paj-grid">
+    <!-- Columna Izquierda: Configuración + Plantillas Multilingües -->
+    <form class="paj-main" id="prAjForm">
+
+      <div class="paj-card">
+        <div class="paj-card-head">
+          <h3><i class="fa-brands fa-whatsapp paj-ico-wa"></i> Canal WhatsApp &amp; Visibilidad en Tarjetas</h3>
+          <span class="paj-badge-sync">Cloudflare D1 Edge</span>
+        </div>
+
+        <div class="paj-row-2">
+          <div class="paj-field">
+            <label for="prAjWhatsapp">WhatsApp Override (solo dígitos, opcional)</label>
+            <input type="text" id="prAjWhatsapp" class="paj-input paj-mono" placeholder="Vacío = usa número oficial de Mi Negocio (ej. 51960332958)" />
+          </div>
+          <div class="paj-field">
+            <label for="prAjHorarios">Horarios Base por Defecto (coma)</label>
+            <input type="text" id="prAjHorarios" class="paj-input paj-mono" placeholder="09:00, 10:30, 12:00, 15:00, 16:30, 18:00, 19:30" />
+          </div>
+        </div>
+
+        <div class="paj-switches-grid">
+          <label class="paj-switch-item" for="prAjVerDetalle">
+            <div>
+              <strong>Botón "Ver detalle" (/{`{slug}`})</strong>
+              <small>Permite abrir la página SEO clínica de cada servicio/taller</small>
+            </div>
+            <span class="pr-toggle">
+              <input type="checkbox" id="prAjVerDetalle" checked />
+              <span class="pr-toggle-slider"></span>
+            </span>
+          </label>
+
+          <label class="paj-switch-item" for="prAjAgendarDirecto">
+            <div>
+              <strong>Botón Directo a /agendar</strong>
+              <small>Muestra acceso directo al calendario de citas desde las tarjetas</small>
+            </div>
+            <span class="pr-toggle">
+              <input type="checkbox" id="prAjAgendarDirecto" checked />
+              <span class="pr-toggle-slider"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Plantillas Multilingües -->
+      <div class="paj-card">
+        <div class="paj-card-head">
+          <h3><i class="fa-solid fa-language paj-ico-brand"></i> Etiquetas, Ética &amp; Plantillas (<span id="prAjCurLangLabel">ES</span>)</h3>
+          <div class="paj-lang-bar">
+            <div class="paj-lang-pills" id="prAjLangPills"></div>
+            <button type="button" class="paj-btn-ai" id="prAjBtnTraducirIA">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Traducir Ajustes IA</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="paj-row-3">
+          <div class="paj-field">
+            <label for="prAjBtnVerDetalle">Texto Botón Detalle</label>
+            <input type="text" id="prAjBtnVerDetalle" class="paj-input" placeholder="Ver detalle" />
+          </div>
+          <div class="paj-field">
+            <label for="prAjBtnAgendar">Texto Botón Agendar</label>
+            <input type="text" id="prAjBtnAgendar" class="paj-input" placeholder="Agendar" />
+          </div>
+          <div class="paj-field">
+            <label for="prAjBtnWhatsapp">Texto Botón WhatsApp</label>
+            <input type="text" id="prAjBtnWhatsapp" class="paj-input" placeholder="Consultar por WhatsApp" />
+          </div>
+        </div>
+
+        <div class="paj-field">
+          <label for="prAjTplCard">Plantilla WhatsApp — Tarjetas de Portada</label>
+          <textarea id="prAjTplCard" class="paj-textarea" rows="2" placeholder='Hola Lic. Sofía, deseo consultar sobre "{servicio}" ({precio}).'></textarea>
+          <small class="paj-hint">Variables: <code>&#123;servicio&#125;</code>, <code>&#123;precio&#125;</code></small>
+        </div>
+
+        <div class="paj-field">
+          <label for="prAjTplDetalle">Plantilla WhatsApp — Calculadora Página /{`{slug}`}</label>
+          <textarea id="prAjTplDetalle" class="paj-textarea" rows="2" placeholder='Hola Lic. Sofía, quiero agendar "{servicio}" | Modalidad: {modalidad} | Opción: {opcion} | Ref: {total}'></textarea>
+          <small class="paj-hint">Variables: <code>&#123;servicio&#125;</code>, <code>&#123;modalidad&#125;</code>, <code>&#123;opcion&#125;</code>, <code>&#123;sesiones&#125;</code>, <code>&#123;total&#125;</code></small>
+        </div>
+
+        <div class="paj-field">
+          <label for="prAjNotaEtica">Nota Ética &amp; Reprogramación (Pie de Calculadora)</label>
+          <textarea id="prAjNotaEtica" class="paj-textarea" rows="2"></textarea>
+        </div>
+
+        <div class="paj-field">
+          <label for="prAjGarantias">Garantías Clínicas Globales (1 por línea)</label>
+          <textarea id="prAjGarantias" class="paj-textarea" rows="3"></textarea>
+        </div>
+
+        <div class="paj-actions-foot">
+          <button type="submit" class="ps-btn ps-btn-primary" id="prAjBtnGuardar">
+            <i class="fa-solid fa-floppy-disk"></i> Guardar Ajustes en D1
+          </button>
+        </div>
+      </div>
+
+    </form>
+
+    <!-- Columna Derecha: Simulador WhatsApp en Vivo -->
+    <aside class="paj-side">
+      <div class="paj-sim-card">
+        <div class="paj-sim-head">
+          <i class="fa-brands fa-whatsapp"></i>
+          <div>
+            <strong>Simulador WhatsApp en Vivo</strong>
+            <small id="prAjSimNum">Destino: +51 960 332 958</small>
+          </div>
+        </div>
+
+        <div class="paj-sim-screen">
+          <div class="paj-sim-bubble">
+            <span class="paj-sim-tag">Desde Tarjeta (Portada)</span>
+            <p id="prAjSimCardTxt"></p>
+          </div>
+          <div class="paj-sim-bubble">
+            <span class="paj-sim-tag">Desde Página /{`{slug}`}</span>
+            <p id="prAjSimDetalleTxt"></p>
+          </div>
+        </div>
+
+        <a id="prAjSimTestLink" href="https://wa.me/51960332958" target="_blank" rel="noopener" class="paj-sim-test-btn">
+          <i class="fa-brands fa-whatsapp"></i> Probar Enlace Real
+        </a>
+      </div>
+    </aside>
+  </div>
+
+</div>

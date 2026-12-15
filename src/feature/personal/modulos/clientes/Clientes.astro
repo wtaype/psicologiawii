@@ -5,6 +5,7 @@ import General from './tabs/general/General.astro';
 import Citas from './tabs/citas/Citas.astro';
 import Certificados from './tabs/certificados/Certificados.astro';
 import Ajustes from './tabs/ajustes/Ajustes.astro';
+import Resenas from './tabs/resenas/Resenas.astro';
 
 interface Props {
   esActivo?: boolean;
@@ -42,6 +43,9 @@ const hoyIso = new Date().toISOString().slice(0, 10);
       <button type="button" class="cl-tab-btn" data-cl-tab="ajustes">
         <i class="fa-solid fa-sliders"></i> Ajustes & Plantillas
       </button>
+      <button type="button" class="cl-tab-btn" data-cl-tab="resenas">
+        <i class="fa-solid fa-star"></i> Reseñas
+      </button>
     </div>
 
     <div class="cl-top-actions">
@@ -63,6 +67,7 @@ const hoyIso = new Date().toISOString().slice(0, 10);
   <Certificados hoyStr={hoyStr} />
 
   <Ajustes />
+  <Resenas />
 
   <!-- MODAL LIMPIO: VISTA PREVIA EN VIVO DEL CORREO -->
   <div class="cl-mail-modal-overlay" id="ctMailPreviewModal">
