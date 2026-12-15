@@ -19,8 +19,9 @@ export const serviciosSemilla = [
   {
     id: 'psicoterapia-individual',
     servicioId: '50001',
+    servicioIds: { es: '50001', en: '50002' },
     slug: 'psicoterapia-individual',
-    langId: 'srv_psicoterapia-individual',
+    servicioLang: 'srv_psicoterapia-individual',
     tipo: 'psicologia',
     orden: 1,
     pin: true,
@@ -112,13 +113,13 @@ export const serviciosSemilla = [
     faqs: {
       es: [
         { q: '¿Qué diferencia hay entre la sesión presencial en Lima y la terapia online por Google Meet?', a: 'Ambas mantienen exactamente la misma duración (45 a 60 minutos), ética profesional y eficacia clínica TCC/ACT. En modalidad virtual te enviamos un enlace privado de Google Meet al confirmar tu cita.' },
-        { q: '¿Con qué frecuencia se recomiendan las sesiones de psicoterapia?', a: 'Al inicio solemos recomendar frecuencia semanal para estabilizar síntomas y ganar herramientas; conforme mejoras, pasamos a sesiones quincenales de seguimiento o Pack de 4 Sesiones con tarifa preferencial.' },
+        { q: '¿Con qué frecuencia se recomiendan las sesiones de psicoterapia?', a: 'Al inicio solemos recomendar frecuencia semanal para estabilizar síntomas y ganar herramientas; conforme mejoras, pasamos a sesiones quincenales de seguimiento según tu ritmo personal.' },
         { q: '¿Necesito prepararme o llenar formularios largos antes de mi primera consulta?', a: 'No necesitas preparar nada formal. Solo estar en un ambiente tranquilo y privado; la Lic. Sofía Reynaga guiará la conversación desde el primer minuto.' },
         { q: '¿Puedo reprogramar mi cita si surge un imprevisto laboral o familiar?', a: 'Sí, las reprogramaciones son sin costo adicional avisando con al menos 24 horas de anticipación vía WhatsApp.' }
       ],
       en: [
         { q: 'Is online psychotherapy via Google Meet just as effective as in-person care?', a: 'Yes. Clinical research shows equivalent outcomes for CBT and ACT online, keeping the exact same 45-60 minute structure and privacy.' },
-        { q: 'How often should I attend therapy sessions?', a: 'Weekly sessions are recommended initially to build momentum, gradually spacing to biweekly check-ins. You can also save with our 4-Session Pack.' },
+        { q: 'How often should I attend therapy sessions?', a: 'Weekly sessions are recommended initially to build momentum, gradually spacing to biweekly check-ins at your own pace.' },
         { q: 'Do I need to prepare anything before my first session?', a: 'Just find a quiet private space if attending online; our psychologist guides the intake comfortably.' },
         { q: 'Can I reschedule an appointment if something comes up?', a: 'Yes, free rescheduling is included when requested at least 24 hours in advance via WhatsApp.' }
       ]
@@ -143,9 +144,10 @@ export const serviciosSemilla = [
 
   {
     id: 'psicoterapia-pareja',
-    servicioId: '50002',
+    servicioId: '50003',
+    servicioIds: { es: '50003', en: '50004' },
     slug: 'psicoterapia-pareja',
-    langId: 'srv_psicoterapia-pareja',
+    servicioLang: 'srv_psicoterapia-pareja',
     tipo: 'psicologia',
     orden: 2,
     pin: true,
@@ -243,7 +245,7 @@ export const serviciosSemilla = [
       en: [
         { q: 'What if one partner feels hesitant about starting therapy?', a: 'It is very common. Our impartial approach ensures neither partner feels blamed, helping both open up safely from session one.' },
         { q: 'Can we attend online if we are currently in different cities?', a: 'Yes, Google Meet allows both partners to join comfortably from the same room or separate locations.' },
-        { q: 'How long are couples therapy sessions?', a: 'Each couples session lasts 60 minutes, with discounted 4-Session Packs available.' }
+        { q: 'How long are couples therapy sessions?', a: 'Each couples session lasts 60 minutes, either in person in Lima or online via Google Meet.' }
       ]
     },
     seo: {
@@ -266,9 +268,10 @@ export const serviciosSemilla = [
 
   {
     id: 'psicoterapia-familiar',
-    servicioId: '50003',
+    servicioId: '50005',
+    servicioIds: { es: '50005', en: '50006' },
     slug: 'psicoterapia-familiar',
-    langId: 'srv_psicoterapia-familiar',
+    servicioLang: 'srv_psicoterapia-familiar',
     tipo: 'psicologia',
     orden: 3,
     pin: false,
@@ -388,9 +391,10 @@ export const serviciosSemilla = [
 
   {
     id: 'terapia-infantil-conducta',
-    servicioId: '50004',
+    servicioId: '50007',
+    servicioIds: { es: '50007', en: '50008' },
     slug: 'terapia-infantil-conducta',
-    langId: 'srv_terapia-infantil-conducta',
+    servicioLang: 'srv_terapia-infantil-conducta',
     tipo: 'psicologia',
     orden: 4,
     pin: false,
@@ -510,9 +514,10 @@ export const serviciosSemilla = [
 
   {
     id: 'terapia-aprendizaje-tea',
-    servicioId: '50005',
+    servicioId: '50009',
+    servicioIds: { es: '50009', en: '50010' },
     slug: 'terapia-aprendizaje-tea',
-    langId: 'srv_terapia-aprendizaje-tea',
+    servicioLang: 'srv_terapia-aprendizaje-tea',
     tipo: 'psicologia',
     orden: 5,
     pin: false,
@@ -632,9 +637,10 @@ export const serviciosSemilla = [
 
   {
     id: 'evaluacion-descarte-tdah-tea',
-    servicioId: '50006',
+    servicioId: '50011',
+    servicioIds: { es: '50011', en: '50012' },
     slug: 'evaluacion-descarte-tdah-tea',
-    langId: 'srv_evaluacion-descarte-tdah-tea',
+    servicioLang: 'srv_evaluacion-descarte-tdah-tea',
     tipo: 'psicologia',
     orden: 6,
     pin: false,
@@ -754,9 +760,10 @@ export const serviciosSemilla = [
 
   {
     id: 'taller-habilidades-sociales',
-    servicioId: '50007',
+    servicioId: '50013',
+    servicioIds: { es: '50013', en: '50014' },
     slug: 'taller-habilidades-sociales',
-    langId: 'srv_taller-habilidades-sociales',
+    servicioLang: 'srv_taller-habilidades-sociales',
     tipo: 'taller',
     orden: 7,
     pin: true,
@@ -876,9 +883,10 @@ export const serviciosSemilla = [
 
   {
     id: 'taller-amor-propio-sexualidad',
-    servicioId: '50008',
+    servicioId: '50015',
+    servicioIds: { es: '50015', en: '50016' },
     slug: 'taller-amor-propio-sexualidad',
-    langId: 'srv_taller-amor-propio-sexualidad',
+    servicioLang: 'srv_taller-amor-propio-sexualidad',
     tipo: 'taller',
     orden: 8,
     pin: false,
@@ -998,9 +1006,10 @@ export const serviciosSemilla = [
 
   {
     id: 'taller-inteligencia-emocional',
-    servicioId: '50009',
+    servicioId: '50017',
+    servicioIds: { es: '50017', en: '50018' },
     slug: 'taller-inteligencia-emocional',
-    langId: 'srv_taller-inteligencia-emocional',
+    servicioLang: 'srv_taller-inteligencia-emocional',
     tipo: 'taller',
     orden: 9,
     pin: false,
@@ -1120,9 +1129,10 @@ export const serviciosSemilla = [
 
   {
     id: 'taller-expresion-artistica',
-    servicioId: '50010',
+    servicioId: '50019',
+    servicioIds: { es: '50019', en: '50020' },
     slug: 'taller-expresion-artistica',
-    langId: 'srv_taller-expresion-artistica',
+    servicioLang: 'srv_taller-expresion-artistica',
     tipo: 'taller',
     orden: 10,
     pin: false,
@@ -1242,9 +1252,10 @@ export const serviciosSemilla = [
 
   {
     id: 'taller-liderazgo-oratoria',
-    servicioId: '50011',
+    servicioId: '50021',
+    servicioIds: { es: '50021', en: '50022' },
     slug: 'taller-liderazgo-oratoria',
-    langId: 'srv_taller-liderazgo-oratoria',
+    servicioLang: 'srv_taller-liderazgo-oratoria',
     tipo: 'taller',
     orden: 11,
     pin: false,
@@ -1364,9 +1375,10 @@ export const serviciosSemilla = [
 
   {
     id: 'taller-orientacion-vocacional',
-    servicioId: '50012',
+    servicioId: '50023',
+    servicioIds: { es: '50023', en: '50024' },
     slug: 'taller-orientacion-vocacional',
-    langId: 'srv_taller-orientacion-vocacional',
+    servicioLang: 'srv_taller-orientacion-vocacional',
     tipo: 'taller',
     orden: 12,
     pin: false,

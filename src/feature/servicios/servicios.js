@@ -315,7 +315,7 @@ export function initServicioShowcase() {
     }
 
     const btn = $('srvRevSubmit');
-    const stop = wiSpin(btn, true, '<i class="fa-solid fa-spinner fa-spin"></i>');
+    const stop = wiSpin(btn, true, cfg.lang === 'en' ? 'Posting...' : 'Publicando...');
     try {
       const res = await fetch('/api/public/reviews', {
         method: 'POST',

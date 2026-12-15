@@ -164,15 +164,52 @@ export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG, override = {}) {
   const description = override?.description || metaActual.description || datosNegocio.bio;
   const schemaData = datosNegocio.seo?.schema || {};
 
-  const preciosServicios = (datosNegocio.servicios || []).map((s) => Number(s.precioPEN ?? s.precio ?? 0)).filter((p) => !isNaN(p) && p > 0);
-  const minPrecio = preciosServicios.length > 0 ? Math.min(...preciosServicios) : 85;
-  const maxPrecio = preciosServicios.length > 0 ? Math.max(...preciosServicios) : 600;
-  const priceRange = schemaData.rangoPrecios || `S/ ${minPrecio} - S/ ${maxPrecio}`;
+  const catalogItems = [
+    ...(Array.isArray(datosNegocio.servicios) ? datosNegocio.servicios : []),
+    ...(Array.isArray(datosNegocio.talleres) ? datosNegocio.talleres : [])
+  ];
+  const preciosServicios = catalogItems.map((s) => Number(s.precioPEN ?? s.precio ?? 0)).filter((p) => !isNaN(p) && p > 0);
+  const minPrecio = preciosServicios.length > 0 ? Math.min(...preciosServicios) : 50;
+  const maxPrecio = preciosServicios.length > 0 ? Math.max(...preciosServicios) : 100;
+  const priceRange = schemaData.rangoPrecios || datosNegocio.seo?.rangoPrecios || `S/ ${minPrecio} - S/ ${maxPrecio}`;
 
   const horasSemana = datosNegocio.horarios?.semana || { abre: '08:00', cierra: '20:00' };
   const horasSabado = datosNegocio.horarios?.sabado || { abre: '08:00', cierra: '20:00' };
   const clinicDesc = schemaData.descripcionCorta?.[idioma] || datosNegocio.bio || description;
-  const sameAs = Object.values(datosNegocio.redes || {}).filter((u) => typeof u === 'string' && u.startsWith('http'));
+  const sameAs = [...new Set(
+    Object.entries(datosNegocio.redes || {})
+      .filter(([k, u]) => k !== 'whatsapp' && k !== 'canalWhatsapp' && typeof u === 'string' && /^https?:\/\//i.test(u) && !/wa\.me|whatsapp\.com/i.test(u))
+      .map(([, u]) => u.trim().replace(/\/+$/, ''))
+  )];
+
+  const homeServiceNodes = esHome ? catalogItems.map((s) => {
+    const pick = (v) => (typeof v === 'object' && v !== null ? (v[idioma] || v.es || '') : (v || ''));
+    const servNom = pick(s.nombre) || s.nombreEn || '';
+    const servDesc = pick(s.descripcion) || s.descripcionEn || '';
+    const slugItem = String(s.slug || s.id || '').trim();
+    const urlItem = slugItem ? `${urlBase}${buildRuta(`/${slugItem}`, idioma)}` : `${urlBase}/#servicios`;
+    const precioNum = Number(s.precioPEN ?? 85);
+    const esTaller = s.tipo === 'taller';
+    return {
+      '@type': esTaller ? 'Course' : 'Service',
+      '@id': `${urlBase}/#servicio-${slugItem}`,
+      name: servNom,
+      description: servDesc,
+      url: urlItem,
+      image: resolverImagenUrl(s.imagen || SEO_IMAGEN.url, urlBase),
+      provider: { '@id': `${urlBase}/#clinic` },
+      ...(esTaller ? {} : { serviceType: pick(s.enfoque) || servNom }),
+      offers: {
+        '@type': 'Offer',
+        url: urlItem,
+        priceCurrency: datosNegocio.moneda || 'PEN',
+        price: isNaN(precioNum) ? '0.00' : precioNum.toFixed(2),
+        priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
+        availability: 'https://schema.org/InStock',
+        seller: { '@id': `${urlBase}/#clinic` }
+      }
+    };
+  }) : [];
 
   const faqLocale = getFeatureLang(faqLocales, idioma);
   const faqItems = esHome && Array.isArray(faqLocale?.faqs) ? faqLocale.faqs : [];
@@ -225,6 +262,13 @@ export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG, override = {}) {
         medicalSpecialty: schemaData.especialidades || ['Psychology', 'Psychotherapy'],
         availableLanguage: LISTA_IDIOMAS.map((x) => x.nombre),
         sameAs,
+        contactPoint: {
+          '@type': 'ContactPoint',
+          telephone: datosNegocio.telefonoMostrado,
+          contactType: 'reservations',
+          url: `${urlBase}${buildRuta('/agendar', idioma)}`,
+          availableLanguage: LISTA_IDIOMAS.map((x) => x.nombre)
+        },
         address: {
           '@type': 'PostalAddress',
           streetAddress: datosNegocio.direccionSede,
@@ -245,31 +289,16 @@ export function getJsonLd(ruta = '/', idioma = DEFAULT_LANG, override = {}) {
         areaServed: datosNegocio.sedes.map((s) => ({
           '@type': 'AdministrativeArea',
           name: typeof s.distrito === 'string' ? s.distrito : (s.nombre?.[idioma] || s.nombre?.es || 'Lima')
-        }))
-      },
-      ...(esHome ? datosNegocio.servicios.map((s) => {
-        const pick = (v) => (typeof v === 'object' && v !== null ? (v[idioma] || v.es || '') : (v || ''));
-        const servNom = pick(s.nombre) || s.nombreEn || '';
-        const servDesc = pick(s.descripcion) || s.descripcionEn || '';
-        const precioNum = Number(s.precioPEN ?? 0);
-        return {
-          '@type': 'Service',
-          '@id': `${urlBase}/#servicio-${s.id || s.slug}`,
-          name: servNom,
-          description: servDesc,
-          image: resolverImagenUrl(s.imagen || SEO_IMAGEN.url, urlBase),
-          provider: { '@id': `${urlBase}/#clinic` },
-          offers: {
-            '@type': 'Offer',
-            url: `${urlBase}/#servicios`,
-            priceCurrency: datosNegocio.moneda || 'PEN',
-            price: isNaN(precioNum) ? '0.00' : precioNum.toFixed(2),
-            priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
-            availability: 'https://schema.org/InStock',
-            seller: { '@id': `${urlBase}/#clinic` }
+        })),
+        ...(homeServiceNodes.length > 0 ? {
+          hasOfferCatalog: {
+            '@type': 'OfferCatalog',
+            name: idioma === 'en' ? 'Clinical Psychology Services & Workshops' : 'Servicios Clínicos y Talleres Psicológicos',
+            itemListElement: homeServiceNodes.map((n) => ({ '@id': n['@id'] }))
           }
-        };
-      }) : []),
+        } : {})
+      },
+      ...homeServiceNodes,
       ...(faqItems.length > 0 ? [{
         '@type': 'FAQPage',
         '@id': `${canonical}#faqpage`,
@@ -296,10 +325,10 @@ export function buildServicioSeo(srvRaw = {}, idioma = DEFAULT_LANG) {
   const descripcion = seoMap.descripcion || srv.descripcion || datosNegocio.bio;
   const keywords = seoMap.keywords || '';
 
-  const imgList = [
+  const imgList = [...new Set([
     resolverImagenUrl(srv.imagen, urlBase),
     ...(Array.isArray(srv.galeria) ? srv.galeria.map((g) => resolverImagenUrl(g?.src, urlBase)) : [])
-  ].filter(Boolean);
+  ].filter(Boolean))];
   const ogImage = imgList[0] || resolverImagenUrl(SEO_IMAGEN.url, urlBase);
 
   const esTaller = srv.tipo === 'taller';
@@ -321,6 +350,7 @@ export function buildServicioSeo(srvRaw = {}, idioma = DEFAULT_LANG) {
         }
       : {
           serviceType: srv.enfoque || srv.nombre || 'Psychological Therapy',
+          performer: { '@id': `${urlBase}/#psychologist` },
           areaServed: [
             { '@type': 'City', name: 'Lima' },
             { '@type': 'Country', name: 'Peru' }
@@ -331,6 +361,7 @@ export function buildServicioSeo(srvRaw = {}, idioma = DEFAULT_LANG) {
       url: canonical,
       priceCurrency: 'PEN',
       price: Number(srv.precioPEN ?? 85).toFixed(2),
+      priceValidUntil: `${new Date().getFullYear() + 1}-12-31`,
       availability: 'https://schema.org/InStock',
       seller: { '@id': `${urlBase}/#clinic` }
     }

@@ -23,7 +23,8 @@ import {
   normalizarFilaForm,
   ESTADOS_REVIEW,
   guardarServiciosAjustesD1,
-  filaReviewADto
+  filaReviewADto,
+  generarSiguienteReviewIdD1
 } from './src/semillas/tablas/tablas.js';
 import negocioSemilla from './src/semillas/negocio.js';
 import serviciosSemilla from './src/semillas/servicios.js';
@@ -675,12 +676,13 @@ async function handlePublicReviews(request, env, url, ctx) {
     }
 
     const nowIso = ahoraUtc();
-    const ins = await env.DB
-      .prepare(`INSERT INTO reviews (slug, autorNombre, rating, comentario, estado, ipHash, creado, actualizado) VALUES (?, ?, ?, ?, 'aprobada', ?, ?, ?)`)
-      .bind(slug, autorNombre, ratingNum, comentario, ipHash, nowIso, nowIso)
+    const nuevoId = crypto.randomUUID();
+    const reviewId = await generarSiguienteReviewIdD1(env.DB);
+    await env.DB
+      .prepare(`INSERT INTO reviews (id, reviewId, slug, autorNombre, rating, comentario, estado, ipHash, creado, actualizado) VALUES (?, ?, ?, ?, ?, ?, 'aprobada', ?, ?, ?)`)
+      .bind(nuevoId, reviewId, slug, autorNombre, ratingNum, comentario, ipHash, nowIso, nowIso)
       .run();
 
-    const nuevoId = Number(ins?.meta?.last_row_id || 0);
     await recalcularRatingServicioD1(env.DB, slug);
 
     const { results = [] } = await env.DB
@@ -713,6 +715,7 @@ async function handlePublicReviews(request, env, url, ctx) {
 
     const item = toReviewUiDto({
       id: nuevoId,
+      reviewId,
       slug,
       autorNombre,
       rating: ratingNum,
@@ -773,9 +776,9 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     if (request.method === 'POST') {
       const body = await request.json().catch(() => null);
       const raw = body?.datos || body;
-      const id = Number(raw?.id || 0);
-      if (!id) return json({ ok: false, error: 'ID de reseña requerido' }, 400);
-      const prev = await env.DB.prepare(`SELECT * FROM reviews WHERE id = ? LIMIT 1`).bind(id).first();
+      const idOrCode = String(raw?.id || raw?.reviewId || '').trim();
+      if (!idOrCode) return json({ ok: false, error: 'ID de reseña requerido' }, 400);
+      const prev = await env.DB.prepare(`SELECT * FROM reviews WHERE id = ? OR reviewId = ? LIMIT 1`).bind(idOrCode, idOrCode).first();
       if (!prev) return json({ ok: false, error: 'Reseña no encontrada' }, 404);
 
       const estado = ESTADOS_REVIEW.has(raw.estado) ? raw.estado : (prev.estado || 'aprobada');
@@ -786,23 +789,23 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
 
       await env.DB
         .prepare(`UPDATE reviews SET estado = ?, verificada = ?, respuestaGestor = ?, respondido = ?, actualizado = ? WHERE id = ?`)
-        .bind(estado, verificada, respuestaGestor, respondido, nowIso, id)
+        .bind(estado, verificada, respuestaGestor, respondido, nowIso, prev.id)
         .run();
 
       await recalcularRatingServicioD1(env.DB, prev.slug);
       await purgePublicCache(url.origin, prev.slug);
 
-      const updated = await env.DB.prepare(`SELECT * FROM reviews WHERE id = ? LIMIT 1`).bind(id).first();
+      const updated = await env.DB.prepare(`SELECT * FROM reviews WHERE id = ? LIMIT 1`).bind(prev.id).first();
       return json({ ok: true, datos: toReviewUiDto(updated || prev) });
     }
     if (request.method === 'DELETE') {
-      const id = Number(url.searchParams.get('id') || 0);
-      if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
-      const prev = await env.DB.prepare(`SELECT slug FROM reviews WHERE id = ? LIMIT 1`).bind(id).first();
-      await env.DB.prepare(`DELETE FROM reviews WHERE id = ?`).bind(id).run();
+      const idOrCode = String(url.searchParams.get('id') || '').trim();
+      if (!idOrCode) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
+      const prev = await env.DB.prepare(`SELECT id, slug FROM reviews WHERE id = ? OR reviewId = ? LIMIT 1`).bind(idOrCode, idOrCode).first();
+      if (prev?.id) await env.DB.prepare(`DELETE FROM reviews WHERE id = ?`).bind(prev.id).run();
       if (prev?.slug) await recalcularRatingServicioD1(env.DB, prev.slug);
       await purgePublicCache(url.origin, prev?.slug || '');
-      return json({ ok: true, id });
+      return json({ ok: true, id: prev?.id || idOrCode });
     }
   }
 
@@ -852,7 +855,7 @@ async function handleGestorRecurso(request, env, url, ctx, recurso) {
     const id = String(url.searchParams.get('id') || '').trim();
     if (!id) return json({ ok: false, error: 'Parámetro id requerido' }, 400);
     if (recurso === 'negocio') return json({ ok: false, error: 'No se puede eliminar negocio principal' }, 400);
-    if (recurso === 'servicios') await env.DB.prepare(`DELETE FROM servicios WHERE id = ? OR slug = ? OR servicioId = ? OR langId = ?`).bind(id, id, id, id).run();
+    if (recurso === 'servicios') await env.DB.prepare(`DELETE FROM servicios WHERE id = ? OR slug = ? OR servicioId = ? OR servicioLang = ?`).bind(id, id, id, id).run();
     else if (recurso === 'noticias') await env.DB.prepare(`DELETE FROM noticias WHERE id = ?`).bind(id).run();
     else if (recurso === 'blogs') await env.DB.prepare(`DELETE FROM blogs WHERE id = ? OR postId = ?`).bind(id, id).run();
     else if (recurso === 'galeria') {

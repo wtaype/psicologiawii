@@ -7,7 +7,7 @@ import { TABLA_BLOGS, filaBlogAPost, guardarBlogD1, guardarBlogsLoteD1 } from '.
 import { TABLA_NOTICIAS, armarNoticiasDesdeFilas, guardarNoticiaD1, guardarNoticiasLoteD1 } from './noticias.js';
 import { TABLA_GALERIA, filaGaleriaADto, guardarGaleriaD1, guardarGaleriaLoteD1 } from './galeria.js';
 import { TABLA_FORMS, FORM_TIPOS, crearFormularioD1, normalizarFilaForm } from './forms.js';
-import { TABLA_REVIEWS, ESTADOS_REVIEW, filaReviewADto } from './reviews.js';
+import { TABLA_REVIEWS, ESTADOS_REVIEW, filaReviewADto, generarSiguienteReviewIdD1 } from './reviews.js';
 
 export const TABLAS_D1 = [
   TABLA_NEGOCIO,
@@ -44,5 +44,6 @@ export {
   guardarGaleriaLoteD1,
   crearFormularioD1,
   normalizarFilaForm,
-  filaReviewADto
+  filaReviewADto,
+  generarSiguienteReviewIdD1
 };

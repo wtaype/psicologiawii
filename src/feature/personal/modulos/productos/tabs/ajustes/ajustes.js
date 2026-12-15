@@ -158,7 +158,7 @@ export function inicializarAjustesServicios() {
     const destinos = IDIOMAS_DISPONIBLES.map((l) => l.code).filter((c) => c !== 'es');
     if (!destinos.length) return;
     const btn = $('prAjBtnTraducirIA');
-    const stop = wiSpin(btn, true, '<i class="fa-solid fa-spinner fa-spin"></i> Traduciendo...');
+    const stop = wiSpin(btn, true, 'Traduciendo...');
     try {
       const trMap = await traducirAjustesServicios(es, destinos);
       destinos.forEach((code) => {
@@ -180,7 +180,7 @@ export function inicializarAjustesServicios() {
   $('prAjForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = $('prAjBtnGuardar');
-    const stop = wiSpin(btn, true, '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...');
+    const stop = wiSpin(btn, true, 'Guardando...');
     try {
       _draft = await guardarAjustesServiciosCentral(_draft);
       pintarInputs();

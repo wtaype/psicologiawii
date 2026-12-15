@@ -14,7 +14,7 @@ const esActivo = tabActivo === 'productos';
   <div class="ps-section-header">
     <div class="ps-section-title-wrap">
       <h1 class="ps-section-title"><i class="fa-solid fa-boxes-stacked sn-header-icon"></i> Catálogo de Servicios &amp; Talleres</h1>
-      <p class="ps-section-sub">Administra especialidades clínicas, páginas SEO (/&#123;slug&#125;), paquetes y plantillas de WhatsApp en tiempo real.</p>
+      <p class="ps-section-sub">Administra especialidades clínicas, páginas SEO (/&#123;slug&#125;), galería R2 y plantillas de WhatsApp en tiempo real.</p>
     </div>
     <div class="ps-header-actions">
       <button type="button" class="ps-btn ps-btn-secondary" id="prBtnSincronizar" title="Sincronizar catálogo con Cloudflare D1">
@@ -43,7 +43,7 @@ const esActivo = tabActivo === 'productos';
       <div class="pr-metric-card">
         <div class="pr-metric-icon total"><i class="fa-solid fa-layer-group"></i></div>
         <div class="pr-metric-info">
-          <span class="pr-metric-num" id="prStatTotal">0</span>
+          <span class="pr-metric-num" id="prStatTotal">—</span>
           <span class="pr-metric-label">Total Catálogo</span>
         </div>
       </div>
@@ -51,7 +51,7 @@ const esActivo = tabActivo === 'productos';
       <div class="pr-metric-card">
         <div class="pr-metric-icon active"><i class="fa-solid fa-brain"></i></div>
         <div class="pr-metric-info">
-          <span class="pr-metric-num" id="prStatServicios">0</span>
+          <span class="pr-metric-num" id="prStatServicios">—</span>
           <span class="pr-metric-label">Especialidades Clínicas</span>
         </div>
       </div>
@@ -59,7 +59,7 @@ const esActivo = tabActivo === 'productos';
       <div class="pr-metric-card">
         <div class="pr-metric-icon alert"><i class="fa-solid fa-people-group"></i></div>
         <div class="pr-metric-info">
-          <span class="pr-metric-num" id="prStatAsesorias">0</span>
+          <span class="pr-metric-num" id="prStatAsesorias">—</span>
           <span class="pr-metric-label">Talleres Vivenciales</span>
         </div>
       </div>
@@ -94,8 +94,29 @@ const esActivo = tabActivo === 'productos';
       </div>
     </div>
 
-    <!-- 3. Grid Dinámico de Tarjetas -->
-    <div class="pr-grid" id="prGridProductos"></div>
+    <!-- 3. Grid Dinámico de Tarjetas (con Skeleton CSS SSR 0ms para evitar parpadeo en blanco) -->
+    <div class="pr-grid" id="prGridProductos">
+      {Array.from({ length: 6 }).map(() => (
+        <article class="pr-card pr-skeleton-card" aria-hidden="true">
+          <div class="pr-card-header">
+            <div class="pr-card-badges">
+              <span class="pr-sk pr-sk-pill"></span>
+              <span class="pr-sk pr-sk-tag"></span>
+            </div>
+            <span class="pr-sk pr-sk-switch"></span>
+          </div>
+          <div class="pr-sk pr-sk-media"></div>
+          <div class="pr-sk pr-sk-title"></div>
+          <div class="pr-sk pr-sk-sub"></div>
+          <div class="pr-sk pr-sk-slug"></div>
+          <div class="pr-sk-row2">
+            <div class="pr-sk pr-sk-box"></div>
+            <div class="pr-sk pr-sk-box"></div>
+          </div>
+          <div class="pr-sk pr-sk-btn"></div>
+        </article>
+      ))}
+    </div>
 
     <!-- 4. Estado Vacío -->
     <div class="pr-empty-box" id="prEmptyState" hidden>

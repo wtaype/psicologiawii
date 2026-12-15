@@ -142,6 +142,12 @@ function esDdlTablaCompatible(def, ddlSql = '') {
   if (!Array.isArray(def.pk) && /PRIMARY\s+KEY\s*\([^)]+,[^)]+\)/i.test(ddlSql)) {
     return false;
   }
+  if (!def.columnas?.id?.includes('AUTOINCREMENT') && /\bAUTOINCREMENT\b/i.test(ddlSql)) {
+    return false;
+  }
+  if (def.nombre === 'servicios' && /\blangId\b/i.test(ddlSql)) {
+    return false;
+  }
   for (const col of Object.keys(def.columnas || {})) {
     if (!new RegExp(`(?:\\(|,)\\s*["'\`]?${col}["'\`]?\\s+`, 'i').test(ddlSql)) return false;
   }

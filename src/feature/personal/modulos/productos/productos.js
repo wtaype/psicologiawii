@@ -127,7 +127,7 @@ export function inicializarProductos() {
         <img class="pr-card-img" src="${esc(resolverUrlCompleta(p.imagen))}" alt="${esc(nomEs)}" loading="lazy" />
         <div class="pr-media-overlay">
           <span class="pr-rating-pill"><i class="fa-solid fa-star"></i> ${Number(p.rating ?? 5).toFixed(1)}</span>
-          ${p.paquetes?.length ? `<span class="pr-pack-pill"><i class="fa-solid fa-boxes-packing"></i> ${p.paquetes.length} opciones</span>` : ''}
+          ${p.galeria?.length ? `<span class="pr-pack-pill pr-galeria-pill"><i class="fa-regular fa-images"></i> ${p.galeria.length} fotos</span>` : ''}
         </div>
       </div>
 
@@ -187,7 +187,8 @@ export function inicializarProductos() {
       pinEl: el.querySelector('.pr-btn-pin'),
       precioEl: el.querySelector('.pr-quick-precio'),
       durEl: el.querySelector('.pr-quick-duracion'),
-      chipDurEl: el.querySelector('.pr-chip-dur')
+      chipDurEl: el.querySelector('.pr-chip-dur'),
+      galPillEl: el.querySelector('.pr-galeria-pill')
     });
     return el;
   }
@@ -210,6 +211,9 @@ export function inicializarProductos() {
     if (ref.precioEl && document.activeElement !== ref.precioEl) ref.precioEl.value = String(p.precioPEN ?? 85);
     if (ref.durEl && document.activeElement !== ref.durEl) ref.durEl.value = p.duracion?.es || '45 - 60 min';
     if (ref.chipDurEl) ref.chipDurEl.textContent = p.duracion?.es || '45 - 60 min';
+    if (ref.galPillEl && p.galeria?.length) {
+      ref.galPillEl.innerHTML = `<i class="fa-regular fa-images"></i> ${p.galeria.length} fotos`;
+    }
   }
 
   function aplicarFiltros() {
@@ -244,8 +248,13 @@ export function inicializarProductos() {
     ensureNoMatchEl().hidden = visibles > 0;
   }
 
+  function limpiarSkeletons() {
+    prGrid?.querySelectorAll('.pr-skeleton-card').forEach((n) => n.remove());
+  }
+
   function renderCatalogo() {
     if (!prGrid) return;
+    limpiarSkeletons();
     actualizarMetricas();
 
     const listaOrdenada = [...productosCache].map(normalizarProducto).sort((a, b) => (a.orden || 999) - (b.orden || 999));
@@ -297,7 +306,7 @@ export function inicializarProductos() {
   });
 
   prBtnSincronizar?.addEventListener('click', async () => {
-    const stop = wiSpin(prBtnSincronizar, true, '<i class="fa-solid fa-rotate fa-spin"></i> Sincronizando...');
+    const stop = wiSpin(prBtnSincronizar, true, 'Sincronizando...');
     try {
       const res = await sincronizarServiciosD1();
       productosCache = res.datos || [];
@@ -328,7 +337,7 @@ export function inicializarProductos() {
       const val = parseFloat(String(qPrecio.value || '').replace(',', '.'));
       if (!item || isNaN(val) || val < 0) return;
       item.precioPEN = val;
-      await guardarServicioD1(item);
+      void guardarServicioD1(item, { background: true });
       qPrecio.classList.add('pr-input-saved');
       setTimeout(() => qPrecio.classList.remove('pr-input-saved'), 900);
       return;
@@ -341,7 +350,7 @@ export function inicializarProductos() {
       const val = qDur.value.trim();
       if (!item || !val) return;
       item.duracion = { ...(typeof item.duracion === 'object' ? item.duracion : {}), es: val };
-      await guardarServicioD1(item);
+      void guardarServicioD1(item, { background: true });
       qDur.classList.add('pr-input-saved');
       setTimeout(() => qDur.classList.remove('pr-input-saved'), 900);
     }
@@ -360,7 +369,7 @@ export function inicializarProductos() {
       const item = obtenerProductosLocal().find((x) => x.id === btnPin.dataset.pinId);
       if (!item) return;
       item.pin = !item.pin;
-      await guardarServicioD1(item);
+      void guardarServicioD1(item, { background: true });
       productosCache = obtenerProductosLocal();
       renderCatalogo();
       return;

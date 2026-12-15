@@ -20,7 +20,7 @@
     </div>
 
     <!-- Cuerpo Split 2 Columnas -->
-    <form id="prFormProducto" class="pr-modal-body-split">
+    <form id="prFormProducto" class="pr-modal-body-split" novalidate>
       <input type="hidden" id="prFormId" />
 
       <!-- ── COLUMNA IZQUIERDA: PARÁMETROS BASE, SLUG & PORTADA R2 ── -->
@@ -246,16 +246,6 @@
                 <button type="button" class="pr-add-btn" id="prBtnAddGarantia"><i class="fa-solid fa-plus pr-c-ok"></i> Agregar</button>
               </div>
               <div class="pr-dyn-list" id="prListGarantias"></div>
-            </div>
-
-            <!-- Paquetes / Opciones de Sesiones (Opcional, Global) -->
-            <div class="pr-block-card">
-              <div class="pr-block-head">
-                <span class="pr-block-title"><i class="fa-solid fa-boxes-packing pr-c-info"></i> Opciones de Sesiones / Packs <span class="pr-tag-global">GLOBAL</span></span>
-                <button type="button" class="pr-add-btn" id="prBtnAddPaquete"><i class="fa-solid fa-plus pr-c-info"></i> Agregar Opción</button>
-              </div>
-              <p class="pr-block-hint">Opcional: permite al paciente elegir entre 1 Sesión o Pack (ej. 4 sesiones con descuento) en la calculadora lateral.</p>
-              <div class="pr-dyn-list" id="prListPaquetes"></div>
             </div>
 
             <!-- Horarios Globales -->

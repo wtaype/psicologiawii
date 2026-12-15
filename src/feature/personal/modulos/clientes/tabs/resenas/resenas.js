@@ -147,7 +147,7 @@ export function initResenas() {
   async function cargarResenas(force = false) {
     if (_cargado && !force) return;
     poblarServicios();
-    const stop = btnSync ? wiSpin(btnSync, true, '<i class="fa-solid fa-rotate fa-spin"></i>') : null;
+    const stop = btnSync ? wiSpin(btnSync, true, 'Actualizando...') : null;
     try {
       const headers = await obtenerHeadersGestor(true);
       const res = await fetch('/api/gestor/reviews', { headers });

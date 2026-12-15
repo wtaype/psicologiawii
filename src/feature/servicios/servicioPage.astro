@@ -1,7 +1,7 @@
 ---
 // src/feature/servicios/servicioPage.astro
 // Landing SEO & Conversión para cada Servicio / Taller (/{slug} y /en/{slug})
-import './servicioPage.css';
+import servicioPageCss from './servicioPage.css?inline';
 import { buildRuta } from '@idioma';
 import { datosNegocio } from '@/negocio.js';
 import { SERVICIOS_UI, AJUSTES_SERVICIOS_SEED, aplanarProducto, construirUrlWhatsAppServicio } from '@feature/personal/modulos/productos/dataProductos.js';
@@ -90,6 +90,8 @@ const configJson = JSON.stringify({
   resenasSeed: Number(srv.resenasQ ?? 0)
 });
 ---
+
+<style is:global set:html={servicioPageCss}></style>
 
 <div class="conwii srv-conwii" id="srvShowcaseRoot" data-srv-slug={srv.slug} data-srv-lang={lang} data-config={configJson}>
 

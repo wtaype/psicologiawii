@@ -74,8 +74,12 @@ export function generarSlug(texto = '') {
 export function generarSiguienteServicioId(lista = []) {
   const arr = Array.isArray(lista) && lista.length ? lista : obtenerProductosLocal();
   const max = arr.reduce((m, s) => {
-    const n = parseInt(String(s?.servicioId || ''), 10);
-    return (!isNaN(n) && n >= BASE_SERVICIO_ID && n > m) ? n : m;
+    const cands = [s?.servicioId, ...Object.values(s?.servicioIds || {})];
+    for (const c of cands) {
+      const n = parseInt(String(c || ''), 10);
+      if (!isNaN(n) && n >= BASE_SERVICIO_ID && n > m) m = n;
+    }
+    return m;
   }, BASE_SERVICIO_ID - 1);
   return String(max + 1);
 }
@@ -90,7 +94,11 @@ export function validarSlugServicio(rawSlug = '', actualIdOrSlug = '', listaServ
   const servicios = Array.isArray(listaServicios) ? listaServicios : obtenerProductosLocal();
   const claveActual = String(actualIdOrSlug || '').trim();
   const hitServicio = servicios.find((s) =>
-    s.slug === slug && s.id !== claveActual && s.uid !== claveActual && s.servicioId !== claveActual
+    s.slug === slug &&
+    s.id !== claveActual &&
+    s.uid !== claveActual &&
+    s.servicioId !== claveActual &&
+    !Object.values(s.servicioIds || {}).includes(claveActual)
   );
   if (hitServicio) {
     return {
@@ -127,10 +135,13 @@ const findSeedMatch = (p = {}) => {
   if (!Array.isArray(serviciosSemilla) || !serviciosSemilla.length) return null;
   const slug = String(p.slug || p.id || '').trim();
   const sId = String(p.servicioId || '').trim();
-  return serviciosSemilla.find((s) => (s.slug && s.slug === slug) || (sId && s.servicioId === sId)) || null;
+  return serviciosSemilla.find((s) =>
+    (s.slug && s.slug === slug) ||
+    (sId && (s.servicioId === sId || Object.values(s.servicioIds || {}).includes(sId)))
+  ) || null;
 };
 
-/** Enriquece filas previas de caché/D1 vacías o de versiones semilla anteriores conservando precio, orden, estado y pin. */
+/** Enriquece solo campos vacíos desde semilla sin sobrescribir cambios reales guardados en D1. */
 function enriquecerConSemillaSiFalta(prod = {}) {
   const seed = findSeedMatch(prod);
   if (!seed) return prod;
@@ -141,27 +152,7 @@ function enriquecerConSemillaSiFalta(prod = {}) {
     prod.faqs?.es?.length &&
     prod.galeria?.length
   );
-  const seedMasNueva = toMs(seed.actualizado) > toMs(prod.actualizado);
-  if (hasRich && !seedMasNueva) return prod;
-  if (seedMasNueva && prod.actualizado) {
-    return {
-      ...prod,
-      tituloLargo: seed.tituloLargo,
-      descripcion: seed.descripcion,
-      badgeIzq: prod.badgeIzq?.es ? prod.badgeIzq : seed.badgeIzq,
-      badgeDer: prod.badgeDer?.es ? prod.badgeDer : seed.badgeDer,
-      galeria: seed.galeria,
-      horarios: prod.horarios?.length ? prod.horarios : seed.horarios,
-      paquetes: prod.paquetes?.length ? prod.paquetes : seed.paquetes,
-      garantias: seed.garantias,
-      sobreExperiencia: seed.sobreExperiencia,
-      proceso: seed.proceso,
-      noIncluye: seed.noIncluye,
-      faqs: seed.faqs,
-      seo: seed.seo,
-      actualizado: seed.actualizado
-    };
-  }
+  if (hasRich) return prod;
   return {
     ...seed,
     ...prod,
@@ -193,8 +184,11 @@ export function normalizarProducto(p = {}) {
   const garantias = toListMap(prod.garantias, prod.garantiasEn, GARANTIAS_DEFAULT.es, GARANTIAS_DEFAULT.en);
   const precioPEN = Number(prod.precioPEN ?? prod.precio ?? 85);
   const uid = prod.uid || (/^[0-9a-f]{8}-/i.test(String(prod.id || '')) ? prod.id : '');
-  const servicioId = String(prod.servicioId || '').trim();
-  const langId = String(prod.langId || `srv_${slug}`);
+  const servicioId = String(prod.servicioId || prod.servicioIds?.es || '').trim();
+  const servicioIds = (prod.servicioIds && typeof prod.servicioIds === 'object')
+    ? { ...prod.servicioIds }
+    : (servicioId ? { es: servicioId } : {});
+  const servicioLang = String(prod.servicioLang || prod.langId || `srv_${slug}`);
   const userId = cleanUid(prod.userId);
 
   const imagen = String(prod.imagen || '/imgwii/servicios/psicoterapia-individual.webp');
@@ -223,8 +217,9 @@ export function normalizarProducto(p = {}) {
     ...(uid ? { uid } : {}),
     ...(prod.uuids ? { uuids: prod.uuids } : {}),
     servicioId,
+    ...(Object.keys(servicioIds).length ? { servicioIds } : {}),
     slug,
-    langId,
+    servicioLang,
     orden: Number(prod.orden ?? 1),
     pin: Boolean(prod.pin),
     estado,
@@ -362,7 +357,17 @@ export async function sincronizarServiciosD1(opciones = {}) {
     locales.forEach((l) => {
       const r = mapa.get(l.id);
       if (!r) return;
-      if (toMs(l.actualizado) > toMs(r.actualizado)) mapa.set(l.id, { ...r, ...l });
+      if (toMs(l.actualizado) > toMs(r.actualizado)) {
+        mapa.set(l.id, {
+          ...r,
+          ...l,
+          uid: r.uid || l.uid,
+          uuids: r.uuids || l.uuids,
+          servicioId: r.servicioId || l.servicioId,
+          servicioIds: r.servicioIds || l.servicioIds,
+          servicioLang: r.servicioLang || l.servicioLang
+        });
+      }
     });
 
     const fusionados = Array.from(mapa.values())
@@ -393,12 +398,19 @@ export async function resembrarServiciosDesdeSemilla() {
   return semillas;
 }
 
-export async function guardarServicioD1(productoRaw = {}) {
+export async function guardarServicioD1(productoRaw = {}, { background = false } = {}) {
   const activeUser = getUsuarioActivo();
   const actuales = [...obtenerProductosLocal()];
+  let nextNum = Number(generarSiguienteServicioId(actuales));
+  const servicioIds = { ...(productoRaw.servicioIds || {}) };
+  if (!servicioIds.es) servicioIds.es = String(productoRaw.servicioId || nextNum++);
+  for (const { code } of IDIOMAS_DISPONIBLES) {
+    if (!servicioIds[code]) servicioIds[code] = String(nextNum++);
+  }
   const base = normalizarProducto({
     ...productoRaw,
-    servicioId: productoRaw.servicioId || generarSiguienteServicioId(actuales)
+    servicioId: servicioIds.es,
+    servicioIds
   });
 
   const prodFinal = {
@@ -409,7 +421,14 @@ export async function guardarServicioD1(productoRaw = {}) {
     actualizado: ahoraUtc()
   };
 
-  const idx = actuales.findIndex((p) => p.id === prodFinal.id || p.slug === prodFinal.slug);
+  const matchServicio = (p) =>
+    (prodFinal.uid && (p.uid === prodFinal.uid || Object.values(p.uuids || {}).includes(prodFinal.uid))) ||
+    (prodFinal.servicioLang && p.servicioLang === prodFinal.servicioLang) ||
+    (prodFinal.servicioId && p.servicioId === prodFinal.servicioId) ||
+    p.id === prodFinal.id ||
+    p.slug === prodFinal.slug;
+
+  const idx = actuales.findIndex(matchServicio);
   if (idx >= 0) actuales[idx] = prodFinal;
   else actuales.push(prodFinal);
 
@@ -427,18 +446,34 @@ export async function guardarServicioD1(productoRaw = {}) {
     listaStorage: actuales,
     redeploy: true,
     forzarWrite: true,
-    mensajeExito: `Servicio "${prodFinal.nombre.es || prodFinal.id}" actualizado al instante`
+    enSegundoPlano: background,
+    onSync: (datoSrv) => {
+      if (!datoSrv) return;
+      const normSrv = normalizarProducto(datoSrv);
+      const lista = [...(_memoriaProductos || obtenerProductosLocal())];
+      const pos = lista.findIndex((p) =>
+        (normSrv.uid && p.uid === normSrv.uid) ||
+        (normSrv.servicioLang && p.servicioLang === normSrv.servicioLang) ||
+        p.id === normSrv.id
+      );
+      if (pos >= 0) lista[pos] = normSrv;
+      else lista.push(normSrv);
+      lista.sort((a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999));
+      _memoriaProductos = lista;
+      savels(STORAGE_KEY, lista);
+    },
+    mensajeExito: `Servicio "${prodFinal.nombre.es || prodFinal.id}" guardado en Cloudflare D1`
   });
 
   return res?.datos ? normalizarProducto(res.datos) : prodFinal;
 }
 
-export async function cambiarEstadoServicioD1(id, nuevoEstado) {
+export async function cambiarEstadoServicioD1(id, nuevoEstado, { background = true } = {}) {
   const lista = obtenerProductosLocal();
   const item = lista.find((p) => p.id === id);
   if (!item) return null;
   item.estado = (nuevoEstado === 'borrador' || nuevoEstado === 'pausado') ? 'borrador' : 'publicado';
-  return guardarServicioD1(item);
+  return guardarServicioD1(item, { background });
 }
 
 export async function eliminarServicioD1(id) {

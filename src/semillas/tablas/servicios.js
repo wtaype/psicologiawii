@@ -1,5 +1,5 @@
 // src/semillas/tablas/servicios.js
-// Tabla: servicios (100% camelCase, 38 columnas limpias sin *Json, servicioId desde 50001+, solo estado 'publicado'|'borrador')
+// Tabla: servicios (38 cols camelCase · servicioId ÚNICO por fila 50001+ · servicioLang agrupa idiomas)
 import { toPipe, fromPipe, safeJson, pickJsonCol, pickLang, ahoraUtc, hoyLocalSlash, toIsoUtc, cleanUserId, detectarIdiomas, batchUpsertFilas, construirCreateTableSQL } from './motor.js';
 
 export const BASE_SERVICIO_ID = 50001;
@@ -25,7 +25,7 @@ export const TABLA_SERVICIOS = {
     pin: "INTEGER NOT NULL DEFAULT 0",
     estado: "TEXT NOT NULL DEFAULT 'publicado'",
     lang: "TEXT NOT NULL DEFAULT 'es'",
-    langId: "TEXT DEFAULT ''",
+    servicioLang: "TEXT DEFAULT ''",
     slug: "TEXT NOT NULL DEFAULT ''",
     tipo: "TEXT NOT NULL DEFAULT 'psicologia'",
     precioPEN: "REAL NOT NULL DEFAULT 85",
@@ -61,12 +61,14 @@ export const TABLA_SERVICIOS = {
   indices: [
     'CREATE INDEX IF NOT EXISTS idx_servicios_lang ON servicios(lang, estado, orden ASC)',
     'CREATE INDEX IF NOT EXISTS idx_servicios_slug ON servicios(lang, slug)',
-    'CREATE INDEX IF NOT EXISTS idx_servicios_servicioId ON servicios(servicioId)'
+    'CREATE INDEX IF NOT EXISTS idx_servicios_servicioId ON servicios(servicioId)',
+    'CREATE INDEX IF NOT EXISTS idx_servicios_servicioLang ON servicios(servicioLang, lang)'
   ],
   async migrarTabla(db, actuales) {
     if (!actuales.size) return false;
     const tieneLegacyJson = ['galeriaJson', 'horariosJson', 'paquetesJson', 'canalesJson', 'sobreJson', 'procesoJson', 'faqsJson', 'seoJson'].some((c) => actuales.has(c));
-    const esVieja = tieneLegacyJson || actuales.has('precio_pen') || actuales.has('tag_clase') || actuales.has('user_id') || actuales.has('activo');
+    const tieneLangIdViejo = actuales.has('langId') || !actuales.has('servicioLang');
+    const esVieja = tieneLegacyJson || tieneLangIdViejo || actuales.has('precio_pen') || actuales.has('tag_clase') || actuales.has('user_id') || actuales.has('activo');
     const ddlRow = !esVieja
       ? await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'servicios' LIMIT 1`).first().catch(() => null)
       : null;
@@ -74,26 +76,33 @@ export const TABLA_SERVICIOS = {
       ddlRow?.sql &&
       (/PRIMARY\s+KEY\s*\(\s*id\s*,\s*lang\s*\)/i.test(ddlRow.sql) || !/creado\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+CURRENT_TIMESTAMP/i.test(ddlRow.sql))
     );
-    if (!esVieja && !faltaEsquemaNuevo) return false;
+    const dupRow = !esVieja && !faltaEsquemaNuevo
+      ? await db.prepare(`SELECT COUNT(*) - COUNT(DISTINCT servicioId) AS dup FROM servicios WHERE servicioId != ''`).first().catch(() => null)
+      : null;
+    const tieneServicioIdDup = Number(dupRow?.dup || 0) > 0;
+    if (!esVieja && !faltaEsquemaNuevo && !tieneServicioIdDup) return false;
 
-    const { results: viejas = [] } = await db.prepare(`SELECT * FROM servicios ORDER BY orden ASC`).all().catch(() => ({ results: [] }));
+    const { results: viejas = [] } = await db
+      .prepare(`SELECT * FROM servicios ORDER BY orden ASC, CASE WHEN lang = 'es' THEN 0 ELSE 1 END ASC, creado ASC`)
+      .all()
+      .catch(() => ({ results: [] }));
     await db.prepare(`DROP TABLE IF EXISTS servicios`).run();
     await db.prepare(construirCreateTableSQL(TABLA_SERVICIOS)).run();
 
-    const mapaCodigo = new Map();
+    const usados = new Set();
     const filasMigrar = [];
     let seq = BASE_SERVICIO_ID;
 
     for (const r of viejas) {
       if (!r) continue;
       const slug = String(r.slug || (!esUuid(r.id) ? r.id : toSlugClean(r.nombre || 'servicio'))).trim();
-      const langId = String(r.langId || (slug ? `srv_${slug}` : '')).trim();
-      const claveGrupo = langId || slug || String(r.id || '');
+      const servicioLang = String(r.servicioLang || r.langId || (slug ? `srv_${slug}` : '')).trim();
       let srvCode = String(r.servicioId || '').trim();
-      if (!srvCode) {
-        if (!mapaCodigo.has(claveGrupo)) mapaCodigo.set(claveGrupo, String(seq++));
-        srvCode = mapaCodigo.get(claveGrupo);
+      if (!srvCode || usados.has(srvCode)) {
+        while (usados.has(String(seq))) seq++;
+        srvCode = String(seq++);
       }
+      usados.add(srvCode);
 
       const uid = esUuid(r.id) ? String(r.id) : crypto.randomUUID();
       filasMigrar.push({
@@ -103,7 +112,7 @@ export const TABLA_SERVICIOS = {
         pin: r.pin ? 1 : 0,
         estado: normalizarEstadoServicio(r.estado, r.activo),
         lang: String(r.lang || 'es'),
-        langId,
+        servicioLang,
         slug: slug || uid,
         tipo: String(r.tipo || 'psicologia'),
         precioPEN: Number(r.precioPEN ?? r.precio_pen ?? 85),
@@ -151,7 +160,7 @@ export function filaServicioADto(r) {
     pin: Boolean(r.pin),
     estado: est,
     lang: r.lang || 'es',
-    langId: r.langId || '',
+    servicioLang: r.servicioLang || r.langId || '',
     slug: r.slug || r.id,
     tipo: r.tipo || 'psicologia',
     precioPEN: Number(r.precioPEN ?? r.precio_pen ?? 85),
@@ -190,21 +199,21 @@ export function armarServiciosDesdeFilas(rows = []) {
   const grupos = new Map();
   for (const r of rows) {
     if (!r?.id) continue;
-    const key = r.langId || r.slug || r.id;
+    const key = r.servicioLang || r.langId || r.slug || r.id;
     if (!grupos.has(key)) grupos.set(key, []);
     grupos.get(key).push(r);
   }
   const salida = [];
   for (const [, lista] of grupos.entries()) {
     const esRow = lista.find((x) => x.lang === 'es') || lista[0];
-    const enRow = lista.find((x) => x.lang === 'en') || esRow;
     const slug = esRow.slug || (!esUuid(esRow.id) ? esRow.id : toSlugClean(esRow.nombre || esRow.id));
-    const langId = esRow.langId || (slug ? `srv_${slug}` : '');
+    const servicioLang = esRow.servicioLang || esRow.langId || (slug ? `srv_${slug}` : '');
     const estado = normalizarEstadoServicio(esRow.estado, esRow.activo);
     const mapOf = (col) => Object.fromEntries(lista.map((x) => [x.lang, x[col] || esRow[col] || '']));
     const pipeMapOf = (col) => Object.fromEntries(lista.map((x) => [x.lang, fromPipe(x[col] || esRow[col] || '')]));
     const jsonMapOf = (col, fb) => Object.fromEntries(lista.map((x) => [x.lang, safeJson(x[col] || esRow[col], fb)]));
     const uuids = Object.fromEntries(lista.map((x) => [x.lang, x.id]));
+    const servicioIds = Object.fromEntries(lista.map((x) => [x.lang, x.servicioId || '']));
     const precio = Number(esRow.precioPEN ?? esRow.precio_pen ?? 85);
 
     salida.push({
@@ -212,8 +221,9 @@ export function armarServiciosDesdeFilas(rows = []) {
       uid: esRow.id,
       uuids,
       servicioId: esRow.servicioId || '',
+      servicioIds,
       slug,
-      langId,
+      servicioLang,
       orden: Number(esRow.orden ?? 1),
       pin: Boolean(esRow.pin),
       estado,
@@ -257,23 +267,44 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
   if (!lista.length) return [];
 
   const { results: actuales = [] } = await db
-    .prepare(`SELECT id, servicioId, slug, langId, lang, creado FROM servicios`)
+    .prepare(`SELECT id, servicioId, slug, servicioLang, lang, creado FROM servicios`)
     .all()
     .catch(() => ({ results: [] }));
 
   const porClave = new Map();
-  const codePorGrupo = new Map();
+  const dueñoPorCodigo = new Map();
   let maxCode = BASE_SERVICIO_ID - 1;
 
   for (const r of actuales) {
     if (r.slug && r.lang) porClave.set(`s:${r.slug}|${r.lang}`, r);
-    if (r.langId && r.lang) porClave.set(`l:${r.langId}|${r.lang}`, r);
-    if (r.servicioId) {
-      if (r.slug) codePorGrupo.set(r.slug, r.servicioId);
-      if (r.langId) codePorGrupo.set(r.langId, r.servicioId);
-      if (/^\d+$/.test(String(r.servicioId))) maxCode = Math.max(maxCode, Number(r.servicioId));
+    if (r.servicioLang && r.lang) porClave.set(`l:${r.servicioLang}|${r.lang}`, r);
+    const code = String(r.servicioId || '').trim();
+    if (code) {
+      dueñoPorCodigo.set(code, r.id);
+      if (/^\d+$/.test(code)) maxCode = Math.max(maxCode, Number(code));
     }
   }
+
+  const asignadosBatch = new Set();
+  const reservarCodigo = (preferido = '', rowId = '') => {
+    const cand = String(preferido || '').trim();
+    const disponible = cand && !asignadosBatch.has(cand) && (!dueñoPorCodigo.has(cand) || dueñoPorCodigo.get(cand) === rowId);
+    if (disponible) {
+      asignadosBatch.add(cand);
+      dueñoPorCodigo.set(cand, rowId);
+      if (/^\d+$/.test(cand)) maxCode = Math.max(maxCode, Number(cand));
+      return cand;
+    }
+    let next = maxCode + 1;
+    while (asignadosBatch.has(String(next)) || (dueñoPorCodigo.has(String(next)) && dueñoPorCodigo.get(String(next)) !== rowId)) {
+      next++;
+    }
+    maxCode = next;
+    const code = String(next);
+    asignadosBatch.add(code);
+    dueñoPorCodigo.set(code, rowId);
+    return code;
+  };
 
   const nowIso = ahoraUtc();
   const filasUpsert = [];
@@ -282,22 +313,16 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
   for (const item of lista) {
     const creadoIso = toIsoUtc(item.creado, nowIso);
     const slug = String(item.slug || (!esUuid(item.id) && !/^\d+$/.test(String(item.id || '')) ? item.id : '') || toSlugClean(pickLang(item.nombre, 'es', 'servicio'))).trim();
-    const langId = String(item.langId || (slug ? `srv_${slug}` : '')).trim();
+    const servicioLang = String(item.servicioLang || item.langId || (slug ? `srv_${slug}` : '')).trim();
     const langs = item.lang && typeof item.nombre === 'string'
       ? [String(item.lang).trim().toLowerCase()]
       : detectarIdiomas(item, [item.nombre, item.descripcion, item.enfoque]);
-
-    let servicioId = String(item.servicioId || codePorGrupo.get(slug) || codePorGrupo.get(langId) || '').trim();
-    if (!servicioId) {
-      servicioId = String(++maxCode);
-      if (slug) codePorGrupo.set(slug, servicioId);
-      if (langId) codePorGrupo.set(langId, servicioId);
-    }
 
     const publicadoFmt = String(item.publicado || hoyLocalSlash(tz)).replace(/-/g, '/');
     const ownerId = cleanUserId(item.userId) || cleanUserId(uid);
     const estado = normalizarEstadoServicio(item.estado, item.activo);
     const uuids = { ...(item.uuids || {}) };
+    const servicioIds = { ...(item.servicioIds || {}) };
     let creadoFinal = creadoIso;
 
     for (const lang of langs) {
@@ -308,19 +333,23 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
         ? (item.noIncluye[lang] || item.noIncluye.es || [])
         : (item.noIncluye || []);
 
-      const hit = porClave.get(`s:${slug}|${lang}`) || porClave.get(`l:${langId}|${lang}`);
+      const hit = porClave.get(`s:${slug}|${lang}`) || porClave.get(`l:${servicioLang}|${lang}`);
       const rowId = uuids[lang] || (esUuid(item.uid) && lang === 'es' ? item.uid : (esUuid(item.id) && langs.length === 1 ? item.id : '')) || hit?.id || crypto.randomUUID();
       uuids[lang] = rowId;
       if (lang === 'es' && hit?.creado) creadoFinal = toIsoUtc(hit.creado, creadoIso);
 
+      const preferido = item.servicioIds?.[lang] || hit?.servicioId || (lang === langs[0] ? item.servicioId : '');
+      const rowServicioId = reservarCodigo(preferido, rowId);
+      servicioIds[lang] = rowServicioId;
+
       filasUpsert.push({
         id: rowId,
-        servicioId,
+        servicioId: rowServicioId,
         orden: Number(item.orden ?? 1),
         pin: item.pin ? 1 : 0,
         estado,
         lang,
-        langId,
+        servicioLang,
         slug,
         tipo: String(item.tipo || 'psicologia'),
         precioPEN: Number(item.precioPEN ?? item.precio ?? 85),
@@ -362,14 +391,16 @@ export async function guardarServiciosLoteD1(db, items = [], uid = '', tz = '') 
     }
 
     const primaryUuid = uuids.es || Object.values(uuids)[0];
+    const primaryServicioId = servicioIds.es || Object.values(servicioIds)[0] || '';
     salida.push({
       ...item,
       id: slug || primaryUuid,
       uid: primaryUuid,
       uuids,
-      servicioId,
+      servicioId: primaryServicioId,
+      servicioIds,
       slug,
-      langId,
+      servicioLang,
       estado,
       publicado: publicadoFmt,
       userId: ownerId,

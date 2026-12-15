@@ -324,23 +324,22 @@ export function normalizarServicioD1(docRaw = {}) {
   const seedFallback = Array.isArray(serviciosSemilla) && serviciosSemilla.length
     ? serviciosSemilla.find((s) => (s.slug && s.slug === slug) || (item.servicioId && s.servicioId === item.servicioId))
     : null;
-  const seedMasNueva = Boolean(seedFallback?.actualizado && item.actualizado && Date.parse(seedFallback.actualizado) > Date.parse(item.actualizado));
   const faltaContenido = Boolean(seedFallback && !item.tituloLargo?.es && !item.faqs?.es?.length && !item.proceso?.es?.length && !item.sobreExperiencia?.es?.length);
-  const srcRich = (seedFallback && (faltaContenido || seedMasNueva))
+  const srcRich = (seedFallback && faltaContenido)
     ? {
         ...seedFallback,
         ...item,
-        galeria: seedMasNueva ? seedFallback.galeria : (item.galeria?.length ? item.galeria : seedFallback.galeria),
+        galeria: item.galeria?.length ? item.galeria : seedFallback.galeria,
         horarios: item.horarios?.length ? item.horarios : seedFallback.horarios,
         paquetes: item.paquetes?.length ? item.paquetes : seedFallback.paquetes,
-        tituloLargo: seedMasNueva ? seedFallback.tituloLargo : (item.tituloLargo?.es ? item.tituloLargo : seedFallback.tituloLargo),
+        tituloLargo: item.tituloLargo?.es ? item.tituloLargo : seedFallback.tituloLargo,
         badgeIzq: item.badgeIzq?.es ? item.badgeIzq : seedFallback.badgeIzq,
         badgeDer: item.badgeDer?.es ? item.badgeDer : seedFallback.badgeDer,
-        sobreExperiencia: seedMasNueva ? seedFallback.sobreExperiencia : (item.sobreExperiencia?.es?.length ? item.sobreExperiencia : seedFallback.sobreExperiencia),
-        proceso: seedMasNueva ? seedFallback.proceso : (item.proceso?.es?.length ? item.proceso : seedFallback.proceso),
-        noIncluye: seedMasNueva ? seedFallback.noIncluye : (item.noIncluye?.es?.length ? item.noIncluye : seedFallback.noIncluye),
-        faqs: seedMasNueva ? seedFallback.faqs : (item.faqs?.es?.length ? item.faqs : seedFallback.faqs),
-        seo: seedMasNueva ? seedFallback.seo : (item.seo?.es?.titulo ? item.seo : seedFallback.seo)
+        sobreExperiencia: item.sobreExperiencia?.es?.length ? item.sobreExperiencia : seedFallback.sobreExperiencia,
+        proceso: item.proceso?.es?.length ? item.proceso : seedFallback.proceso,
+        noIncluye: item.noIncluye?.es?.length ? item.noIncluye : seedFallback.noIncluye,
+        faqs: item.faqs?.es?.length ? item.faqs : seedFallback.faqs,
+        seo: item.seo?.es?.titulo ? item.seo : seedFallback.seo
       }
     : item;
   const precioPEN = Number(item.precioPEN ?? item.precio ?? item.price ?? 85);
@@ -372,9 +371,10 @@ export function normalizarServicioD1(docRaw = {}) {
     id,
     ...(item.uid ? { uid: item.uid } : {}),
     ...(item.uuids ? { uuids: item.uuids } : {}),
-    servicioId: item.servicioId || '',
+    servicioId: item.servicioId || item.servicioIds?.es || '',
+    ...(item.servicioIds ? { servicioIds: item.servicioIds } : {}),
     slug: slug || id,
-    langId: item.langId || (slug ? `srv_${slug}` : ''),
+    servicioLang: item.servicioLang || item.langId || (slug ? `srv_${slug}` : ''),
     tipo: item.tipo || 'psicologia',
     orden: Number(item.orden ?? 1),
     pin: Boolean(item.pin),

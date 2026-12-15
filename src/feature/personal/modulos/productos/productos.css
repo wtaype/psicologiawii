@@ -758,6 +758,51 @@
   opacity: 0.5;
 }
 
+/* ── 6. SKELETON CSS PURO (CERO PANTALLA BLANCA EN SSR / CLIENTROUTER) ── */
+@keyframes prShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.pr-skeleton-card {
+  pointer-events: none;
+  gap: 10px;
+}
+
+.pr-sk {
+  display: block;
+  border-radius: 1vh;
+  background: linear-gradient(
+    90deg,
+    var(--bg-subtle, rgba(148, 163, 184, 0.14)) 25%,
+    var(--bg-card-hover, rgba(148, 163, 184, 0.28)) 50%,
+    var(--bg-subtle, rgba(148, 163, 184, 0.14)) 75%
+  );
+  background-size: 200% 100%;
+  animation: prShimmer 1.35s ease-in-out infinite;
+}
+
+[data-theme="futuro"] .pr-sk {
+  background: linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0.08) 25%,
+    rgba(56, 189, 248, 0.18) 50%,
+    rgba(56, 189, 248, 0.08) 75%
+  );
+  background-size: 200% 100%;
+}
+
+.pr-sk-pill { width: 58px; height: 22px; }
+.pr-sk-tag { width: 104px; height: 22px; }
+.pr-sk-switch { width: 72px; height: 22px; }
+.pr-sk-media { width: 100%; aspect-ratio: 16 / 9; border-radius: 1.1vh; }
+.pr-sk-title { width: 78%; height: 20px; margin-top: 2px; }
+.pr-sk-sub { width: 54%; height: 14px; }
+.pr-sk-slug { width: 100%; height: 30px; }
+.pr-sk-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pr-sk-box { height: 48px; }
+.pr-sk-btn { width: 100%; height: 38px; margin-top: auto; }
+
 /* Responsive */
 @media (max-width: 768px) {
   .pr-form-grid-2 {

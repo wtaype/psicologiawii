@@ -28,7 +28,6 @@ const FLAGS_SVG = {
   en: '<svg class="pr-lang-flag-svg" viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#b22234"/><path d="M0 3h20M0 7h20M0 11h20" stroke="#fff" stroke-width="1.6"/><rect width="9" height="7.5" fill="#3c3b6e"/></svg>'
 };
 
-let _modalReady = false;
 let _editDoc = null;
 let _activeSubtab = 'inicio';
 let _activeLang = 'es';
@@ -104,15 +103,15 @@ function crearBorradorVacio(base = {}) {
       langState[code].garantias = [...norm.garantias[code]];
     }
   }
+  const nextBase = _editDoc?.servicioId ? null : Number(generarSiguienteServicioId());
+  const servicioIds = {};
+  IDIOMAS_DISPONIBLES.forEach(({ code }, i) => {
+    servicioIds[code] = String(norm.servicioIds?.[code] || (code === 'es' && norm.servicioId ? norm.servicioId : '') || (nextBase ? nextBase + i : ''));
+  });
   return {
     langs: langState,
+    servicioIds,
     galeria: Array.isArray(norm.galeria) ? norm.galeria.map((g) => ({ ...g })) : [],
-    paquetes: Array.isArray(norm.paquetes) ? norm.paquetes.map((pk) => ({
-      id: pk.id || `pack-${Date.now()}`,
-      sesiones: Number(pk.sesiones || 1),
-      precioPEN: Number(pk.precioPEN ?? norm.precioPEN),
-      label: { ...(typeof pk.label === 'object' ? pk.label : { es: String(pk.label || ''), en: String(pk.label || '') }) }
-    })) : [],
     horarios: Array.isArray(norm.horarios) && norm.horarios.length
       ? [...norm.horarios]
       : ['09:00', '10:30', '12:00', '15:00', '16:30', '18:00']
@@ -239,23 +238,6 @@ function renderFaqsList() {
     </div>`).join('');
 }
 
-function renderPaquetesList() {
-  const box = $('prListPaquetes');
-  if (!box) return;
-  if (!_draft.paquetes.length) {
-    box.innerHTML = `<div class="pr-empty-mini">Sin opciones personalizadas (la calculadora usará sesiones unitarias al precio base S/).</div>`;
-    return;
-  }
-  box.innerHTML = _draft.paquetes.map((pk, i) => `
-    <div class="pr-dyn-row pr-pack-row" data-list-key="paquetes" data-idx="${i}">
-      <span class="pr-dyn-num is-amber"><i class="fa-solid fa-ticket"></i></span>
-      <input type="text" class="pr-f-input pr-flex-1 pr-dyn-input" data-field="label" value="${esc(pk.label?.[_activeLang] || pk.label?.es || '')}" placeholder="Ej: Pack 4 Sesiones (Mensual · Ahorro)" />
-      <input type="number" min="1" class="pr-f-input pr-w-xs pr-dyn-input" data-field="sesiones" value="${pk.sesiones || 1}" title="N° de sesiones" />
-      <input type="number" min="0" step="1" class="pr-f-input pr-w-sm pr-dyn-input" data-field="precioPEN" value="${pk.precioPEN ?? 85}" title="Precio Total S/" />
-      <button type="button" class="pr-del-row" data-del-row="paquetes:${i}" title="Eliminar opción"><i class="fa-solid fa-trash-can"></i></button>
-    </div>`).join('');
-}
-
 function renderGaleriaList() {
   const box = $('prListGaleria');
   if ($('prGaleriaCount')) $('prGaleriaCount').textContent = String(_draft.galeria.length);
@@ -279,8 +261,21 @@ function renderGaleriaList() {
     </div>`).join('');
 }
 
+function sincronizarHeaderServicioId() {
+  const L = getLangDraft(_activeLang);
+  const code = _draft?.servicioIds?.[_activeLang] || $('prFormServicioId')?.value || '';
+  if ($('prFormServicioId') && code) $('prFormServicioId').value = code;
+  if ($('prModalTitle')) {
+    const titNom = L.nombre || _editDoc?.nombre?.[_activeLang] || _editDoc?.nombre?.es || _editDoc?.slug || '';
+    $('prModalTitle').textContent = _editDoc
+      ? `Editar: ${titNom}${code ? ` (#${code})` : ''}`
+      : `Nuevo Servicio / Taller${code ? ` (#${code})` : ''}`;
+  }
+}
+
 function renderCamposIdiomaActual() {
   const L = getLangDraft();
+  sincronizarHeaderServicioId();
   document.querySelectorAll('.pr-cur-lang').forEach((el) => { el.textContent = _activeLang.toUpperCase(); });
   if ($('prF_badge')) $('prF_badge').value = L.badge;
   if ($('prF_badgeIzq')) $('prF_badgeIzq').value = L.badgeIzq;
@@ -301,7 +296,6 @@ function renderCamposIdiomaActual() {
   renderSimpleStringList('prListNoIncluye', L.noIncluye, 'noIncluye', 'Ej: Prescripción de medicación psiquiátrica...');
   renderProcesoList();
   renderFaqsList();
-  renderPaquetesList();
   renderGaleriaList();
   actualizarSerpPreview();
   actualizarResumenPagina();
@@ -376,19 +370,15 @@ function recopilarPayloadFinal() {
     .filter(Boolean);
 
   const precioPEN = parseFloat(String($('prFormPrecio')?.value || '85').replace(',', '.')) || 85;
-  const paquetesBase = _draft.paquetes?.length
-    ? _draft.paquetes
-    : [{
-        id: 'sesion-1',
-        sesiones: 1,
-        precioPEN,
-        label: { es: '1 Sesión (50 min)', en: '1 Session (50 mins)' }
-      }];
-
+  const servicioIdsFinal = { ...(_draft?.servicioIds || {}) };
+  const srvEs = String(servicioIdsFinal.es || $('prFormServicioId')?.value || prev.servicioId || generarSiguienteServicioId()).trim();
+  servicioIdsFinal.es = srvEs;
   return {
     ...prev,
     id: prev.id || undefined,
-    servicioId: ($('prFormServicioId')?.value || prev.servicioId || generarSiguienteServicioId()).trim(),
+    servicioId: srvEs,
+    servicioIds: servicioIdsFinal,
+    servicioLang: prev.servicioLang || prev.langId || `srv_${generarSlug($('prFormSlug')?.value || nombreMap.es || 'servicio')}`,
     slug: generarSlug($('prFormSlug')?.value || nombreMap.es || 'servicio'),
     publicado: ($('prFormPublicado')?.value || hoySlash()).trim().replace(/-/g, '/'),
     precioPEN,
@@ -405,12 +395,7 @@ function recopilarPayloadFinal() {
       src: normalizarUrlParaGuardar(g.src),
       alt: g.alt?.trim() || nombreMap.es || 'Servicio'
     })),
-    paquetes: paquetesBase.map((pk, idx) => ({
-      id: pk.id || `pack-${idx + 1}`,
-      sesiones: Math.max(1, Number(pk.sesiones || 1)),
-      precioPEN: Number(pk.sesiones || 1) === 1 ? precioPEN : Math.max(0, Number(pk.precioPEN || precioPEN)),
-      label: pk.label
-    })),
+    paquetes: [],
     horarios: horariosArr,
     nombre: nombreMap,
     tituloLargo: tituloLargoMap,
@@ -432,11 +417,10 @@ function recopilarPayloadFinal() {
 }
 
 export function inicializarModalProducto() {
-  if (_modalReady) return;
   const form = $('prFormProducto');
   const modal = $(MODAL_ID);
-  if (!form || !modal) return;
-  _modalReady = true;
+  if (!form || !modal || form.dataset.bound === '1') return;
+  form.dataset.bound = '1';
 
   // Sub-tabs Inicio | Página | Galería | SEO
   $('prSubtabsNav')?.addEventListener('click', (e) => {
@@ -508,7 +492,7 @@ export function inicializarModalProducto() {
     e.target.value = '';
     if (!file) return;
     const btn = $('prBtnSubirPortadaR2');
-    const stop = wiSpin(btn, true, '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo...');
+    const stop = wiSpin(btn, true, 'Subiendo...');
     try {
       const res = await subirImagenR2(file, 'servicios', { autoWebP: true, maxAncho: 1600, calidad: 0.85 });
       if ($('prFormImagen')) $('prFormImagen').value = res.url;
@@ -528,7 +512,7 @@ export function inicializarModalProducto() {
     e.target.value = '';
     if (!files.length) return;
     const btn = $('prBtnSubirGaleriaR2');
-    const stop = wiSpin(btn, true, `<i class="fa-solid fa-spinner fa-spin"></i> Subiendo (${files.length})...`);
+    const stop = wiSpin(btn, true, `Subiendo (${files.length})...`);
     try {
       for (const f of files) {
         const res = await subirImagenR2(f, 'servicios', { autoWebP: true, maxAncho: 1600, calidad: 0.85 });
@@ -572,15 +556,6 @@ export function inicializarModalProducto() {
     renderFaqsList();
     actualizarResumenPagina();
   });
-  $('prBtnAddPaquete')?.addEventListener('click', () => {
-    _draft.paquetes.push({
-      id: `pack-${Date.now().toString(36)}`,
-      sesiones: 4,
-      precioPEN: (Number($('prFormPrecio')?.value || 85) * 3.5) | 0,
-      label: { es: 'Pack 4 Sesiones (Mensual)', en: '4-Session Pack (Monthly)' }
-    });
-    renderPaquetesList();
-  });
   $('prBtnAddGaleriaRow')?.addEventListener('click', () => {
     _draft.galeria.push({ src: '/imgwii/consultorio-interior.webp', alt: getLangDraft('es').nombre || '' });
     renderGaleriaList();
@@ -600,9 +575,6 @@ export function inicializarModalProducto() {
       getLangDraft()[key][idx] = val;
     } else if (key === 'proceso' || key === 'faqs') {
       if (getLangDraft()[key][idx]) getLangDraft()[key][idx][field] = val;
-    } else if (key === 'paquetes' && _draft.paquetes[idx]) {
-      if (field === 'label') _draft.paquetes[idx].label[_activeLang] = val;
-      else _draft.paquetes[idx][field] = Number(val || 0);
     } else if (key === 'galeria' && _draft.galeria[idx]) {
       _draft.galeria[idx][field] = val;
       if (field === 'src') {
@@ -623,7 +595,6 @@ export function inicializarModalProducto() {
       else if (key === 'noIncluye') { getLangDraft().noIncluye.splice(idx, 1); renderSimpleStringList('prListNoIncluye', getLangDraft().noIncluye, 'noIncluye', ''); }
       else if (key === 'proceso') { getLangDraft().proceso.splice(idx, 1); renderProcesoList(); }
       else if (key === 'faqs') { getLangDraft().faqs.splice(idx, 1); renderFaqsList(); }
-      else if (key === 'paquetes') { _draft.paquetes.splice(idx, 1); renderPaquetesList(); }
       else if (key === 'galeria') { _draft.galeria.splice(idx, 1); renderGaleriaList(); }
       return;
     }
@@ -652,7 +623,7 @@ export function inicializarModalProducto() {
     if (!destinos.length) return Notificacion('No hay otros idiomas configurados.', 'info');
 
     const btn = $('prBtnTraducirIA');
-    const stop = wiSpin(btn, true, '<i class="fa-solid fa-spinner fa-spin"></i> <span>Traduciendo...</span>');
+    const stop = wiSpin(btn, true, 'Traduciendo...');
     Notificacion(`Traduciendo servicio completo (${destinos.join(', ').toUpperCase()}) con Gemini IA...`, 'info');
     try {
       const origenEs = {
@@ -712,8 +683,8 @@ export function inicializarModalProducto() {
     }
   });
 
-  // Guardar en D1 + Caché Local
-  form.addEventListener('submit', async (e) => {
+  // Guardar Optimista 0ms + Sincronización D1 en Segundo Plano
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!getLangDraft('es').nombre.trim()) {
       _activeLang = 'es';
@@ -723,6 +694,12 @@ export function inicializarModalProducto() {
       $('prF_nombre')?.focus();
       return Notificacion('El nombre en Español es obligatorio.', 'error');
     }
+    const precioRaw = parseFloat(String($('prFormPrecio')?.value || '').replace(',', '.'));
+    if (isNaN(precioRaw) || precioRaw <= 0) {
+      activarSubtab('inicio');
+      $('prFormPrecio')?.focus();
+      return Notificacion('Ingresa un precio válido mayor a S/ 0.', 'error');
+    }
     if (!validarSlugLive()) {
       activarSubtab('inicio');
       $('prFormSlug')?.focus();
@@ -730,10 +707,10 @@ export function inicializarModalProducto() {
     }
 
     const btnSubmit = $('prBtnGuardarModal');
-    const stopSpin = wiSpin(btnSubmit, true, '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...');
+    const stopSpin = wiSpin(btnSubmit, true, 'Guardando...');
     try {
       const payload = recopilarPayloadFinal();
-      await guardarServicioD1(payload);
+      void guardarServicioD1(payload, { background: true });
       cerrarModalProducto();
     } catch (err) {
       Notificacion(err?.message || 'Error al guardar el servicio', 'error');
@@ -745,6 +722,8 @@ export function inicializarModalProducto() {
 
 export function abrirModalProducto(producto = null) {
   inicializarModalProducto();
+  wiSpin($('prBtnGuardarModal'), false);
+  wiSpin($('prBtnTraducirIA'), false);
   _editDoc = producto ? normalizarProducto(producto) : null;
   _activeLang = 'es';
   _activeSubtab = 'inicio';
@@ -752,15 +731,9 @@ export function abrirModalProducto(producto = null) {
   _draft = crearBorradorVacio(_editDoc || {});
 
   const lista = obtenerProductosLocal();
-  const srvId = _editDoc?.servicioId || generarSiguienteServicioId(lista);
+  const srvId = _draft?.servicioIds?.[_activeLang] || _editDoc?.servicioId || generarSiguienteServicioId(lista);
   const ordenSig = _editDoc?.orden ?? (lista.length + 1);
   const imgUrl = _editDoc?.imagen || '/imgwii/servicios/psicoterapia-individual.webp';
-
-  if ($('prModalTitle')) {
-    $('prModalTitle').textContent = _editDoc
-      ? `Editar: ${_editDoc.nombre?.es || _editDoc.slug} (#${srvId})`
-      : `Nuevo Servicio / Taller (#${srvId})`;
-  }
 
   if ($('prFormId')) $('prFormId').value = _editDoc?.id || '';
   if ($('prFormServicioId')) $('prFormServicioId').value = srvId;

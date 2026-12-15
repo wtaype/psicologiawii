@@ -246,7 +246,8 @@ function emitirVistaCero({ modulo, storageKey, evento, paraCache, redeploy }) {
 export async function actualizarCentral({
   modulo = 'negocio', coleccion = 'negocio', docId = 'principal', storageKey = 'wi_negocio',
   evento = 'wi:negocio-actualizado', datos = {}, items = undefined, listaStorage = undefined,
-  redeploy = undefined, mensajeExito = '¡Guardado! Activo en vivo (0ms).', forzarWrite = false
+  redeploy = undefined, mensajeExito = '¡Guardado! Activo en vivo (0ms).', forzarWrite = false,
+  enSegundoPlano = false, onSync = null
 } = {}) {
   if (!forzarWrite && !items) {
     try {
@@ -263,20 +264,32 @@ export async function actualizarCentral({
   const paraCache = listaStorage !== undefined ? listaStorage : (items || datos);
   emitirVistaCero({ modulo, storageKey, evento, paraCache, redeploy: redeploy ?? RECURSOS_SEO.has(recurso) });
 
-  try {
-    const headers = await obtenerHeadersGestor(true);
-    if (!headers) throw new Error('Sesión expirada. Vuelve a iniciar sesión.');
-    const payloadEnvio = Array.isArray(items) ? { items } : { datos: { ...datos, id: datos?.id || docId } };
+  const sincronizarRemoto = async () => {
+    try {
+      const headers = await obtenerHeadersGestor(true);
+      if (!headers) throw new Error('Sesión expirada. Vuelve a iniciar sesión.');
+      const payloadEnvio = Array.isArray(items) ? { items } : { datos: { ...datos, id: datos?.id || docId } };
 
-    const res = await fetch(`/api/gestor/${recurso}`, { method: 'POST', headers, body: JSON.stringify(payloadEnvio) });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok || !out?.ok) throw new Error(out?.error || `Error D1 (${res.status})`);
-    if (mensajeExito) Notificacion(mensajeExito, 'success', 2400);
-    return { ok: true, modificado: true, datos: out.datos || datos };
-  } catch (err) {
-    Notificacion(`Activo local (0ms); error en D1: ${err?.message || err}`, 'warning', 4200);
-    return { ok: false, error: err, datos };
+      const res = await fetch(`/api/gestor/${recurso}`, { method: 'POST', headers, body: JSON.stringify(payloadEnvio) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out?.ok) throw new Error(out?.error || `Error D1 (${res.status})`);
+      const datoFinal = out.datos || datos;
+      try { onSync?.(datoFinal); } catch {}
+      if (mensajeExito) Notificacion(mensajeExito, 'success', 2200);
+      return { ok: true, modificado: true, datos: datoFinal };
+    } catch (err) {
+      Notificacion(`Activo local (0ms); error en D1: ${err?.message || err}`, 'warning', 4200);
+      return { ok: false, error: err, datos };
+    }
+  };
+
+  if (enSegundoPlano) {
+    Notificacion('⚡ Actualizado al instante · guardando en D1...', 'info', 1400);
+    void sincronizarRemoto();
+    return { ok: true, modificado: true, optimista: true, datos };
   }
+
+  return await sincronizarRemoto();
 }
 
 export async function eliminarCentral({
