@@ -74,19 +74,42 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
         const badgeTxt = resolverTexto(ad.badge, idioma);
         const wsMsgTxt = resolverTexto(ad.wsMsg, idioma);
         const imagenUrl = ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp';
+        const galLista = Array.isArray(ad.galeria) && ad.galeria.length
+          ? ad.galeria.map((g: any) => ({ src: typeof g === 'string' ? g : g.src, alt: (typeof g === 'object' && g.alt) || tituloTxt }))
+          : [{ src: imagenUrl, alt: tituloTxt }];
+        const esMulti = galLista.length > 1;
 
         return (
           <article class="nt-full-card" data-nt-id={ad.id} data-estado-tipo={estadoTipo}>
-            <!-- 🖼️ Imagen al 100% de Ancho con Badges Flotantes -->
-            <div class="nt-full-card__media">
+            <!-- 🖼️ Imagen / Carrusel estilo Instagram -->
+            <div class="nt-full-card__media" data-galeria={JSON.stringify(galLista)} data-gal-idx="0">
               <img
-                src={imagenUrl}
-                alt={tituloTxt}
+                src={galLista[0]?.src || imagenUrl}
+                alt={galLista[0]?.alt || tituloTxt}
                 class="nt-full-card__img"
                 loading="lazy"
                 decoding="async"
                 onerror={`this.onerror=null;this.src='${imgwii.skeleton}';`}
               />
+              {esMulti && (
+                <>
+                  <span class="nt-car-pill" aria-label={`1 de ${galLista.length} fotos`}>
+                    <i class="fa-regular fa-clone" aria-hidden="true"></i>
+                    <span class="nt-car-cnt">1/{galLista.length}</span>
+                  </span>
+                  <button type="button" class="nt-car-btn nt-car-prev" data-car-dir="-1" aria-label="Foto anterior">
+                    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="nt-car-btn nt-car-next" data-car-dir="1" aria-label="Foto siguiente">
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                  </button>
+                  <div class="nt-car-dots" role="tablist" aria-label="Fotos de la publicación">
+                    {galLista.map((_, i) => (
+                      <button type="button" class={`nt-car-dot ${i === 0 ? 'is-active' : ''}`} data-car-goto={i} aria-label={`Ver foto ${i + 1}`} />
+                    ))}
+                  </div>
+                </>
+              )}
               <div class="nt-full-card__overlays">
                 <span class={`nt-full-card__status nt-full-card__status--${estadoTipo}`}>
                   <span class="nt-full-card__dot"></span>
@@ -175,13 +198,70 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
 
 <script>
   import { consultarNoticiasD1, esNoticiaActiva, resolverTexto, STORAGE_KEY_NOTICIAS } from '@/negocio.js';
-  import { wiGaleria } from '@widev/galeria.js';
+  import { wiGaleria, abrirGaleriaLista } from '@widev/galeria.js';
   import { aplicarStatsNoticias, refrescarStatsNoticias } from '@servicios/metricas.js';
+
+  function moverCarruselMedia(mediaEl: Element, targetIdx: number) {
+    let gal: any[] = [];
+    try { gal = JSON.parse(mediaEl.getAttribute('data-galeria') || '[]'); } catch { return; }
+    if (!gal.length) return;
+    const next = ((targetIdx % gal.length) + gal.length) % gal.length;
+    mediaEl.setAttribute('data-gal-idx', String(next));
+    const imgEl = mediaEl.querySelector('img') as HTMLImageElement | null;
+    if (imgEl && gal[next]?.src) {
+      imgEl.src = gal[next].src;
+      if (gal[next].alt) imgEl.alt = gal[next].alt;
+    }
+    const cnt = mediaEl.querySelector('.nt-car-cnt');
+    if (cnt) cnt.textContent = `${next + 1}/${gal.length}`;
+    mediaEl.querySelectorAll('.nt-car-dot').forEach((d, i) => d.classList.toggle('is-active', i === next));
+  }
 
   function initCatalogoNoticiasReactivo() {
     const root = document.getElementById('catalogoNoticiasRoot');
     if (!root || root.dataset.ntBound === '1') return;
     root.dataset.ntBound = '1';
+
+    const grid = document.getElementById('grid-noticias');
+    grid?.addEventListener('click', (e) => {
+      const target = e.target as Element | null;
+      if (!target) return;
+
+      const navBtn = target.closest('.nt-car-btn');
+      if (navBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const media = navBtn.closest('.nt-full-card__media');
+        if (media) {
+          const cur = parseInt(media.getAttribute('data-gal-idx') || '0', 10) || 0;
+          const dir = parseInt(navBtn.getAttribute('data-car-dir') || '1', 10) || 1;
+          moverCarruselMedia(media, cur + dir);
+        }
+        return;
+      }
+
+      const dotBtn = target.closest('.nt-car-dot');
+      if (dotBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        const media = dotBtn.closest('.nt-full-card__media');
+        if (media) moverCarruselMedia(media, parseInt(dotBtn.getAttribute('data-car-goto') || '0', 10) || 0);
+        return;
+      }
+
+      const img = target.closest('.nt-full-card__img') as HTMLImageElement | null;
+      if (img) {
+        const media = img.closest('.nt-full-card__media');
+        let gal: any[] = [];
+        try { gal = JSON.parse(media?.getAttribute('data-galeria') || '[]'); } catch {}
+        if (gal.length > 1) {
+          e.preventDefault();
+          e.stopPropagation();
+          const cur = parseInt(media?.getAttribute('data-gal-idx') || '0', 10) || 0;
+          abrirGaleriaLista(gal, cur, img.alt || 'Evento clínico');
+        }
+      }
+    });
 
     const idioma = root.getAttribute('data-idioma') || 'es';
     const waNum = root.getAttribute('data-wa-num') || '51960332958';
@@ -257,17 +337,33 @@ const whatsappNumero = datosNegocio.whatsappLimpio || '51960332958';
         const badgeTxt = resolverTxt(ad.badge);
         const wsMsgTxt = resolverTxt(ad.wsMsg);
         const imagenUrl = ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp';
+        const galLista = Array.isArray(ad.galeria) && ad.galeria.length
+          ? ad.galeria.map((g: any) => ({ src: typeof g === 'string' ? g : g.src, alt: (typeof g === 'object' && g.alt) || tituloTxt }))
+          : [{ src: imagenUrl, alt: tituloTxt }];
+        const esMulti = galLista.length > 1;
+        const galAttr = JSON.stringify(galLista).replace(/"/g, '&quot;');
+        const carruselHtml = esMulti ? `
+          <span class="nt-car-pill" aria-label="1 de ${galLista.length} fotos">
+            <i class="fa-regular fa-clone" aria-hidden="true"></i>
+            <span class="nt-car-cnt">1/${galLista.length}</span>
+          </span>
+          <button type="button" class="nt-car-btn nt-car-prev" data-car-dir="-1" aria-label="Foto anterior"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <button type="button" class="nt-car-btn nt-car-next" data-car-dir="1" aria-label="Foto siguiente"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+          <div class="nt-car-dots" role="tablist" aria-label="Fotos de la publicación">
+            ${galLista.map((_, i) => `<button type="button" class="nt-car-dot ${i === 0 ? 'is-active' : ''}" data-car-goto="${i}" aria-label="Ver foto ${i + 1}"></button>`).join('')}
+          </div>` : '';
 
         return `
           <article class="nt-full-card" data-nt-id="${ad.id}" data-estado-tipo="${estadoTipo}">
-            <div class="nt-full-card__media">
+            <div class="nt-full-card__media" data-galeria="${galAttr}" data-gal-idx="0">
               <img
-                src="${imagenUrl}"
-                alt="${tituloTxt}"
+                src="${galLista[0]?.src || imagenUrl}"
+                alt="${galLista[0]?.alt || tituloTxt}"
                 class="nt-full-card__img"
                 loading="lazy"
                 decoding="async"
               />
+              ${carruselHtml}
               <div class="nt-full-card__overlays">
                 <span class="nt-full-card__status nt-full-card__status--${estadoTipo}">
                   <span class="nt-full-card__dot"></span>

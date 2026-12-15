@@ -1,512 +1,322 @@
 // src/feature/personal/modulos/galeria/galeria.js
-// Controlador Frontend Autónomo del Módulo Galería
-// 100% JS Nativo · Integrado con @widev
-
+// 🖼️ Orquestador /personal/galeria — Estilo tourswii-web (Dropzone Ctrl+V, Edición Inline, wiGaleria, R2 + D1)
 import { Notificacion } from '@widev/mensajes.js';
-import { wiSpin } from '@widev/spin.js';
 import { wiConfirmar } from '@widev/confirmar.js';
+import { wiGaleria } from '@widev/galeria.js';
+import { wiSpin } from '@widev/spin.js';
+import '@widev/witip.js';
 import {
-  obtenerImagenesGaleria,
-  obtenerCategoriasDisponibles,
-  sincronizarGaleriaD1,
-  procesarSubidaImagen,
+  CATEGORIAS_GALERIA,
+  EVENTO_GALERIA_ACTUALIZADA,
   actualizarImagenCompleta,
-  eliminarImagenGaleria
+  eliminarImagenGaleria,
+  obtenerImagenesGaleria,
+  sincronizarGaleriaD1,
+  subirImagenGaleria
 } from './dataGaleria.js';
 
-export function inicializarModuloGaleria() {
-  const panel = document.getElementById('panel-galeria');
-  if (!panel || panel.dataset.galeriaInit === 'true') return;
-  panel.dataset.galeriaInit = 'true';
+const $ = (id) => document.getElementById(id);
+const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-  let categoriaActual = 'todas';
+let _visorActivo = null;
 
-  // ── Elementos del DOM ──
-  const gridContainer = document.getElementById('glGridContainer');
-  const filtersWrap = document.getElementById('glFiltersWrap');
-  const statsBadge = document.getElementById('glStatsBadge');
-  const btnSubirTrigger = document.getElementById('btnGlSubirTrigger');
-  const btnSync = document.getElementById('btnGlSync');
+export function inicializarGaleria() {
+  const root = $('panel-galeria');
+  if (!root || root.dataset.galeriaInit === 'true') return;
+  root.dataset.galeriaInit = 'true';
 
-  // ── Modal de Subida Split 90vw x 90vh ──
-  const modalSubida = document.getElementById('glModalSubida');
-  const btnModalClose = document.getElementById('btnGlModalClose');
-  const btnCancelSubida = document.getElementById('btnGlCancelSubida');
-  const dropzone = document.getElementById('glDropzone');
-  const btnBrowseFile = document.getElementById('btnGlBrowseFile');
-  const fileInput = document.getElementById('glFileInput');
-  const uploadEmptyState = document.getElementById('glUploadEmptyState');
-  const uploadPreviewState = document.getElementById('glUploadPreviewState');
-  const uploadPreviewImg = document.getElementById('glUploadPreviewImg');
-  const btnChangeFile = document.getElementById('btnGlChangeFile');
-  const uploadPeso = document.getElementById('glUploadPeso');
-  const uploadDimensiones = document.getElementById('glUploadDimensiones');
-  const uploadStorageBadge = document.getElementById('glUploadStorageBadge');
-  const selectCategoria = document.getElementById('glSelectCategoria');
-  const inTitulo = document.getElementById('glInpTitulo');
-  const inAlt = document.getElementById('glInpAlt');
-  const inPinSubida = document.getElementById('glInpPinSubida');
-  const formSubida = document.getElementById('formGlSubida');
-  const btnSubmitSubida = document.getElementById('btnGlSubmitSubida');
-  let previewObjectURL = null;
+  const qs = new URLSearchParams(location.search);
+  let filtro = qs.get('cat') || 'todas';
+  let lista = obtenerImagenesGaleria();
 
-  // ── Modal de Edición Split 90vw x 90vh ──
-  const modalEditar = document.getElementById('glModalEditar');
-  const btnModalEditClose = document.getElementById('btnGlModalEditClose');
-  const btnCancelEdit = document.getElementById('btnGlCancelEdit');
-  const formEditar = document.getElementById('formGlEditar');
-  const editInpId = document.getElementById('glEditInpId');
-  const editPreviewImg = document.getElementById('glEditPreviewImg');
-  const editStageBadges = document.getElementById('glEditStageBadges');
-  const editStorageBadge = document.getElementById('glEditStorageBadge');
-  const editPeso = document.getElementById('glEditPeso');
-  const editDimensiones = document.getElementById('glEditDimensiones');
-  const editFecha = document.getElementById('glEditFecha');
-  const editActualizado = document.getElementById('glEditActualizado');
-  const editUsuario = document.getElementById('glEditUsuario');
-  const editSelectCategoria = document.getElementById('glEditSelectCategoria');
-  const editInpTitulo = document.getElementById('glEditInpTitulo');
-  const editInpAlt = document.getElementById('glEditInpAlt');
-  const editInpPin = document.getElementById('glEditInpPin');
-  const btnSubmitEdit = document.getElementById('btnGlSubmitEdit');
+  const renderFiltros = () => {
+    const wrap = $('glFiltros');
+    if (!wrap) return;
+    const cats = [...new Set([...CATEGORIAS_GALERIA, ...lista.map((i) => i.categoria).filter(Boolean)])];
+    const r2Cnt = lista.filter((i) => i.origen === 'r2').length;
+    const pills = [
+      { key: 'todas', label: `Todas (${lista.length})` },
+      ...(r2Cnt ? [{ key: '__r2__', label: `R2 Nube (${r2Cnt})` }] : []),
+      ...cats.map((c) => ({ key: c, label: c.charAt(0).toUpperCase() + c.slice(1) })).filter((p) => lista.some((i) => i.categoria === p.key))
+    ];
+    wrap.innerHTML = pills
+      .map((p) => `<button type="button" class="gl-pill ${filtro === p.key ? 'is-on' : ''}" data-gl-f="${esc(p.key)}">${esc(p.label)}</button>`)
+      .join('');
+  };
 
-  // ── Lightbox ──
-  const lightbox = document.getElementById('glLightbox');
-  const lightboxImg = document.getElementById('glLightboxImg');
-  const lightboxMeta = document.getElementById('glLightboxMeta');
-  const btnLightboxClose = document.getElementById('btnGlLightboxClose');
+  const renderGrid = () => {
+    renderFiltros();
+    const grid = $('glGrid');
+    if (!grid) return;
 
-  // ════════════════════════════════════════════════════════════
-  // 1. SINCRONIZACIÓN DINÁMICA DE CATEGORÍAS (EN CASCADA)
-  // ════════════════════════════════════════════════════════════
-  function sincronizarControlesCategorias() {
-    const cats = obtenerCategoriasDisponibles();
+    const q = ($('glSearch') instanceof HTMLInputElement ? $('glSearch').value : '').trim().toLowerCase();
+    const visibles = lista.filter((item) => {
+      if (filtro === '__r2__' && item.origen !== 'r2') return false;
+      if (filtro !== 'todas' && filtro !== '__r2__' && item.categoria !== filtro) return false;
+      if (q && !`${item.titulo} ${item.alt} ${item.nombre} ${item.categoria} ${item.url}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
 
-    // 1.1 Renderizar Pills de Filtros en Cascada
-    if (filtersWrap) {
-      const pillsHtml = [
-        `<button type="button" class="gl-filter-pill ${categoriaActual === 'todas' ? 'active' : ''}" data-cat="todas">Todas</button>`,
-        ...cats.map(cat => `
-          <button type="button" class="gl-filter-pill ${categoriaActual === cat ? 'active' : ''}" data-cat="${cat}">
-            ${cat.charAt(0).toUpperCase() + cat.slice(1)}
-          </button>
-        `)
-      ].join('');
-
-      filtersWrap.innerHTML = pillsHtml;
-
-      filtersWrap.querySelectorAll('.gl-filter-pill').forEach(btn => {
-        btn.addEventListener('click', () => {
-          filtersWrap.querySelectorAll('.gl-filter-pill').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          categoriaActual = btn.getAttribute('data-cat') || 'todas';
-          renderizarGrid();
-        });
-      });
+    if ($('glStatsBadge')) {
+      $('glStatsBadge').textContent = `${visibles.length} ${visibles.length === 1 ? 'archivo' : 'archivos'}`;
     }
 
-    // 1.2 Opciones para selects de subida y edición
-    const opcionesHtml = cats.map(cat => 
-      `<option value="${cat}">${cat.charAt(0).toUpperCase() + cat.slice(1)}</option>`
-    ).join('');
-
-    if (selectCategoria && selectCategoria.children.length !== cats.length) {
-      const prevVal = selectCategoria.value;
-      selectCategoria.innerHTML = opcionesHtml;
-      if (cats.includes(prevVal)) selectCategoria.value = prevVal;
-    }
-
-    if (editSelectCategoria) {
-      const prevVal = editSelectCategoria.value;
-      editSelectCategoria.innerHTML = opcionesHtml;
-      if (cats.includes(prevVal)) editSelectCategoria.value = prevVal;
-    }
-  }
-
-  // ════════════════════════════════════════════════════════════
-  // 2. RENDERIZADO DEL GRID DE IMÁGENES
-  // ════════════════════════════════════════════════════════════
-  function renderizarGrid() {
-    if (!gridContainer) return;
-    const todas = obtenerImagenesGaleria();
-    const filtradas = categoriaActual === 'todas'
-      ? todas
-      : todas.filter(img => img.categoria === categoriaActual);
-
-    if (statsBadge) {
-      statsBadge.textContent = `${filtradas.length} archivos multimedia`;
-    }
-
-    if (filtradas.length === 0) {
-      gridContainer.innerHTML = `
-        <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--tx2);">
-          <i class="fa-regular fa-image" style="font-size: 32px; opacity: 0.4; margin-bottom: 8px; display: block;"></i>
-          No hay fotografías en esta categoría.
-        </div>
-      `;
+    if (!visibles.length) {
+      grid.innerHTML = `<div class="gl-empty"><i class="fa-regular fa-images"></i><b>Sin imágenes en este filtro</b><small>Sube o pega imágenes nuevas (Ctrl+V) o cambia de categoría.</small></div>`;
       return;
     }
 
-    gridContainer.innerHTML = filtradas.map(img => {
-      const esNube = Boolean(img.url && (img.url.startsWith('http://') || img.url.startsWith('https://') || img.url.includes('.r2.dev') || img.url.includes('cloudflarestorage')));
-
-      return `
-        <div class="gl-card ${img.pin ? 'pinned' : ''}" data-id="${img.id}">
-          <div class="gl-thumb-wrap" data-img-id="${img.id}">
-            <img src="${img.url}" alt="${img.alt}" class="gl-thumb" loading="lazy" />
-            <span class="gl-category-tag">${img.categoria}</span>
-            ${img.pin ? `
-              <div class="gl-thumb-badges">
-                <span class="gl-pin-badge" title="Fijado al inicio"><i class="fa-solid fa-thumbtack"></i></span>
-              </div>
-            ` : ''}
-            <span class="gl-size-tag">${img.pesoKb} KB</span>
-          </div>
-          <div class="gl-body">
-            <h4 class="gl-title" title="${img.titulo}">${img.titulo}</h4>
-            <div class="gl-footer">
-              <button type="button" class="gl-btn-copy-url" data-url="${img.url}">
-                <i class="fa-solid fa-copy"></i> Copiar URL
-              </button>
-              <div class="gl-footer-actions">
-                <button type="button" class="gl-btn-edit" data-id="${img.id}" title="Editar imagen y pin">
-                  <i class="fa-solid fa-pen-to-square"></i>
-                </button>
-                <button type="button" class="gl-btn-delete" data-id="${img.id}" title="Eliminar imagen">
-                  <i class="fa-solid fa-trash-can"></i>
-                </button>
+    grid.innerHTML = visibles.map((img) => {
+      const esR2 = img.origen === 'r2';
+      const labelCard = img.titulo || img.alt || img.nombre;
+      return `<article class="gl-card ${img.pin ? 'is-pin' : ''}" data-id="${esc(img.id)}">
+        <div class="gl-thumb-box">
+          <img src="${esc(img.url)}" alt="${esc(img.alt || labelCard)}" title="${esc(labelCard)}" class="gl-thumb wi_img_clickable" loading="lazy" />
+          <span class="gl-tag-cat">${esc(img.categoria)}</span>
+          <span class="gl-tag-src ${esR2 ? 'is-r2' : ''}">${esR2 ? 'R2' : 'Repo'}</span>
+          <span class="gl-tag-kb">${img.pesoKb} KB</span>
+        </div>
+        <div class="gl-body">
+          <div>
+            <h4 class="gl-tit-card" title="${esc(labelCard)}">${esc(labelCard)}</h4>
+            <div class="gl-edit-box" hidden>
+              <input type="text" class="gl-in-edit" data-in="alt" value="${esc(img.alt || labelCard)}" placeholder="Título / Alt SEO..." />
+              <div class="gl-edit-row">
+                <input type="text" class="gl-in-edit" data-in="cat" value="${esc(img.categoria)}" placeholder="Categoría..." />
+                <button type="button" class="gl-ico-btn" data-act="save" data-id="${esc(img.id)}" data-witip="Guardar"><i class="fa-solid fa-check"></i></button>
+                <button type="button" class="gl-ico-btn" data-act="cancel" data-witip="Cancelar"><i class="fa-solid fa-xmark"></i></button>
               </div>
             </div>
           </div>
+          <div class="gl-meta"><span>${esc(img.dimensiones)}</span><span>${esc(img.fecha)}</span></div>
+          <div class="gl-acts">
+            <button type="button" class="gl-btn-copy" data-act="copy" data-url="${esc(img.url)}" data-witip="Copiar link con dominio actual">
+              <i class="fa-regular fa-copy"></i> <span>Copiar URL</span>
+            </button>
+            <button type="button" class="gl-ico-btn" data-act="md" data-url="${esc(img.url)}" data-alt="${esc(img.alt || labelCard)}" data-witip="Copiar Markdown ![alt](url)">MD</button>
+            <button type="button" class="gl-ico-btn ${img.pin ? 'is-pin' : ''}" data-act="pin" data-id="${esc(img.id)}" data-witip="${img.pin ? 'Desfijar' : 'Fijar arriba'}"><i class="fa-solid fa-thumbtack"></i></button>
+            <button type="button" class="gl-ico-btn" data-act="edit" data-witip="Editar Alt y Categoría"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="gl-ico-btn ${esR2 ? 'is-del' : 'is-lock'}" data-act="del" data-id="${esc(img.id)}" data-witip="${esR2 ? 'Eliminar de R2 y D1' : 'Imagen fija del repositorio (/imgwii/)'}">
+              <i class="fa-solid ${esR2 ? 'fa-trash' : 'fa-lock'}"></i>
+            </button>
+          </div>
         </div>
-      `;
+      </article>`;
     }).join('');
+  };
 
-    // Listeners en thumbnails para abrir Lightbox
-    gridContainer.querySelectorAll('.gl-thumb-wrap').forEach(wrap => {
-      wrap.addEventListener('click', (e) => {
-        if (e.target.closest('.gl-thumb-badges')) return;
-        const id = wrap.getAttribute('data-img-id');
-        const img = todas.find(x => x.id === id);
-        if (img) abrirLightbox(img);
-      });
-    });
+  const urlAbsoluta = (u = '') => (/^https?:\/\//i.test(u) ? u : `${location.origin}${u.startsWith('/') ? '' : '/'}${u}`);
 
-    // Listeners para copiar URL absoluta y completa usando window.location.origin
-    gridContainer.querySelectorAll('.gl-btn-copy-url').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const url = btn.getAttribute('data-url') || '';
-        const urlCompleta = url.startsWith('http://') || url.startsWith('https://')
-          ? url
-          : `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`;
-
-        try {
-          await navigator.clipboard.writeText(urlCompleta);
-          Notificacion('¡URL completa copiada al portapapeles!', 'success', 2000);
-        } catch (e) {
-          Notificacion('No se pudo copiar automáticamente.', 'info', 2000);
-        }
-      });
-    });
-
-    // Listeners para abrir modal de edición
-    gridContainer.querySelectorAll('.gl-btn-edit').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        const img = todas.find(x => x.id === id);
-        if (img) abrirModalEditar(img);
-      });
-    });
-
-    // Listeners para eliminar (soft-delete seguro)
-    gridContainer.querySelectorAll('.gl-btn-delete').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const img = todas.find(x => x.id === id);
-        if (!img) return;
-
-        const conf = await wiConfirmar(`¿Eliminar la imagen "${img.titulo}" de la galería?`, {
-          titulo: 'Eliminar Imagen',
-          tipo: 'danger',
-          siTexto: 'Sí, Eliminar'
-        });
-
-        if (conf) {
-          await eliminarImagenGaleria(id);
-          sincronizarControlesCategorias();
-          renderizarGrid();
-          Notificacion('Imagen retirada de la galería.', 'info', 2000);
-        }
-      });
-    });
-  }
-
-  // ════════════════════════════════════════════════════════════
-  // 3. MODAL DE EDICIÓN DE IMAGEN (SPLIT 90vw x 90vh)
-  // ════════════════════════════════════════════════════════════
-  function abrirModalEditar(img) {
-    if (!modalEditar) return;
-    const esNube = Boolean(img.url && (img.url.startsWith('http://') || img.url.startsWith('https://') || img.url.includes('.r2.dev') || img.url.includes('cloudflarestorage')));
-
-    sincronizarControlesCategorias();
-
-    if (editInpId) editInpId.value = img.id;
-    if (editPreviewImg) editPreviewImg.src = img.url;
-    if (editInpTitulo) editInpTitulo.value = img.titulo || '';
-    if (editSelectCategoria) editSelectCategoria.value = img.categoria || 'otros';
-    if (editInpAlt) editInpAlt.value = img.alt || '';
-    if (editInpPin) editInpPin.checked = Boolean(img.pin);
-
-    // Badges flotantes en la imagen del modal
-    if (editStageBadges) {
-      editStageBadges.innerHTML = img.pin
-        ? '<span class="gl-pin-badge" title="Fijado al inicio"><i class="fa-solid fa-thumbtack"></i></span>'
-        : '';
-    }
-
-    if (editStorageBadge) {
-      editStorageBadge.innerHTML = esNube
-        ? '<i class="fa-solid fa-cloud"></i> Cloudflare R2 & D1'
-        : '<i class="fa-solid fa-hard-drive"></i> Recurso Local (Semilla)';
-      editStorageBadge.className = `gl-edit-storage-badge ${esNube ? 'is-cloud' : 'is-local'}`;
-    }
-    if (editPeso) editPeso.textContent = `${img.pesoKb || 38} KB · WebP`;
-    if (editDimensiones) editDimensiones.textContent = img.dimensiones || 'Optimizado WebP';
-    if (editFecha) editFecha.textContent = img.fechaSubida || '2026-10-11';
-    if (editActualizado) {
-      editActualizado.textContent = img.actualizado ? img.actualizado.slice(0, 10) : (img.fechaSubida || '2026-10-11');
-    }
-    if (editUsuario) {
-      editUsuario.textContent = img.userId ? `ID: ${img.userId.slice(0, 8)}...` : 'Oficial (Semilla)';
-    }
-
-    modalEditar.classList.add('open');
-  }
-
-  function cerrarModalEditar() {
-    modalEditar?.classList.remove('open');
-  }
-
-  btnModalEditClose?.addEventListener('click', cerrarModalEditar);
-  btnCancelEdit?.addEventListener('click', cerrarModalEditar);
-  modalEditar?.addEventListener('click', (e) => {
-    if (e.target === modalEditar) cerrarModalEditar();
-  });
-
-  formEditar?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const id = editInpId?.value;
-    if (!id) return;
-
-    const titulo = editInpTitulo?.value.trim() || '';
-    const categoria = editSelectCategoria?.value || 'otros';
-    const alt = editInpAlt?.value.trim() || titulo;
-    const pin = Boolean(editInpPin?.checked);
-
-    const spin = wiSpin ? wiSpin(btnSubmitEdit) : null;
-    if (btnSubmitEdit) btnSubmitEdit.disabled = true;
-
+  const copiarTexto = async (txt, msg = 'Copiado al portapapeles.') => {
     try {
-      await actualizarImagenCompleta(id, { titulo, categoria, alt, pin });
-      Notificacion('¡Detalles de la imagen actualizados!', 'success', 2500);
-      cerrarModalEditar();
-      sincronizarControlesCategorias();
-      renderizarGrid();
-    } catch (err) {
-      console.error(err);
-      Notificacion('Error al guardar cambios.', 'danger', 3000);
-    } finally {
-      if (spin) spin.stop();
-      if (btnSubmitEdit) btnSubmitEdit.disabled = false;
+      await navigator.clipboard.writeText(txt);
+      Notificacion(msg, 'success');
+      return true;
+    } catch {
+      Notificacion('No se pudo copiar automáticamente.', 'warning');
+      return false;
     }
-  });
+  };
 
-  // ════════════════════════════════════════════════════════════
-  // 4. LIGHTBOX VIEWER
-  // ════════════════════════════════════════════════════════════
-  function abrirLightbox(img) {
-    if (!lightbox || !lightboxImg) return;
-    lightboxImg.src = img.url;
-    if (lightboxMeta) {
-      lightboxMeta.innerHTML = `<strong>${img.titulo}</strong> · ${img.dimensiones} (${img.pesoKb} KB)<br><small>${img.alt}</small>`;
-    }
-    lightbox.classList.add('open');
-  }
+  const subirLote = async (files) => {
+    const validos = [...(files || [])].filter((f) => f && f.type?.startsWith('image/'));
+    if (!validos.length) return Notificacion('Selecciona o pega archivos de imagen válidos.', 'warning');
 
-  btnLightboxClose?.addEventListener('click', () => {
-    lightbox?.classList.remove('open');
-  });
+    const cat = ($('glUpCat') instanceof HTMLInputElement ? $('glUpCat').value : '').trim() || 'consultorio';
+    const prog = $('glProgWrap');
+    const fill = $('glProgFill');
+    const txt = $('glProgTxt');
+    if (prog) prog.hidden = false;
 
-  lightbox?.addEventListener('click', (e) => {
-    if (e.target === lightbox) lightbox.classList.remove('open');
-  });
-
-  // ════════════════════════════════════════════════════════════
-  // ════════════════════════════════════════════════════════════
-  // 5. SUBIDA DE ARCHIVOS CON PREVIEW SPLIT (90vw x 90vh)
-  // ════════════════════════════════════════════════════════════
-  function limpiarModalSubida() {
-    formSubida?.reset();
-    if (previewObjectURL) {
-      URL.revokeObjectURL(previewObjectURL);
-      previewObjectURL = null;
-    }
-    if (uploadPreviewImg) uploadPreviewImg.src = '';
-    if (uploadPeso) uploadPeso.textContent = '-- KB · Original';
-    if (uploadDimensiones) uploadDimensiones.textContent = '-- x -- px';
-    if (uploadEmptyState) uploadEmptyState.style.display = 'flex';
-    if (uploadPreviewState) uploadPreviewState.style.display = 'none';
-    modalSubida?.classList.remove('open');
-  }
-
-  function mostrarPrevisualizacionSubida(file) {
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      Notificacion('El archivo seleccionado debe ser una imagen (WebP, PNG, JPG, JPEG).', 'warning', 3000);
-      return;
-    }
-
-    if (previewObjectURL) {
-      URL.revokeObjectURL(previewObjectURL);
-    }
-
-    previewObjectURL = URL.createObjectURL(file);
-    if (uploadPreviewImg) uploadPreviewImg.src = previewObjectURL;
-
-    // Calcular peso y formato
-    const kb = Math.round(file.size / 1024);
-    const formato = (file.type ? file.type.replace('image/', '') : 'IMG').toUpperCase();
-    if (uploadPeso) uploadPeso.textContent = `${kb} KB · ${formato}`;
-
-    // Obtener dimensiones naturales reales
-    const tempImg = new Image();
-    tempImg.onload = () => {
-      if (uploadDimensiones) {
-        uploadDimensiones.textContent = `${tempImg.naturalWidth}x${tempImg.naturalHeight} px`;
+    let okCount = 0;
+    let ultimoUrl = '';
+    for (let i = 0; i < validos.length; i++) {
+      if (txt) txt.textContent = `Optimizando WebP y subiendo ${i + 1}/${validos.length}...`;
+      if (fill) fill.style.width = `${Math.round(((i + 0.5) / validos.length) * 100)}%`;
+      try {
+        const subido = await subirImagenGaleria(validos[i], cat);
+        okCount++;
+        ultimoUrl = subido.url;
+      } catch (err) {
+        Notificacion(err?.message || `Error subiendo ${validos[i].name}`, 'error');
       }
-    };
-    tempImg.src = previewObjectURL;
-
-    // Sugerir Título y ALT si están vacíos
-    if (inTitulo && (!inTitulo.value || inTitulo.value.trim() === '')) {
-      const nombreLimpio = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
-      inTitulo.value = nombreLimpio.charAt(0).toUpperCase() + nombreLimpio.slice(1);
-    }
-    if (inAlt && (!inAlt.value || inAlt.value.trim() === '') && inTitulo?.value) {
-      inAlt.value = `Fotografía oficial de ${inTitulo.value}`;
+      if (fill) fill.style.width = `${Math.round(((i + 1) / validos.length) * 100)}%`;
     }
 
-    // Alternar visibilidad de las columnas
-    if (uploadEmptyState) uploadEmptyState.style.display = 'none';
-    if (uploadPreviewState) uploadPreviewState.style.display = 'flex';
+    if (prog) setTimeout(() => { prog.hidden = true; if (fill) fill.style.width = '0%'; }, 450);
+    if ($('glFileInp') instanceof HTMLInputElement) $('glFileInp').value = '';
+    lista = obtenerImagenesGaleria();
+    renderGrid();
 
-    Notificacion(`Imagen "${file.name}" cargada para revisión.`, 'info', 2000);
-  }
+    if (okCount && ultimoUrl) {
+      await copiarTexto(urlAbsoluta(ultimoUrl), `${okCount === 1 ? 'Imagen subida' : `${okCount} imágenes subidas`} y link copiado.`);
+    }
+  };
 
-  btnSubirTrigger?.addEventListener('click', () => {
-    sincronizarControlesCategorias();
-    modalSubida?.classList.add('open');
+  $('glBtnSubir')?.addEventListener('click', () => $('glFileInp')?.click());
+  $('glFileInp')?.addEventListener('change', (e) => e.target instanceof HTMLInputElement && subirLote(e.target.files));
+  $('glSearch')?.addEventListener('input', renderGrid);
+
+  $('glFiltros')?.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('[data-gl-f]') : null;
+    if (!b) return;
+    filtro = b.getAttribute('data-gl-f') || 'todas';
+    const url = filtro === 'todas' ? location.pathname : `${location.pathname}?cat=${encodeURIComponent(filtro)}`;
+    history.replaceState(null, '', url);
+    renderGrid();
   });
 
-  btnModalClose?.addEventListener('click', limpiarModalSubida);
-  btnCancelSubida?.addEventListener('click', limpiarModalSubida);
-
-  modalSubida?.addEventListener('click', (e) => {
-    if (e.target === modalSubida) limpiarModalSubida();
+  const drop = $('glDropzone');
+  drop?.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('.gl-drop-cat')) return;
+    $('glFileInp')?.click();
   });
-
-  // Acciones para seleccionar o cambiar archivo
-  dropzone?.addEventListener('click', () => fileInput?.click());
-  btnBrowseFile?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    fileInput?.click();
-  });
-  btnChangeFile?.addEventListener('click', () => fileInput?.click());
-
-  dropzone?.addEventListener('dragover', (e) => {
+  drop?.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
+  drop?.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+  drop?.addEventListener('drop', (e) => {
     e.preventDefault();
-    dropzone.classList.add('dragover');
+    drop.classList.remove('is-over');
+    subirLote(e.dataTransfer?.files);
   });
 
-  dropzone?.addEventListener('dragleave', () => {
-    dropzone.classList.remove('dragover');
-  });
-
-  dropzone?.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropzone.classList.remove('dragover');
-    if (e.dataTransfer?.files?.length > 0) {
-      if (fileInput) fileInput.files = e.dataTransfer.files;
-      mostrarPrevisualizacionSubida(e.dataTransfer.files[0]);
+  const onPaste = (e) => {
+    if (!root.isConnected || root.closest('[hidden]')) return;
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length) {
+      e.preventDefault();
+      subirLote(files);
     }
-  });
+  };
+  document.addEventListener('paste', onPaste);
 
-  fileInput?.addEventListener('change', () => {
-    if (fileInput.files?.length > 0) {
-      mostrarPrevisualizacionSubida(fileInput.files[0]);
-    }
-  });
+  $('glGrid')?.addEventListener('click', async (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('[data-act]') : null;
+    if (!btn) return;
+    const act = btn.getAttribute('data-act');
+    const card = btn.closest('.gl-card');
+    const id = btn.getAttribute('data-id') || card?.getAttribute('data-id') || '';
 
-  formSubida?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!fileInput?.files || fileInput.files.length === 0) {
-      Notificacion('Selecciona o arrastra una imagen antes de subir.', 'warning', 2500);
+    if (act === 'copy') {
+      const ok = await copiarTexto(urlAbsoluta(btn.getAttribute('data-url') || ''), 'Link completo copiado.');
+      if (ok) {
+        btn.classList.add('is-copied');
+        const sp = btn.querySelector('span');
+        if (sp) sp.textContent = '¡Copiado!';
+        setTimeout(() => { btn.classList.remove('is-copied'); if (sp) sp.textContent = 'Copiar URL'; }, 1500);
+      }
       return;
     }
 
-    const file = fileInput.files[0];
-    const cat = selectCategoria?.value || 'otros';
-    const titulo = inTitulo?.value?.trim() || file.name;
-    const alt = inAlt?.value?.trim() || titulo;
-    const pin = Boolean(inPinSubida?.checked);
+    if (act === 'md') {
+      const urlMd = urlAbsoluta(btn.getAttribute('data-url') || '');
+      await copiarTexto(`![${btn.getAttribute('data-alt') || 'Consultorio América Perú'}](${urlMd})`, 'Etiqueta Markdown ![alt](url) copiada.');
+      return;
+    }
 
-    const spin = wiSpin ? wiSpin(btnSubmitSubida) : null;
-    if (btnSubmitSubida) btnSubmitSubida.disabled = true;
+    if (act === 'edit') {
+      const tit = card?.querySelector('.gl-tit-card');
+      const box = card?.querySelector('.gl-edit-box');
+      if (tit && box) { tit.hidden = true; box.hidden = false; box.querySelector('input')?.focus(); }
+      return;
+    }
 
-    try {
-      await procesarSubidaImagen(file, cat, titulo, alt, pin);
-      Notificacion('¡Fotografía añadida a la galería con éxito!', 'success', 3000);
-      limpiarModalSubida();
-      sincronizarControlesCategorias();
-      renderizarGrid();
-    } catch (err) {
-      console.error(err);
-      Notificacion('Error al procesar la subida de imagen.', 'danger', 3000);
-    } finally {
-      if (spin) spin.stop();
-      if (btnSubmitSubida) btnSubmitSubida.disabled = false;
+    if (act === 'cancel') {
+      const tit = card?.querySelector('.gl-tit-card');
+      const box = card?.querySelector('.gl-edit-box');
+      if (tit && box) { box.hidden = true; tit.hidden = false; }
+      return;
+    }
+
+    if (act === 'save') {
+      const alt = card?.querySelector('[data-in="alt"]')?.value?.trim();
+      const cat = card?.querySelector('[data-in="cat"]')?.value?.trim();
+      if (!alt) return Notificacion('Escribe un título o Alt descriptivo.', 'warning');
+      await actualizarImagenCompleta(id, { titulo: alt, alt, categoria: (cat || 'otros').toLowerCase() });
+      lista = obtenerImagenesGaleria();
+      renderGrid();
+      Notificacion('Metadatos actualizados.', 'success');
+      return;
+    }
+
+    if (act === 'pin') {
+      const item = lista.find((x) => x.id === id);
+      if (!item) return;
+      await actualizarImagenCompleta(id, { pin: !item.pin });
+      lista = obtenerImagenesGaleria();
+      renderGrid();
+      return;
+    }
+
+    if (act === 'del') {
+      const item = lista.find((x) => x.id === id);
+      if (!item) return;
+      if (item.origen !== 'r2') {
+        return Notificacion('Las imágenes base de /imgwii/ están protegidas del borrado.', 'info');
+      }
+      const ok = await wiConfirmar(`¿Eliminar "${item.alt}" físicamente de Cloudflare R2 y D1?`, {
+        titulo: 'Eliminar imagen R2', tipo: 'danger', siTexto: 'Sí, eliminar', noTexto: 'Cancelar'
+      });
+      if (ok) {
+        await eliminarImagenGaleria(id);
+        lista = obtenerImagenesGaleria();
+        renderGrid();
+        Notificacion('Imagen eliminada de R2 y D1.', 'success');
+      }
     }
   });
 
-  // ════════════════════════════════════════════════════════════
-  // 6. SINCRONIZACIÓN Y CACHE
-  // ════════════════════════════════════════════════════════════
-  btnSync?.addEventListener('click', async () => {
-    const icon = btnSync.querySelector('i');
-    if (icon) icon.classList.add('fa-spin');
-    btnSync.disabled = true;
+  $('glGrid')?.addEventListener('keydown', (e) => {
+    if (!(e.target instanceof HTMLInputElement) || !e.target.classList.contains('gl-in-edit')) return;
+    const card = e.target.closest('.gl-card');
+    if (e.key === 'Enter') { e.preventDefault(); card?.querySelector('[data-act="save"]')?.click(); }
+    else if (e.key === 'Escape') { e.preventDefault(); card?.querySelector('[data-act="cancel"]')?.click(); }
+  });
+
+  $('glBtnSync')?.addEventListener('click', async () => {
+    const btn = $('glBtnSync');
+    const stop = wiSpin(btn, true, 'Sincronizando...');
     try {
-      await sincronizarGaleriaD1(true);
-      sincronizarControlesCategorias();
-      renderizarGrid();
-      Notificacion('Galería sincronizada con Cloudflare R2 & D1.', 'success', 2500);
-    } catch (e) {
-      Notificacion('Error al sincronizar con la nube.', 'warning', 2500);
+      lista = await sincronizarGaleriaD1(true);
+      renderGrid();
+      Notificacion('Galería sincronizada con Cloudflare R2 y D1.', 'success');
+    } catch {
+      Notificacion('Error sincronizando galería.', 'error');
     } finally {
-      if (icon) icon.classList.remove('fa-spin');
-      btnSync.disabled = false;
+      stop?.();
     }
   });
 
-  window.addEventListener('wi:galeria:actualizada', () => {
-    sincronizarControlesCategorias();
-    renderizarGrid();
-  });
+  $('glUpCat')?.addEventListener('focus', async () => {
+    const inp = $('glUpCat');
+    if (!(inp instanceof HTMLInputElement) || inp.dataset.sug === '1') return;
+    inp.dataset.sug = '1';
+    try {
+      const { wiSugerencias } = await import('@widev/sugerencias.js');
+      wiSugerencias(inp, {
+        sugerencias: () => [...new Set([...CATEGORIAS_GALERIA, ...lista.map((i) => i.categoria).filter(Boolean)])],
+        maxResultados: 8
+      });
+    } catch {}
+  }, { once: true });
 
-  // ════════════════════════════════════════════════════════════
-  // 7. INICIALIZACIÓN
-  // ════════════════════════════════════════════════════════════
-  sincronizarControlesCategorias();
-  renderizarGrid();
+  const onSyncEv = () => {
+    lista = obtenerImagenesGaleria();
+    renderGrid();
+  };
+  window.addEventListener(EVENTO_GALERIA_ACTUALIZADA, onSyncEv);
+
+  _visorActivo?.destroy?.();
+  _visorActivo = wiGaleria('#glGrid img.wi_img_clickable', { altFallback: 'Consultorio América Perú' });
+
+  document.addEventListener('astro:before-swap', () => {
+    _visorActivo?.destroy?.();
+    _visorActivo = null;
+    document.removeEventListener('paste', onPaste);
+    window.removeEventListener(EVENTO_GALERIA_ACTUALIZADA, onSyncEv);
+  }, { once: true });
+
+  renderGrid();
+  sincronizarGaleriaD1(false).then((l) => { lista = l; renderGrid(); }).catch(() => {});
 }
+
+export default inicializarGaleria;

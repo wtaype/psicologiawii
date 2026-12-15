@@ -285,6 +285,10 @@ export function hidratarNoticiasDOM(lista = null) {
       const descTxt = resolverTxt(ad.descripcion, idioma);
       const badgeTxt = resolverTxt(ad.badge, idioma);
       const wsTxt = resolverTxt(ad.wsMsg, idioma);
+      const galItem = Array.isArray(ad.galeria) && ad.galeria.length
+        ? ad.galeria.map((g) => ({ src: typeof g === 'string' ? g : g.src, alt: (typeof g === 'object' && g.alt) || tituloTxt }))
+        : [{ src: ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp', alt: tituloTxt }];
+      const galAttr = JSON.stringify(galItem).replace(/"/g, '&quot;');
 
       return `
         <li>
@@ -294,6 +298,7 @@ export function hidratarNoticiasDOM(lista = null) {
             tabindex="0"
             data-nt-id="${ad.id}"
             data-flyer="${ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'}"
+            data-galeria="${galAttr}"
             data-titulo="${tituloTxt}"
             data-desc="${descTxt}"
             data-badge="${badgeTxt}"
@@ -324,6 +329,27 @@ export function hidratarNoticiasDOM(lista = null) {
       const img = q('showcase-img');
       const btnWa = q('showcase-btn-wa');
       if (img) img.src = destacado.flyerImg || '/imgwii/psicologa-sofia-consulta.webp';
+      const wrap = q('showcase-media-wrap');
+      if (wrap) {
+        const tituloDest = resolverTxt(destacado.titulo, idioma);
+        const galDest = Array.isArray(destacado.galeria) && destacado.galeria.length
+          ? destacado.galeria.map((g) => ({ src: typeof g === 'string' ? g : g.src, alt: (typeof g === 'object' && g.alt) || tituloDest }))
+          : [{ src: destacado.flyerImg || '/imgwii/psicologa-sofia-consulta.webp', alt: tituloDest }];
+        wrap.setAttribute('data-galeria', JSON.stringify(galDest));
+        wrap.setAttribute('data-gal-idx', '0');
+        const multi = galDest.length > 1;
+        if (q('showcase-car-pill')) q('showcase-car-pill').hidden = !multi;
+        if (q('showcase-car-prev')) q('showcase-car-prev').hidden = !multi;
+        if (q('showcase-car-next')) q('showcase-car-next').hidden = !multi;
+        if (q('showcase-car-cnt')) q('showcase-car-cnt').textContent = `1/${galDest.length}`;
+        const dotsWrap = q('showcase-car-dots');
+        if (dotsWrap) {
+          dotsWrap.hidden = !multi;
+          dotsWrap.innerHTML = multi
+            ? galDest.map((_, i) => `<button type="button" class="sc-car-dot ${i === 0 ? 'is-active' : ''}" data-sc-goto="${i}" aria-label="Ver foto ${i + 1}"></button>`).join('')
+            : '';
+        }
+      }
       if (q('showcase-titulo')) q('showcase-titulo').textContent = resolverTxt(destacado.titulo, idioma);
       if (q('showcase-desc')) q('showcase-desc').textContent = resolverTxt(destacado.descripcion, idioma);
       if (q('showcase-badge')) q('showcase-badge').textContent = resolverTxt(destacado.badge, idioma);

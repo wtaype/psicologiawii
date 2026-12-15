@@ -46,10 +46,10 @@ export function initNoticiasAdmin() {
   const btnClose = $('btnCloseAdModal'), btnCancel = $('btnCancelAdModal'), form = $('formNoticia');
   const modalTitleTxt = $('adModalTitleTxt'), previewImg = $('adPreviewImg'), previewBadge = $('adPreviewBadge');
   const previewStatusPill = $('adPreviewStatusPill'), previewStatusTxt = $('adPreviewStatusTxt');
-  const inputFlyer = $('inputAdFlyer'), btnCopyUrl = $('btnCopyAdUrl');
+  const inputFlyer = $('inputAdFlyer'), btnCopyUrl = $('btnCopyAdUrl'), btnAddGal = $('btnAddAdGaleria');
   const inputEstado = $('inputAdEstado'), inputPin = $('inputAdPin');
   const inputFechaInicio = $('inputAdFechaInicio'), inputFechaFin = $('inputAdFechaFin');
-  const picker = $('adGalleryPicker');
+  const picker = $('adGalleryPicker'), galLista = $('adGaleriaLista'), galCount = $('adGaleriaCount');
   const auditId = $('adAuditId'), auditUser = $('adAuditUser'), auditUpdated = $('adAuditUpdated');
   const tabEs = $('adTabEs'), tabEn = $('adTabEn'), paneEs = $('nt-pane-es'), paneEn = $('nt-pane-en');
   const langHelperText = $('adLangHelperText'), btnGemini = $('btnTraducirGemini');
@@ -94,26 +94,122 @@ export function initNoticiasAdmin() {
   tabEs?.addEventListener('click', () => activarTab(true));
   tabEn?.addEventListener('click', () => activarTab(false));
 
-  function seleccionarFoto(src) {
-    if (!src) return;
-    const full = resolverUrlCompleta(src);
-    if (inputFlyer) inputFlyer.value = full;
-    if (previewImg) previewImg.src = full;
-    const rel = extractRelativePath(src);
+  let galeriaActual = ['/imgwii/psicologa-sofia-consulta.webp'];
+  let usaDefaultFoto = true;
+  const galeriaAltMap = new Map();
+
+  const extractGalSrc = (g) => (typeof g === 'string' ? g : (g?.src || g?.url || ''));
+  const normalizarRel = (u = '') => extractRelativePath(String(extractGalSrc(u) || '').trim());
+
+  function syncPickerSeleccionado() {
+    const activos = new Set(galeriaActual.map(normalizarRel));
     picker?.querySelectorAll('.nt-gallery-thumb-btn').forEach((btn) => {
-      const bSrc = btn.getAttribute('data-src');
-      btn.classList.toggle('is-selected', bSrc === rel || bSrc === src);
+      const bRel = normalizarRel(btn.getAttribute('data-src') || '');
+      btn.classList.toggle('is-selected', activos.has(bRel));
     });
+  }
+
+  function renderizarGaleriaModal(actualizarInput = true) {
+    if (!galeriaActual.length) galeriaActual = ['/imgwii/psicologa-sofia-consulta.webp'];
+    const portadaFull = resolverUrlCompleta(galeriaActual[0]);
+    if (actualizarInput && inputFlyer) inputFlyer.value = portadaFull;
+    if (actualizarInput && previewImg) previewImg.src = portadaFull;
+
+    if (galCount) {
+      galCount.innerHTML = galeriaActual.length > 1
+        ? `<i class="fa-solid fa-images" aria-hidden="true"></i> Carrusel (${galeriaActual.length} fotos)`
+        : `<i class="fa-solid fa-image" aria-hidden="true"></i> 1 foto (Portada)`;
+    }
+
+    if (galLista) {
+      galLista.innerHTML = galeriaActual.map((src, idx) => {
+        const full = resolverUrlCompleta(src);
+        return `
+          <div class="nt-gal-chip ${idx === 0 ? 'is-cover' : ''}">
+            <button type="button" class="nt-gal-chip__main" data-gal-promote="${src}" data-witip="${idx === 0 ? 'Portada principal (1)' : 'Clic para poner como portada (1)'}" data-wtipo="top">
+              <img src="${full}" alt="Foto ${idx + 1}" class="nt-gal-chip__img" loading="lazy" />
+              <span class="nt-gal-chip__num">${idx === 0 ? '1·Portada' : idx + 1}</span>
+            </button>
+            ${galeriaActual.length > 1 ? `<button type="button" class="nt-gal-chip__del" data-gal-del="${src}" aria-label="Quitar foto ${idx + 1}" data-witip="Quitar del carrusel" data-wtipo="top"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>` : ''}
+          </div>`;
+      }).join('');
+    }
+    syncPickerSeleccionado();
+    wiTip();
+  }
+
+  function setGaleriaInicial(cover, lista = [], esDefault = false) {
+    usaDefaultFoto = esDefault;
+    galeriaAltMap.clear();
+    (Array.isArray(lista) ? lista : []).forEach((g) => {
+      const rel = normalizarRel(g);
+      const alt = typeof g === 'object' ? String(g?.alt || '').trim() : '';
+      if (rel && alt) galeriaAltMap.set(rel, alt);
+    });
+    const base = normalizarRel(cover || '/imgwii/psicologa-sofia-consulta.webp');
+    const extras = (Array.isArray(lista) ? lista : []).map(normalizarRel).filter(Boolean);
+    galeriaActual = Array.from(new Set([base, ...extras].filter(Boolean)));
+    renderizarGaleriaModal(true);
   }
 
   picker?.addEventListener('click', (e) => {
     const btn = e.target.closest('.nt-gallery-thumb-btn');
-    if (btn) seleccionarFoto(btn.dataset.src);
+    if (!btn) return;
+    const rel = normalizarRel(btn.dataset.src);
+    if (!rel) return;
+    if (usaDefaultFoto) {
+      usaDefaultFoto = false;
+      galeriaActual = [rel];
+    } else if (galeriaActual.includes(rel)) {
+      if (galeriaActual.length > 1) {
+        galeriaActual = galeriaActual.filter((u) => u !== rel);
+      }
+    } else {
+      galeriaActual = [...galeriaActual, rel];
+    }
+    renderizarGaleriaModal(true);
+  });
+
+  galLista?.addEventListener('click', (e) => {
+    const btnDel = e.target.closest('[data-gal-del]');
+    if (btnDel) {
+      const target = btnDel.dataset.galDel;
+      if (galeriaActual.length > 1) {
+        galeriaActual = galeriaActual.filter((u) => u !== target);
+        renderizarGaleriaModal(true);
+      }
+      return;
+    }
+    const btnPromote = e.target.closest('[data-gal-promote]');
+    if (btnPromote) {
+      const target = btnPromote.dataset.galPromote;
+      usaDefaultFoto = false;
+      galeriaActual = [target, ...galeriaActual.filter((u) => u !== target)];
+      renderizarGaleriaModal(true);
+    }
+  });
+
+  btnAddGal?.addEventListener('click', () => {
+    const val = inputFlyer?.value.trim() || '';
+    if (!val) return Notificacion('Pega o ingresa una URL de imagen primero.', 'warning');
+    const rel = normalizarRel(val);
+    if (usaDefaultFoto) {
+      usaDefaultFoto = false;
+      galeriaActual = [rel];
+      renderizarGaleriaModal(true);
+      return;
+    }
+    if (galeriaActual.includes(rel)) {
+      return Notificacion('Esa imagen ya forma parte del carrusel.', 'info');
+    }
+    galeriaActual = [...galeriaActual, rel];
+    renderizarGaleriaModal(true);
+    Notificacion(`Foto agregada al carrusel (${galeriaActual.length}).`, 'success');
   });
 
   inputFlyer?.addEventListener('input', () => {
     const val = inputFlyer.value.trim();
-    if (previewImg && val) previewImg.src = val;
+    if (previewImg && val) previewImg.src = resolverUrlCompleta(val);
   });
 
   btnCopyUrl?.addEventListener('click', () => {
@@ -173,7 +269,7 @@ export function initNoticiasAdmin() {
       if (auditUser) auditUser.textContent = `UID: ${ad.userId || getUsuarioActivo()?.uid || '—'}`;
       if (auditUpdated) auditUpdated.textContent = `Actualizado: ${formatearFechaHora(ad.actualizado)}`;
 
-      seleccionarFoto(ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp');
+      setGaleriaInicial(ad.flyerImg || ad.thumbImg || '/imgwii/psicologa-sofia-consulta.webp', ad.galeria || [], false);
       if (previewBadge) previewBadge.textContent = ad.badge?.es || 'Evaluación Clínica';
     } else {
       if (modalTitleTxt) modalTitleTxt.textContent = 'Crear Nueva Campaña de Noticia';
@@ -188,7 +284,7 @@ export function initNoticiasAdmin() {
       if (auditUser) auditUser.textContent = `UID: ${getUsuarioActivo()?.uid || '—'}`;
       if (auditUpdated) auditUpdated.textContent = 'Fecha: ahora';
 
-      seleccionarFoto('/imgwii/psicologa-sofia-consulta.webp');
+      setGaleriaInicial('/imgwii/psicologa-sofia-consulta.webp', [], true);
       if (previewBadge) previewBadge.textContent = 'Evaluación Clínica';
     }
   }
@@ -249,11 +345,14 @@ Campos ES:
       const fechaTxt = ad.fecha?.es || ad.fecha || 'Reciente';
       const datesRange = ad.fechaInicio ? `${ad.fechaInicio} al ${ad.fechaFin || 'indefinido'}` : fechaTxt;
 
+      const galCountItem = Array.isArray(ad.galeria) ? ad.galeria.length : 0;
+
       return `
         <li class="noticias-admin-item">
           <div class="noticias-admin-thumb-wrap">
             <img src="${ad.thumbImg || ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'}" alt="${tituloTxt}" class="noticias-admin-thumb" loading="lazy" />
             ${isPinned ? '<span class="noticias-admin-pin-badge" title="Fijado en portada"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></span>' : ''}
+            ${galCountItem > 1 ? `<span class="noticias-admin-multi-badge" title="Carrusel ${galCountItem} fotos"><i class="fa-solid fa-images" aria-hidden="true"></i> ${galCountItem}</span>` : ''}
           </div>
           <div class="noticias-admin-info">
             <div class="noticias-admin-title-row">
@@ -292,17 +391,25 @@ Campos ES:
     if (!picker) return;
     const imgMap = new Map();
     lista.forEach((ad) => {
+      const label = ad.titulo?.es || ad.titulo || 'Campaña';
       const src = ad.flyerImg || ad.thumbImg;
-      if (src && !imgMap.has(src)) imgMap.set(src, ad.titulo?.es || ad.titulo || 'Campaña');
+      if (src && !imgMap.has(src)) imgMap.set(src, label);
+      (Array.isArray(ad.galeria) ? ad.galeria : []).forEach((g) => {
+        const gUrl = extractGalSrc(g);
+        const gAlt = typeof g === 'object' ? String(g?.alt || '').trim() : '';
+        if (gUrl && !imgMap.has(gUrl)) imgMap.set(gUrl, gAlt || label);
+      });
     });
     picker.querySelectorAll('.nt-gallery-thumb-btn').forEach((btn) => {
       const src = btn.getAttribute('data-src');
-      if (src && !imgMap.has(src)) imgMap.set(src, btn.getAttribute('title') || 'Imagen');
+      const tip = btn.getAttribute('data-witip') || btn.getAttribute('title') || 'Imagen';
+      if (src && !imgMap.has(src)) imgMap.set(src, tip);
     });
     picker.innerHTML = Array.from(imgMap.entries()).map(([src, label]) => `
       <button type="button" class="nt-gallery-thumb-btn" data-src="${src}" data-witip="${label}" data-wtipo="top">
         <img src="${src}" alt="${label}" class="nt-gallery-thumb-img" loading="lazy" />
       </button>`).join('');
+    syncPickerSeleccionado();
   }
 
   if (_onNoticiasEvent) window.removeEventListener('wi:noticias-actualizado', _onNoticiasEvent);
@@ -340,7 +447,11 @@ Campos ES:
     const estadoTipo = inputEstado?.value || 'activo';
     const fInicio = (inputFechaInicio?.value || '').replace(/-/g, '/');
     const fFin = (inputFechaFin?.value || '').replace(/-/g, '/');
-    const flyerRel = extractRelativePath(inputFlyer?.value.trim() || '');
+    const flyerRel = normalizarRel(inputFlyer?.value.trim() || '');
+    const galeriaFinal = Array.from(new Set([
+      flyerRel,
+      ...(galeriaActual.length > 1 ? galeriaActual.slice(1).map(normalizarRel) : [])
+    ].filter(Boolean))).map((src) => ({ src, alt: galeriaAltMap.get(src) || '' }));
 
     const adData = {
       titulo: { es: tituloEs, en: tituloEn },
@@ -358,6 +469,7 @@ Campos ES:
       },
       flyerImg: flyerRel,
       thumbImg: flyerRel,
+      galeria: galeriaFinal,
       userId: getUsuarioActivo()?.uid || ''
     };
 

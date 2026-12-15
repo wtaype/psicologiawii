@@ -708,6 +708,135 @@
   border-color: var(--brand-primary);
 }
 
+/* ── Carrusel Multi-Foto en Admin & Modal Noticias ── */
+.noticias-admin-multi-badge {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nt-gal-selected-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--r_m);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-card);
+}
+
+.nt-gal-selected-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--tx2);
+}
+
+.nt-gal-selected-hint {
+  font-weight: 500;
+  color: var(--tx3);
+  font-size: 0.68rem;
+}
+
+.nt-gal-selected-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.nt-gal-chip {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: var(--r_s);
+  border: 2px solid var(--border-card);
+  overflow: visible;
+  background: var(--bg1);
+  flex-shrink: 0;
+  transition: border-color var(--tr_f), transform var(--tr_f);
+}
+
+.nt-gal-chip.is-cover {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 2px var(--brand-soft);
+}
+
+.nt-gal-chip__main {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  border-radius: calc(var(--r_s) - 2px);
+  overflow: hidden;
+  background: transparent;
+  cursor: pointer;
+  display: block;
+}
+
+.nt-gal-chip__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.nt-gal-chip__num {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #fff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.nt-gal-chip.is-cover .nt-gal-chip__num {
+  background: var(--brand-primary);
+  color: var(--txa);
+}
+
+.nt-gal-chip__del {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--bg1);
+  background: var(--error, #ef4444);
+  color: #fff;
+  font-size: 0.6rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  z-index: 2;
+}
+
+.nt-btn-add-gal {
+  background: var(--brand-soft);
+  color: var(--brand-primary);
+  border-color: var(--brand-primary);
+}
+
 /* Parámetros: Estado, Pin y Fechas */
 .nt-params-box {
   background: var(--bg-subtle);

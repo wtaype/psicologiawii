@@ -153,6 +153,81 @@
   background: var(--brand-primary);
 }
 
+/* 📸 Carrusel Showcase Portada */
+.sc-car-pill {
+  position: absolute;
+  bottom: 0.85rem;
+  left: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: var(--r_full);
+  background: rgba(7, 19, 27, 0.74);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  z-index: 3;
+  pointer-events: none;
+}
+.sc-car-pill[hidden], .sc-car-btn[hidden], .sc-car-dots[hidden] { display: none; }
+
+.sc-car-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(7, 19, 27, 0.66);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  cursor: pointer;
+  z-index: 3;
+  opacity: 0.88;
+  transition: opacity var(--tr_f), background var(--tr_f), transform var(--tr_f);
+}
+.sc-car-btn:hover { opacity: 1; background: var(--brand-primary); transform: translateY(-50%) scale(1.06); }
+.sc-car-prev { left: 0.7rem; }
+.sc-car-next { right: 0.7rem; }
+
+.sc-car-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 0.95rem;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: var(--r_full);
+  background: rgba(7, 19, 27, 0.56);
+  backdrop-filter: blur(6px);
+  z-index: 3;
+}
+.sc-car-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition: transform var(--tr_f), background var(--tr_f);
+}
+.sc-car-dot.is-active { background: #ffffff; transform: scale(1.3); }
+
+@media (max-width: 768px) {
+  .sc-car-pill { top: 0.75rem; bottom: auto; left: 0.75rem; }
+  .sc-car-dots { bottom: 3.1rem; }
+}
+
 @media (max-width: 768px) {
   .noticia-showcase__zoom {
     top: 0.75rem;

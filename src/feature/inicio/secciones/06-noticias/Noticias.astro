@@ -57,13 +57,18 @@ const rutaAdmin = '/personal/noticias';
     <div class="sec-noticias__grid">
       
       <!-- 🖼️ Columna Izquierda: Showcase Campaña Activa -->
-      {noticiaDestacada && (
+      {noticiaDestacada && (() => {
+        const galInicial = Array.isArray(noticiaDestacada.galeria) && noticiaDestacada.galeria.length
+          ? noticiaDestacada.galeria.map((g: any) => ({ src: typeof g === 'string' ? g : g.src, alt: (typeof g === 'object' && g.alt) || resolverTexto(noticiaDestacada.titulo, idioma) }))
+          : [{ src: noticiaDestacada.flyerImg, alt: resolverTexto(noticiaDestacada.titulo, idioma) }];
+        const esMultiIni = galInicial.length > 1;
+        return (
         <article class="noticia-showcase" id="noticia-showcase">
-          <div class="noticia-showcase__media-wrap">
+          <div class="noticia-showcase__media-wrap" id="showcase-media-wrap" data-galeria={JSON.stringify(galInicial)} data-gal-idx="0">
             <img
               id="showcase-img"
-              src={noticiaDestacada.flyerImg}
-              alt={resolverTexto(noticiaDestacada.titulo, idioma)}
+              src={galInicial[0]?.src || noticiaDestacada.flyerImg}
+              alt={galInicial[0]?.alt || resolverTexto(noticiaDestacada.titulo, idioma)}
               class="noticia-showcase__img"
               width="640"
               height="400"
@@ -71,6 +76,21 @@ const rutaAdmin = '/personal/noticias';
               decoding="async"
               onerror={`this.onerror=null;this.src='${imgwii.svg}';`}
             />
+            <span class="sc-car-pill" id="showcase-car-pill" hidden={!esMultiIni}>
+              <i class="fa-regular fa-clone" aria-hidden="true"></i>
+              <span id="showcase-car-cnt">1/{galInicial.length}</span>
+            </span>
+            <button type="button" class="sc-car-btn sc-car-prev" id="showcase-car-prev" data-sc-dir="-1" aria-label="Foto anterior" hidden={!esMultiIni}>
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="sc-car-btn sc-car-next" id="showcase-car-next" data-sc-dir="1" aria-label="Foto siguiente" hidden={!esMultiIni}>
+              <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+            <div class="sc-car-dots" id="showcase-car-dots" hidden={!esMultiIni}>
+              {galInicial.map((_, i) => (
+                <button type="button" class={`sc-car-dot ${i === 0 ? 'is-active' : ''}`} data-sc-goto={i} aria-label={`Ver foto ${i + 1}`} />
+              ))}
+            </div>
             <div class="noticia-showcase__overlay-top">
               <span class="noticia-showcase__badge-status" id="showcase-status">
                 <span class="noticia-showcase__dot-live"></span>
@@ -141,7 +161,8 @@ const rutaAdmin = '/personal/noticias';
             </div>
           </div>
         </article>
-      )}
+        );
+      })()}
 
       <!-- 📱 Columna Derecha: Feed Estilo Meta Ads Manager -->
       <aside class="noticias-meta-feed">
@@ -163,6 +184,9 @@ const rutaAdmin = '/personal/noticias';
             const descTxt = resolverTexto(ad.descripcion, idioma);
             const badgeTxt = resolverTexto(ad.badge, idioma);
             const wsTxt = resolverTexto(ad.wsMsg, idioma);
+            const galItem = Array.isArray(ad.galeria) && ad.galeria.length
+              ? ad.galeria.map((g: any) => ({ src: typeof g === 'string' ? g : g.src, alt: (typeof g === 'object' && g.alt) || tituloTxt }))
+              : [{ src: ad.flyerImg, alt: tituloTxt }];
 
             return (
               <li>
@@ -172,6 +196,7 @@ const rutaAdmin = '/personal/noticias';
                   tabindex="0"
                   data-nt-id={ad.id}
                   data-flyer={ad.flyerImg}
+                  data-galeria={JSON.stringify(galItem)}
                   data-titulo={tituloTxt}
                   data-desc={descTxt}
                   data-badge={badgeTxt}

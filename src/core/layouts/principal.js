@@ -120,6 +120,31 @@ function syncHeaderLightAuth() {
   } catch {}
 }
 
+function actualizarShowcaseCarrusel(gal = [], targetIdx = 0) {
+  const wrap = document.getElementById('showcase-media-wrap');
+  const img = document.getElementById('showcase-img');
+  if (!wrap || !img || !gal.length) return;
+  const idx = ((targetIdx % gal.length) + gal.length) % gal.length;
+  wrap.setAttribute('data-galeria', JSON.stringify(gal));
+  wrap.setAttribute('data-gal-idx', String(idx));
+  img.src = gal[idx]?.src || img.src;
+  if (gal[idx]?.alt) img.alt = gal[idx].alt;
+
+  const multi = gal.length > 1;
+  const q = (id) => document.getElementById(id);
+  if (q('showcase-car-pill')) q('showcase-car-pill').hidden = !multi;
+  if (q('showcase-car-prev')) q('showcase-car-prev').hidden = !multi;
+  if (q('showcase-car-next')) q('showcase-car-next').hidden = !multi;
+  if (q('showcase-car-cnt')) q('showcase-car-cnt').textContent = `${idx + 1}/${gal.length}`;
+  const dotsWrap = q('showcase-car-dots');
+  if (dotsWrap) {
+    dotsWrap.hidden = !multi;
+    dotsWrap.innerHTML = multi
+      ? gal.map((_, i) => `<button type="button" class="sc-car-dot ${i === idx ? 'is-active' : ''}" data-sc-goto="${i}" aria-label="Ver foto ${i + 1}"></button>`).join('')
+      : '';
+  }
+}
+
 function activarNoticiaShowcase(item) {
   const sec = document.getElementById('noticias');
   if (!sec || !item) return;
@@ -139,7 +164,11 @@ function activarNoticiaShowcase(item) {
   const q = (id) => document.getElementById(id);
   const img = q('showcase-img');
   const btnWa = q('showcase-btn-wa');
-  if (img && flyer) img.src = flyer;
+  let gal = [];
+  try { gal = JSON.parse(item.getAttribute('data-galeria') || '[]'); } catch {}
+  if (!gal.length && flyer) gal = [{ src: flyer, alt: titulo || 'Noticia clínica' }];
+  if (gal.length) actualizarShowcaseCarrusel(gal, 0);
+  else if (img && flyer) img.src = flyer;
   if (q('showcase-titulo') && titulo) q('showcase-titulo').textContent = titulo;
   if (q('showcase-desc') && desc) q('showcase-desc').textContent = desc;
   if (q('showcase-badge') && badge) q('showcase-badge').textContent = badge;
@@ -256,10 +285,42 @@ function bindGlobalHandlersOnce() {
       return;
     }
 
-    // 3. Showcase de Noticias (click en lista -> actualiza · click en imagen -> abre wiGaleria)
+    // 3. Showcase de Noticias (carrusel multi-foto · click en lista -> actualiza · click en imagen -> wiGaleria)
+    const scNav = target.closest('#noticias .sc-car-btn');
+    if (scNav) {
+      e.preventDefault();
+      const wrap = document.getElementById('showcase-media-wrap');
+      if (wrap) {
+        let gal = [];
+        try { gal = JSON.parse(wrap.getAttribute('data-galeria') || '[]'); } catch {}
+        const cur = parseInt(wrap.getAttribute('data-gal-idx') || '0', 10) || 0;
+        const dir = parseInt(scNav.getAttribute('data-sc-dir') || '1', 10) || 1;
+        actualizarShowcaseCarrusel(gal, cur + dir);
+      }
+      return;
+    }
+    const scDot = target.closest('#noticias .sc-car-dot');
+    if (scDot) {
+      e.preventDefault();
+      const wrap = document.getElementById('showcase-media-wrap');
+      if (wrap) {
+        let gal = [];
+        try { gal = JSON.parse(wrap.getAttribute('data-galeria') || '[]'); } catch {}
+        actualizarShowcaseCarrusel(gal, parseInt(scDot.getAttribute('data-sc-goto') || '0', 10) || 0);
+      }
+      return;
+    }
     const showcaseImg = target.closest('#noticias #showcase-img');
     if (showcaseImg) {
-      import('@widev/galeria.js').then((m) => m.abrirGaleria(showcaseImg, '#showcase-img', 'Noticia clínica')).catch(() => {});
+      const wrap = document.getElementById('showcase-media-wrap');
+      let gal = [];
+      try { gal = JSON.parse(wrap?.getAttribute('data-galeria') || '[]'); } catch {}
+      const cur = parseInt(wrap?.getAttribute('data-gal-idx') || '0', 10) || 0;
+      import('@widev/galeria.js').then((m) => (
+        gal.length > 1
+          ? m.abrirGaleriaLista(gal, cur, showcaseImg.alt || 'Noticia clínica')
+          : m.abrirGaleria(showcaseImg, '#showcase-img', 'Noticia clínica')
+      )).catch(() => {});
       return;
     }
     const noticiaItem = target.closest('#noticias .noticia-meta-item');

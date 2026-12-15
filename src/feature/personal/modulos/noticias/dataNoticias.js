@@ -14,9 +14,25 @@ let _memoriaNoticias = null;
 const normalizarEstadoTipo = (ad = {}) => String(ad.estadoTipo || (ad.activo === false ? 'finalizado' : 'activo')).toLowerCase();
 const toBilingue = (obj, propEs, propEn, defEs = '', defEn = '') => toLangMap(obj || propEs, defEs, defEn, propEn || '');
 
+const parseGaleria = (raw, fallbackUrl = '') => {
+  let arr = raw;
+  if (typeof arr === 'string') { try { arr = JSON.parse(arr); } catch { arr = []; } }
+  const seen = new Set();
+  const out = [];
+  for (const g of (Array.isArray(arr) ? arr : [])) {
+    const src = String(typeof g === 'string' ? g : (g?.src || g?.url || '')).trim();
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    out.push({ src, alt: String(typeof g === 'object' ? (g?.alt || '') : '').trim() });
+  }
+  if (!out.length && fallbackUrl) out.push({ src: String(fallbackUrl).trim(), alt: '' });
+  return out;
+};
+
 export function normalizarNoticia(ad = {}) {
   const nowIso = ahoraUtc();
   const estadoTipo = normalizarEstadoTipo(ad);
+  const flyerImg = ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp';
   return {
     id: String(ad.id || `nt_${crypto.randomUUID().slice(0, 8)}`).trim(),
     likes: Number(ad.likes ?? 0),
@@ -25,8 +41,9 @@ export function normalizarNoticia(ad = {}) {
     badge: toBilingue(ad.badge, ad.badgeEs, ad.badgeEn, 'Evaluación Clínica', 'Clinical Assessment'),
     titulo: toBilingue(ad.titulo, ad.tituloEs, ad.tituloEn, 'Nueva Campaña', 'New Campaign'),
     descripcion: toBilingue(ad.descripcion, ad.descEs, ad.descEn, '', ''),
-    flyerImg: ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
-    thumbImg: ad.thumbImg || ad.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
+    flyerImg,
+    thumbImg: ad.thumbImg || flyerImg,
+    galeria: parseGaleria(ad.galeria, flyerImg),
     fecha: toBilingue(ad.fecha, ad.fechaEs, ad.fechaEn, 'Reciente', 'Recent'),
     fechaInicio: String(ad.fechaInicio || '').replace(/-/g, '/'),
     fechaFin: String(ad.fechaFin || '').replace(/-/g, '/'),
@@ -76,10 +93,29 @@ export function obtenerNoticias(force = false) {
 
 export async function sincronizarNoticiasD1(forzar = false) {
   const remotosRaw = await leerD1('noticias');
-  if (Array.isArray(remotosRaw) && remotosRaw.length > 0) {
-    return guardarNoticias(remotosRaw.map(normalizarNoticia));
-  }
   const semillas = (Array.isArray(noticiasSemilla) ? noticiasSemilla : []).map(normalizarNoticia);
+  if (Array.isArray(remotosRaw) && remotosRaw.length > 0) {
+    const remotos = remotosRaw.map(normalizarNoticia);
+    const ids = new Set(remotos.map((n) => n.id));
+    const faltantes = semillas.filter((s) => s?.id && !ids.has(s.id));
+    const consolidado = [...remotos, ...faltantes];
+    if (faltantes.length > 0) {
+      _memoriaNoticias = ordenarNoticias(consolidado);
+      await actualizarCentral({
+        modulo: 'noticias',
+        coleccion: COLECCION_NOTICIAS,
+        storageKey: STORAGE_KEY,
+        evento: 'wi:noticias-actualizado',
+        items: faltantes,
+        listaStorage: _memoriaNoticias,
+        redeploy: true,
+        forzarWrite: true,
+        mensajeExito: ''
+      });
+      return _memoriaNoticias;
+    }
+    return guardarNoticias(consolidado);
+  }
   if (Array.isArray(remotosRaw) && remotosRaw.length === 0 && semillas.length > 0) {
     _memoriaNoticias = ordenarNoticias(semillas);
     await actualizarCentral({

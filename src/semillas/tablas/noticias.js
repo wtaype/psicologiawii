@@ -8,6 +8,23 @@ const normalizarEstadoNoticia = (estado, activo) => {
   return e || 'activo';
 };
 
+const normalizarGaleriaNoticia = (raw, fallbackUrl = '') => {
+  let arr = raw;
+  if (typeof arr === 'string') {
+    try { arr = JSON.parse(arr); } catch { arr = []; }
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of (Array.isArray(arr) ? arr : [])) {
+    const src = String(typeof item === 'string' ? item : (item?.src || item?.url || '')).trim();
+    if (!src || seen.has(src)) continue;
+    seen.add(src);
+    out.push({ src, alt: String(typeof item === 'object' ? (item?.alt || '') : '').trim() });
+  }
+  if (!out.length && fallbackUrl) out.push({ src: String(fallbackUrl).trim(), alt: '' });
+  return out;
+};
+
 export const TABLA_NOTICIAS = {
   nombre: 'noticias',
   pk: ['id', 'lang'],
@@ -22,6 +39,7 @@ export const TABLA_NOTICIAS = {
     descripcion: "TEXT DEFAULT ''",
     flyerImg: "TEXT DEFAULT ''",
     thumbImg: "TEXT DEFAULT ''",
+    galeria: "TEXT NOT NULL DEFAULT '[]'",
     fechaTexto: "TEXT DEFAULT ''",
     fechaInicio: "TEXT DEFAULT ''",
     fechaFin: "TEXT DEFAULT ''",
@@ -60,6 +78,7 @@ export const TABLA_NOTICIAS = {
         descripcion: String(r.descripcion || ''),
         flyerImg: String(r.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
         thumbImg: String(r.thumbImg || r.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
+        galeria: JSON.stringify(normalizarGaleriaNoticia(r.galeria, r.flyerImg || '/imgwii/psicologa-sofia-consulta.webp')),
         fechaTexto: String(r.fechaTexto || ''),
         fechaInicio: String(r.fechaInicio || '').replace(/-/g, '/'),
         fechaFin: String(r.fechaFin || '').replace(/-/g, '/'),
@@ -96,6 +115,7 @@ export function armarNoticiasDesdeFilas(rows = []) {
       descripcion: mapOf('descripcion'),
       flyerImg: esRow.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
       thumbImg: esRow.thumbImg || esRow.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
+      galeria: normalizarGaleriaNoticia(esRow.galeria, esRow.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
       fecha: mapOf('fechaTexto'),
       fechaInicio: (esRow.fechaInicio || '').replace(/-/g, '/'),
       fechaFin: (esRow.fechaFin || '').replace(/-/g, '/'),
@@ -143,6 +163,7 @@ export async function guardarNoticiasLoteD1(db, items = [], uid = '') {
         descripcion: String(pickLang(item.descripcion, lang, '')),
         flyerImg: String(item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
         thumbImg: String(item.thumbImg || item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp'),
+        galeria: JSON.stringify(normalizarGaleriaNoticia(item.galeria, item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp')),
         fechaTexto: String(pickLang(item.fecha, lang, '')),
         fechaInicio: String(item.fechaInicio || '').replace(/-/g, '/'),
         fechaFin: String(item.fechaFin || '').replace(/-/g, '/'),

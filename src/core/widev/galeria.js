@@ -289,6 +289,26 @@ export function abrirGaleria(clickedImg, selector, altFallback) {
   abrirModal('wi_img_modal');
 }
 
+/** Abre el visor wiGaleria directamente con una lista de imágenes propia (carrusel de evento/post). */
+export function abrirGaleriaLista(items = [], startIdx = 0, altFallback = 'Imagen') {
+  const lista = (Array.isArray(items) ? items : [])
+    .map((g) => {
+      const src = typeof g === 'string' ? g : (g?.src || g?.url || '');
+      const alt = typeof g === 'object' ? (g?.alt || altFallback) : altFallback;
+      return src ? { src, alt } : null;
+    })
+    .filter(Boolean);
+  if (!lista.length) return;
+
+  buildModal();
+  _galeria = lista;
+  _idx = Math.max(0, Math.min(Number(startIdx) || 0, _galeria.length - 1));
+  _modal.querySelector('.wim_body').classList.toggle('wim_solo', _galeria.length <= 1);
+  buildStrip();
+  gotoImage(_idx);
+  abrirModal('wi_img_modal');
+}
+
 /**
  * Registra clics y monta la galería en imágenes con selectores dinámicos.
  * 

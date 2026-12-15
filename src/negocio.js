@@ -446,6 +446,21 @@ export function normalizarNoticiaD1(docRaw = {}) {
     metricasTexto: toMap(item.metricasTexto, '', ''),
     flyerImg: item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
     thumbImg: item.thumbImg || item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp',
+    galeria: (() => {
+      let arr = item.galeria;
+      if (typeof arr === 'string') { try { arr = JSON.parse(arr); } catch { arr = []; } }
+      const seen = new Set();
+      const out = [];
+      for (const g of (Array.isArray(arr) ? arr : [])) {
+        const src = String(typeof g === 'string' ? g : (g?.src || g?.url || '')).trim();
+        if (!src || seen.has(src)) continue;
+        seen.add(src);
+        out.push({ src, alt: String(typeof g === 'object' ? (g?.alt || '') : '').trim() });
+      }
+      const fb = item.flyerImg || '/imgwii/psicologa-sofia-consulta.webp';
+      if (!out.length && fb) out.push({ src: fb, alt: '' });
+      return out;
+    })(),
     descripcion: toMap(item.descripcion, '', ''),
     wsMsg: toMap(item.wsMsg, 'Hola Lic. Sofía, vi el noticia en su portal web y deseo coordinar una consulta.', 'Hello Lic. Sofia, I saw the ad on your website and would like to arrange a consultation.'),
     creado: item.creado || nowUtc,

@@ -151,7 +151,7 @@ export const noticiasSemilla = [
   {
     "id": "nt-05-atencion-integral",
     "likes": 0,
-    "pin": false,
+    "pin": true,
     "estadoTipo": "activo",
     "titulo": {
       "es": "Atención Integral: Niños, Adolescentes y Adultos",
@@ -221,6 +221,61 @@ export const noticiasSemilla = [
     "userId": "",
     "creado": "2026-12-14T22:05:00Z",
     "actualizado": "2026-12-14T22:05:00Z"
+  },
+  {
+    "id": "nt-07-congreso-psicologia-urp",
+    "likes": 0,
+    "pin": false,
+    "estadoTipo": "activo",
+    "titulo": {
+      "es": "Participación en Congreso de Psicología – Lima",
+      "en": "Psychology Congress & Academic Summit – Lima"
+    },
+    "badge": {
+      "es": "Eventos",
+      "en": "Events"
+    },
+    "fecha": {
+      "es": "Publicado dic 14",
+      "en": "Published Dec 14"
+    },
+    "fechaInicio": "2026/12/14",
+    "fechaFin": "2027/06/30",
+    "estado": {
+      "es": "Evento · Actualización",
+      "en": "Event · Academic Update"
+    },
+    "flyerImg": "/imgwii/eventos/01-retrato-congreso-4x3.webp",
+    "thumbImg": "/imgwii/eventos/01-retrato-congreso-4x3.webp",
+    "galeria": [
+      {
+        "src": "/imgwii/eventos/01-retrato-congreso-4x3.webp",
+        "alt": "Participación académica en Congreso de Psicología en Lima"
+      },
+      {
+        "src": "/imgwii/eventos/03-auditorio-4x3.webp",
+        "alt": "Auditorio universitario durante ponencia de psicología clínica"
+      },
+      {
+        "src": "/imgwii/eventos/04-retrato-universidad-4x3.webp",
+        "alt": "Encuentro académico con especialista invitado en Universidad Ricardo Palma"
+      },
+      {
+        "src": "/imgwii/eventos/02-selfie-4x3.webp",
+        "alt": "Jornada de actualización continua en Lima"
+      }
+    ],
+    "descripcion": {
+      "es": "Compartimos postales de nuestra participación académica en Lima, fortaleciendo actualización continua para brindarte una atención cálida y profesional.",
+      "en": "Highlights from our academic participation in Lima, keeping clinical skills sharp to provide warm, evidence-based psychological care."
+    },
+    "wsMsg": {
+      "es": "¡Hola Lic. Sofía! Vi las fotos del congreso en Lima y deseo consultar disponibilidad de citas.",
+      "en": "Hello Lic. Sofía! I saw the psychology congress photos in Lima and would like to check appointment availability."
+    },
+    "userId": "",
+    "creado": "2026-12-14T22:10:00Z",
+    "actualizado": "2026-12-14T22:10:00Z"
   }
 ];
 export default noticiasSemilla;
