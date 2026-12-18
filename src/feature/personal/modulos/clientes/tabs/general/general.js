@@ -375,7 +375,7 @@ export function initGeneral(ctx = {}) {
       } else {
         cita = await guardarCitaEnCliente(d.targetDoc, {
           ...d.existente, ...d, estado: d.existente?.estado || 'pendiente',
-          notas: d.recordatorio ? d.existente?.notas : d.notas
+          notas: d.notas || d.existente?.notas
         }, { nombre: d.nombre, email: d.email, celular: d.celular });
         ctx.onCitasActualizadas?.();
         enlace = urlAgendar(cita, d.idioma);

@@ -71,6 +71,7 @@
 .cc-sk-doc-lines { flex: 1; display: grid; gap: 8px; }
 .cc-sk-avatar { width: 48px; height: 48px; border-radius: var(--r_l); flex: none; }
 .cc-sk-line { height: 14px; border-radius: 999px; }
+.cc-sk-title { width: 58%; height: 28px; }
 .cc-sk-sub { width: 42%; height: 13px; }
 .cc-sk-lg { width: 72%; height: 18px; }
 .cc-sk-md { width: 52%; }

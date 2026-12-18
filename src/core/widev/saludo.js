@@ -18,7 +18,8 @@ export const Saludar = (nombre = '', lang = '', { timeZone, fecha = new Date() }
   const tr = SALUDOS[code] || SALUDOS.es;
   const idx = hrs < 12 ? 0 : hrs < 18 ? 1 : 2;
   const saludo = tr[idx];
-  return nombre ? `${saludo}, ${nombre}` : `${saludo},`;
+  const limpio = String(nombre || '').trim();
+  return limpio ? `${saludo}, ${limpio}` : saludo;
 };
 
 export const saludoSmile = (lang = '') => {

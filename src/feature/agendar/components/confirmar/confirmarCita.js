@@ -2,6 +2,8 @@ import { consultarInvitacion, limiteCita } from '../../citas.js';
 import { buildRuta, getCoreLang } from '@idioma';
 import { formatearHorarioLocal } from '@widev/fecha.js';
 import { wiPath } from '@widev/navegador.js';
+import { getNombre } from '@widev/nombre.js';
+import { Saludar } from '@widev/saludo.js';
 import { wiSpin } from '@widev/spin.js';
 import { Capi } from '@widev/texto.js';
 
@@ -24,6 +26,7 @@ export function initConfirmarCita() {
   const btn = el('citasConfirmBtn');
   const estado = el('ccEstado');
   const destino = el('ccDestino');
+  const setTitulo = txt => { const h = el('ccTitulo'); h.textContent = txt; h.hidden = false; };
   let temporizador;
 
   document.querySelectorAll('.header-pill-btn[data-lang]').forEach(link => {
@@ -34,6 +37,7 @@ export function initConfirmarCita() {
 
   function cerrarFicha() {
     el('ccSkeleton').hidden = true;
+    setTitulo(t.titulo);
     for (const id of ['ccDetalles', 'ccPreparacion', 'ccConfirmada', 'citasConfirmBtn', 'ccDestino']) el(id).hidden = true;
     destino.removeAttribute('href');
     el('ccMapaLink').removeAttribute('href');
@@ -49,13 +53,19 @@ export function initConfirmarCita() {
     if (restante <= 0) return cerrarFicha();
     temporizador = setTimeout(() => mostrar(cita), Math.min(restante, 2147483647));
     el('ccAyuda').hidden = true;
+    const virtual = /virtual|online|meet/i.test(cita.modalidad);
+    const nombre = getNombre(cita.pacienteNombre || '').trim();
+    setTitulo(nombre && !/^(paciente|webuser)$/i.test(nombre)
+      ? Saludar(nombre, lang, virtual ? {} : { timeZone: 'America/Lima' })
+      : t.titulo);
     const horario = formatearHorarioLocal(cita.fecha, cita.hora, lang);
     el('ccNombre').textContent = cita.confirmada ? t.detalleConfirmada : t.detallePendiente;
     el('ccNombre').hidden = false;
     el('ccFecha').textContent = Capi(horario.fecha);
     el('ccHora').textContent = horario.hora;
-    const virtual = /virtual|online|meet/i.test(cita.modalidad);
     el('ccModalidad').textContent = virtual ? t.virtual : t.presencial;
+    el('ccServicio').textContent = cita.servicio || '';
+    el('ccServicio').hidden = !cita.servicio;
     el('ccDireccion').textContent = cita.direccion || '';
     el('ccDireccion').hidden = virtual || !cita.direccion;
     const mapaUrl = !virtual && wiPath.https(cita.enlace);
@@ -64,7 +74,7 @@ export function initConfirmarCita() {
       mapaLink.hidden = !mapaUrl;
       if (mapaUrl) mapaLink.href = mapaUrl;
     }
-    el('ccPreparacion').textContent = virtual ? t.prepararVirtual : t.prepararPresencial;
+    el('ccPreparacion').textContent = cita.notas || (virtual ? t.prepararVirtual : t.prepararPresencial);
     el('ccPreparacion').hidden = false;
     el('ccDetalles').hidden = false;
     estado.hidden = true;
@@ -87,6 +97,7 @@ export function initConfirmarCita() {
       el('ccSkeleton').hidden = true;
       const invalida = ['permission-denied', 'not-found'].includes(error.code) || error.message === 'citaNoDisponible';
       if (invalida) return cerrarFicha();
+      setTitulo(t.titulo);
       estado.textContent = t.error;
       estado.hidden = false;
     } finally {
